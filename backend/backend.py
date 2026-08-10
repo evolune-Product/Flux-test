@@ -64,6 +64,12 @@ try:
 except ImportError:
     openai = None
 
+# Resend for transactional emails
+try:
+    import resend
+except ImportError:
+    resend = None
+
 load_dotenv()
 
 # ============================================
@@ -105,6 +111,14 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
 
 # OpenAI API Key
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+
+# Resend API Key (for transactional emails)
+RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+if RESEND_API_KEY and resend:
+    resend.api_key = RESEND_API_KEY
+    print("✅ Resend email service initialized")
+else:
+    print("⚠️  RESEND_API_KEY not set - welcome emails disabled")
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer(auto_error=not FLASQO_LOCAL)
@@ -683,29 +697,220 @@ def ensure_local_user():
     finally:
         db.close()
 
+async def send_welcome_email(email: str, username: str):
+    """
+    Send a welcome email to newly registered users.
+    Runs asynchronously and doesn't block registration.
+    """
+    if not RESEND_API_KEY or not resend:
+        print(f"⚠️  Skipping welcome email for {email} - Resend not configured")
+        return
+
+    try:
+        # HTML email template
+        html_content = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <style>
+                body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 40px 20px; text-align: center; border-radius: 8px 8px 0 0; }}
+                .header h1 {{ margin: 0; font-size: 28px; }}
+                .header p {{ margin: 10px 0 0 0; opacity: 0.9; font-size: 15px; }}
+                .content {{ background: #ffffff; padding: 40px 30px; border-left: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb; }}
+                .content p {{ margin: 16px 0; font-size: 16px; color: #4b5563; }}
+                .cta-button {{ display: inline-block; background: #667eea; color: white; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-weight: 600; margin: 20px 0; }}
+                .cta-button:hover {{ background: #5568d3; }}
+                .section {{ margin: 30px 0; }}
+                .section-title {{ font-size: 18px; font-weight: 600; color: #1f2937; margin-bottom: 15px; border-left: 4px solid #667eea; padding-left: 12px; }}
+                .feature {{ margin: 12px 0; padding-left: 25px; position: relative; font-size: 15px; color: #4b5563; }}
+                .feature:before {{ content: "✓"; position: absolute; left: 0; color: #10b981; font-weight: bold; }}
+                .highlight-box {{ background: #f0f4ff; border-left: 3px solid #667eea; padding: 20px; margin: 25px 0; border-radius: 4px; }}
+                .highlight-box strong {{ color: #667eea; }}
+                .footer {{ background: #f9fafb; padding: 30px 20px; text-align: center; border-radius: 0 0 8px 8px; border: 1px solid #e5e7eb; font-size: 14px; color: #6b7280; }}
+                .footer a {{ color: #667eea; text-decoration: none; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>🚀 Welcome to Flasqo</h1>
+                    <p>Enterprise-Grade API Testing, Zero Configuration Required</p>
+                </div>
+                <div class="content">
+                    <p>Hi <strong>{username}</strong>,</p>
+                    <p>Your Flasqo account is ready. You now have access to the most comprehensive API testing platform built for modern development teams.</p>
+
+                    <div style="text-align: center;">
+                        <a href="{os.getenv('FRONTEND_URL', 'https://flasqo.com')}" class="cta-button">Launch Dashboard</a>
+                    </div>
+
+                    <div class="highlight-box">
+                        <strong>What makes Flasqo different?</strong><br>
+                        While traditional testing tools require hours of manual setup and scripting, Flasqo's AI engine auto-generates test cases from your API endpoints in seconds. One URL, zero configuration, complete coverage.
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">14+ Testing Types, One Platform</div>
+                        <div class="feature"><strong>Functional Testing:</strong> CRUD validation, schema checks, and response assertions.</div>
+                        <div class="feature"><strong>Performance Testing:</strong> Load, stress, spike, and endurance testing with real-time metrics.</div>
+                        <div class="feature"><strong>Security Testing:</strong> OWASP vulnerability scans, header validation, and injection detection.</div>
+                        <div class="feature"><strong>Chaos Testing:</strong> Network failure injection, timeout simulation, and resilience validation.</div>
+                        <div class="feature"><strong>Contract Testing:</strong> OpenAPI/Swagger schema enforcement.</div>
+                        <div class="feature"><strong>Regression Testing:</strong> Visual and functional baseline comparisons.</div>
+                        <div class="feature"><strong>Integration Testing:</strong> Multi-endpoint workflow validation.</div>
+                        <div class="feature"><strong>Full Send Mode:</strong> Zero-config scanner that crawls your entire API and runs all test types in parallel.</div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Built for CI/CD Pipelines</div>
+                        <div class="feature">GitHub Actions integration with webhook triggers.</div>
+                        <div class="feature">Programmatic API access for custom workflows.</div>
+                        <div class="feature">Pre-deployment production gate validation.</div>
+                        <div class="feature">Automated test execution on every commit.</div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">AI-Powered Intelligence</div>
+                        <div class="feature">Our AI engine auto-generates edge case scenarios you wouldn't think to write.</div>
+                        <div class="feature">Root cause analysis for failures with actionable fix suggestions.</div>
+                        <div class="feature">Intelligent test case generation from OpenAPI specs or raw endpoints.</div>
+                        <div class="feature">Smart fuzzing that adapts to your API's data patterns.</div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Developer-First Experience</div>
+                        <div class="feature">Supports Bearer tokens, API keys, OAuth2, and Basic Auth.</div>
+                        <div class="feature">REST, GraphQL, and WebSocket endpoint testing.</div>
+                        <div class="feature">Export results as PDF, JSON, or shareable public links.</div>
+                        <div class="feature">Real-time execution logs and performance metrics.</div>
+                        <div class="feature">GitHub repository integration for automated report commits.</div>
+                    </div>
+
+                    <p style="margin-top: 35px;">Ready to see what your API can handle? Start with Full Send mode — paste your URL, and our system will discover endpoints, generate tests, and deliver a complete analysis in minutes.</p>
+
+                    <p style="margin-top: 30px; font-size: 14px; color: #6b7280;">
+                        <strong>Pro tip:</strong> Check out the testing guides in your dashboard for detailed walkthroughs of each test type.
+                    </p>
+
+                    <p style="margin-top: 40px;">
+                        <strong>The Flasqo Team</strong><br>
+                        <span style="color: #9ca3af;">Built by <a href="https://evolune.in/" style="color: #667eea; text-decoration: none;">Evolune EdgeTech</a></span>
+                    </p>
+                </div>
+                <div class="footer">
+                    <p><strong>Flasqo</strong> — Enterprise API Testing Platform</p>
+                    <p>Built by <a href="https://evolune.in">Evolune EdgeTech</a></p>
+                    <p style="margin-top: 10px; font-size: 12px; color: #9ca3af;">
+                        Need help? Reply to this email or visit our documentation.
+                    </p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+
+        # Plain text fallback
+        text_content = f"""
+Welcome to Flasqo
+Enterprise-Grade API Testing, Zero Configuration Required
+
+Hi {username},
+
+Your Flasqo account is ready. You now have access to the most comprehensive API testing platform built for modern development teams.
+
+WHAT MAKES FLASQO DIFFERENT?
+While traditional testing tools require hours of manual setup and scripting, Flasqo's AI engine auto-generates test cases from your API endpoints in seconds. One URL, zero configuration, complete coverage.
+
+14+ TESTING TYPES, ONE PLATFORM
+✓ Functional Testing: CRUD validation, schema checks, and response assertions.
+✓ Performance Testing: Load, stress, spike, and endurance testing with real-time metrics.
+✓ Security Testing: OWASP vulnerability scans, header validation, and injection detection.
+✓ Chaos Testing: Network failure injection, timeout simulation, and resilience validation.
+✓ Contract Testing: OpenAPI/Swagger schema enforcement.
+✓ Regression Testing: Visual and functional baseline comparisons.
+✓ Integration Testing: Multi-endpoint workflow validation.
+✓ Full Send Mode: Zero-config scanner that crawls your entire API and runs all test types in parallel.
+
+BUILT FOR CI/CD PIPELINES
+✓ GitHub Actions integration with webhook triggers.
+✓ Programmatic API access for custom workflows.
+✓ Pre-deployment production gate validation.
+✓ Automated test execution on every commit.
+
+AI-POWERED INTELLIGENCE
+✓ Our AI engine auto-generates edge case scenarios you wouldn't think to write.
+✓ Root cause analysis for failures with actionable fix suggestions.
+✓ Intelligent test case generation from OpenAPI specs or raw endpoints.
+✓ Smart fuzzing that adapts to your API's data patterns.
+
+DEVELOPER-FIRST EXPERIENCE
+✓ Supports Bearer tokens, API keys, OAuth2, and Basic Auth.
+✓ REST, GraphQL, and WebSocket endpoint testing.
+✓ Export results as PDF, JSON, or shareable public links.
+✓ Real-time execution logs and performance metrics.
+✓ GitHub repository integration for automated report commits.
+
+Ready to see what your API can handle? Start with Full Send mode — paste your URL, and our system will discover endpoints, generate tests, and deliver a complete analysis in minutes.
+
+Get started: {os.getenv('FRONTEND_URL', 'https://flasqo.com')}
+
+Pro tip: Check out the testing guides in your dashboard for detailed walkthroughs of each test type.
+
+The Flasqo Team
+Built by Evolune EdgeTech
+https://evolune.in
+
+Need help? Reply to this email or visit our documentation.
+        """
+
+        # Send email via Resend
+        params = {
+            "from": "Flasqo Team <team@flasqo.com>",
+            "to": [email],
+            "subject": "Welcome to Flasqo - Let's Start Testing! 🚀",
+            "html": html_content,
+            "text": text_content,
+        }
+
+        response = resend.Emails.send(params)
+        print(f"✅ Welcome email sent to {email} (ID: {response.get('id', 'N/A')})")
+
+    except Exception as e:
+        # Don't fail registration if email fails - just log it
+        print(f"❌ Failed to send welcome email to {email}: {str(e)}")
+        if os.getenv("SENTRY_DSN"):
+            sentry_sdk.capture_exception(e)
+
 def get_or_create_oauth_user(db: Session, email: str, username: str, provider: str, oauth_id: str):
-    """Get or create user from OAuth login"""
+    """
+    Get or create user from OAuth login.
+    Returns: (user, is_new_user) tuple
+    """
     # Check if user exists by email
     user = db.query(UserDB).filter(UserDB.email == email).first()
-    
+
     if user:
         # Update OAuth info if not set
         if not user.oauth_provider:
             user.oauth_provider = provider
             user.oauth_id = oauth_id
             db.commit()
-        return user
-    
+        return user, False  # Existing user
+
     # Create new user
     user_id = secrets.token_urlsafe(16)
-    
+
     # Make username unique if it already exists
     base_username = username
     counter = 1
     while db.query(UserDB).filter(UserDB.username == username).first():
         username = f"{base_username}{counter}"
         counter += 1
-    
+
     new_user = UserDB(
         user_id=user_id,
         username=username,
@@ -715,12 +920,12 @@ def get_or_create_oauth_user(db: Session, email: str, username: str, provider: s
         oauth_id=oauth_id,
         created_at=datetime.utcnow()
     )
-    
+
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
-    
-    return new_user
+
+    return new_user, True  # New user created
 
 # ============================================
 # PYDANTIC MODELS
@@ -971,9 +1176,12 @@ async def signup(request: SignupRequest, db: Session = Depends(get_db)):
         db.add(new_user)
         db.commit()
         db.refresh(new_user)
-        
+
+        # Send welcome email asynchronously (don't block response)
+        asyncio.create_task(send_welcome_email(new_user.email, new_user.username))
+
         access_token = create_access_token(data={"sub": request.username})
-        
+
         return UserResponse(
             user_id=new_user.user_id,
             username=new_user.username,
@@ -1050,13 +1258,18 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         name = user_info.get('name', email.split('@')[0])
         google_id = user_info.get('sub')
 
-        user = get_or_create_oauth_user(
+        user, is_new_user = get_or_create_oauth_user(
             db=db,
             email=email,
             username=name.replace(' ', '_').lower(),
             provider='google',
             oauth_id=google_id
         )
+
+        # Send welcome email for new users (async, non-blocking)
+        if is_new_user:
+            asyncio.create_task(send_welcome_email(user.email, user.username))
+
         access_token = create_access_token(data={"sub": user.username})
         return _redirect_success(access_token, user)
 
@@ -1113,13 +1326,18 @@ async def github_callback(request: Request, db: Session = Depends(get_db)):
         username  = user_info.get('login', email.split('@')[0])
         github_id = str(user_info.get('id'))
 
-        user = get_or_create_oauth_user(
+        user, is_new_user = get_or_create_oauth_user(
             db=db,
             email=email,
             username=username,
             provider='github',
             oauth_id=github_id
         )
+
+        # Send welcome email for new users (async, non-blocking)
+        if is_new_user:
+            asyncio.create_task(send_welcome_email(user.email, user.username))
+
         access_token = create_access_token(data={"sub": user.username})
         return _redirect_success(access_token, user)
 
