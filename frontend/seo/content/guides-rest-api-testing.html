@@ -1,0 +1,77 @@
+<div class="keytakeaway">
+<ul>
+<li>Test a REST endpoint on <strong>four layers</strong>: status code, body schema, headers and latency. A test asserting only on status passes while the API returns the wrong data.</li>
+<li><strong>GET, PUT and DELETE must be idempotent.</strong> Call each twice and confirm the state and status are stable after the first call.</li>
+<li>The endpoints most likely to be under-tested are the <strong>error branches</strong> — 400, 401, 403, 409 and 422.</li>
+<li>Pagination bugs are common and quiet: <strong>records appearing on two pages or skipped between them</strong> rarely surface until a customer notices.</li>
+</ul>
+</div>
+
+<h2>How to test a REST API</h2>
+<p>REST testing means sending an HTTP request to an endpoint and asserting on the complete response — not merely that something came back. The workflow is the same for every endpoint: establish the happy path, then systematically attack it.</p>
+
+<ol class="steps">
+<li><strong>Send the valid request.</strong> Assert the status code, validate the body against a schema, and check the latency against a budget.</li>
+<li><strong>Remove each required field in turn.</strong> Every one should produce a 400 or 422 with a message naming the offending field — not a 500.</li>
+<li><strong>Send wrong types.</strong> A string where an integer belongs, an array where an object belongs, a 40,000-character name. Validation should reject these cleanly.</li>
+<li><strong>Strip the credentials.</strong> Expect 401, and confirm the response body leaks no information about whether the resource exists.</li>
+<li><strong>Use another user's credentials.</strong> Expect 403 or 404. If you get 200, you have found the most common serious API vulnerability — see <a href="/guides/api-security-testing/">security testing</a>.</li>
+<li><strong>Request something that doesn't exist.</strong> Expect 404, not a 500 from an unhandled null.</li>
+</ol>
+
+<h2>HTTP status codes worth asserting</h2>
+
+<div class="tblwrap">
+<table class="cmp">
+<thead><tr><th>Code</th><th>Means</th><th>Test that produces it</th></tr></thead>
+<tbody>
+<tr><td>200 OK</td><td>Successful read or update</td><td>Valid GET or PUT</td></tr>
+<tr><td>201 Created</td><td>Resource created</td><td>Valid POST — assert the <code>Location</code> header too</td></tr>
+<tr><td>204 No Content</td><td>Success, nothing to return</td><td>Valid DELETE</td></tr>
+<tr><td>400 Bad Request</td><td>Malformed syntax</td><td>Invalid JSON, wrong types</td></tr>
+<tr><td>401 Unauthorized</td><td>Missing or invalid credentials</td><td>Omit the auth header</td></tr>
+<tr><td>403 Forbidden</td><td>Valid credentials, insufficient permission</td><td>Another user's resource</td></tr>
+<tr><td>404 Not Found</td><td>Resource doesn't exist</td><td>A plausible but absent ID</td></tr>
+<tr><td>409 Conflict</td><td>State conflict</td><td>Duplicate unique field</td></tr>
+<tr><td>422 Unprocessable</td><td>Syntactically valid, semantically wrong</td><td>End date before start date</td></tr>
+<tr><td>429 Too Many Requests</td><td>Rate limited</td><td>Burst past the limit — assert <code>Retry-After</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="note">
+<p>Treat any unexpected <strong>500</strong> as a test failure, never a pass. A 500 on malformed input means validation is missing and an unhandled exception reached the top of the stack — which usually also means a stack trace was returned to the caller.</p>
+</div>
+
+<h2>Testing idempotency</h2>
+<p>An idempotent method produces the same result regardless of how many times it is called. Under the HTTP specification, GET, PUT and DELETE are idempotent; POST generally is not. This matters because clients retry — on timeouts, on network failures, on user impatience.</p>
+
+<p>To test it, issue the same request two or three times and assert the resource state is unchanged after the first call. The revealing case is DELETE: the first call returns 204, and the second should return 204 or 404 — never a 500 from code assuming the record exists.</p>
+
+<p>For POST endpoints that must not double-apply — payments especially — the usual mechanism is an idempotency key supplied by the client. Test that sending the same key twice creates one resource and returns the original result the second time.</p>
+
+<h2>Testing pagination</h2>
+<p>Pagination defects are quiet and common. Cover five cases:</p>
+<ul>
+<li><strong>Page size is respected.</strong> Requesting 10 returns exactly 10 while more remain.</li>
+<li><strong>The total count is accurate</strong> and consistent with the number of pages.</li>
+<li><strong>The last page returns a partial set</strong> without erroring.</li>
+<li><strong>An out-of-range page returns an empty list</strong>, not a 500.</li>
+<li><strong>No record appears on two pages or is skipped between them.</strong> Offset pagination over a table that is being written to concurrently will shift records between pages — which is why cursor pagination exists.</li>
+</ul>
+
+<p>Also test the limits: a page size of 0, of -1, and of 100,000. The last one is a denial-of-service vector if the API obediently serialises a hundred thousand records.</p>
+
+<h2>Validating the response body</h2>
+<p>Spot-checking two fields is the most common weakness in REST suites. Validate the entire body against a schema instead — field names, types, nullability and required properties. That is the difference between an integration test and a <a href="/guides/api-contract-testing/">contract test</a>, and it is what catches the field that silently changed from a number to a string.</p>
+
+<p>Where a JSON Schema or OpenAPI document exists, use it directly. Where none exists, generate one from live responses and treat it as a baseline — an inferred schema is far better than none.</p>
+
+<h2>Authentication in tests</h2>
+<p>Most meaningful endpoints sit behind authentication, and the way tests handle it determines how much they are worth.</p>
+<ul>
+<li><strong>Use a dedicated test account with least privilege</strong>, not a developer's personal credentials.</li>
+<li><strong>Inject secrets from the CI secret store.</strong> Never commit a token, even to a private repository.</li>
+<li><strong>Create at least two test users.</strong> Cross-user authorization tests are impossible with one, and they are the tests that find the most serious flaws.</li>
+<li><strong>Test token expiry.</strong> An expired token should return 401 and the client should refresh rather than loop.</li>
+</ul>

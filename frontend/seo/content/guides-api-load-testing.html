@@ -1,0 +1,78 @@
+<div class="keytakeaway">
+<ul>
+<li><strong>Four different test shapes</strong> answer four different questions: load (does it meet target?), stress (where does it break?), spike (does it survive a sudden surge?) and endurance (does it leak?).</li>
+<li>Report <strong>p95 and p99 latency</strong>, never the average — an average of 250ms can hide one user in twenty waiting four seconds.</li>
+<li>The useful output of a load test is not pass/fail but the <strong>knee point</strong>: the concurrency where latency starts rising faster than throughput.</li>
+<li>Derive concurrency from <strong>real traffic logs</strong>, then test at 1×, 2× and 5× peak.</li>
+</ul>
+</div>
+
+<h2>What is API load testing?</h2>
+<p>Load testing measures how an API behaves under concurrent traffic — how latency, throughput and error rate move as the number of simultaneous users rises. It answers a question functional testing cannot: the endpoint works, but does it still work when two thousand people call it at once?</p>
+
+<p>The failure mode it catches is specific and common. A service that responds in 40 milliseconds for a single caller can take four seconds at a hundred concurrent callers, because a connection pool, a thread pool, a database lock or a downstream rate limit saturates. Nothing in the code changed; only the arrival rate did.</p>
+
+<h2>The four test shapes</h2>
+
+<div class="tblwrap">
+<table class="cmp">
+<thead><tr><th>Test</th><th>Traffic profile</th><th>What it finds</th><th>Typical duration</th></tr></thead>
+<tbody>
+<tr><td>Load</td><td>Steady, at expected peak</td><td>Whether you meet your latency and error targets</td><td>10–30 minutes</td></tr>
+<tr><td>Stress</td><td>Ramping until failure</td><td>The breaking point and how it fails</td><td>20–60 minutes</td></tr>
+<tr><td>Spike</td><td>Instant jump, then drop</td><td>Elasticity, cold starts, autoscaling lag</td><td>5–15 minutes</td></tr>
+<tr><td>Endurance</td><td>Moderate, sustained for hours</td><td>Memory leaks, pool exhaustion, log-disk growth</td><td>2–24 hours</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Load testing</h3>
+<p>Hold traffic steady at the level you expect at peak and confirm the system meets its targets. This is the baseline test: it should pass. If it doesn't, nothing further is worth measuring until it does.</p>
+
+<h3>Stress testing</h3>
+<p>Ramp concurrency past the expected peak until something gives. The point is not to survive but to learn <em>how</em> it fails. A system that sheds load cleanly with 503s and a <code>Retry-After</code> header is in far better shape than one that accepts every request and times out on all of them.</p>
+
+<h3>Spike testing</h3>
+<p>Jump from near-idle to very high traffic in seconds. This is what a marketing email, a product launch or a link on a popular aggregator actually looks like. Spike tests expose cold-start latency in serverless functions and the lag between an autoscaler noticing load and capacity arriving — often 60 to 300 seconds, during which the existing instances absorb everything.</p>
+
+<h3>Endurance testing</h3>
+<p>Hold a moderate, comfortable load for hours. Defects here are slow: a heap that grows a few megabytes per thousand requests, database connections that are never returned to the pool, log files filling a disk. None of these appear in a 15-minute run, and all of them cause 3am incidents.</p>
+
+<h2>Why p95 and p99 beat the average</h2>
+<p>Consider a hundred requests: ninety-five return in 50ms, five take 4 seconds. The mean is roughly 250ms, which looks healthy on a dashboard. But one user in twenty waited four seconds, and those are the users who complain, abandon carts and retry — adding yet more load.</p>
+
+<div class="note">
+<p>Percentiles describe experiences; averages describe arithmetic. The p99 is the number that corresponds to your worst customer experience, and it is where queueing, garbage collection pauses and lock contention show up first.</p>
+</div>
+
+<p>Track the full distribution: p50 for the typical case, p95 for the edge of normal, p99 for the tail. A p50 that stays flat while the p99 quadruples is the signature of a resource beginning to saturate — the earliest warning you will get.</p>
+
+<h2>Choosing concurrency</h2>
+<p>Round numbers like "test with 1000 users" are arbitrary. Derive the figure instead:</p>
+<ol class="steps">
+<li><strong>Take peak requests per second from your access logs</strong> — the busiest minute of the busiest day in the last month.</li>
+<li><strong>Test at 1× that rate</strong> to establish the baseline and confirm you meet targets today.</li>
+<li><strong>Test at 2×</strong> to cover ordinary growth and campaign traffic.</li>
+<li><strong>Test at 5×</strong> to find the knee point and know the headroom you actually have.</li>
+</ol>
+
+<p>Include realistic think time between requests. A test that hammers an endpoint with zero delay produces a traffic pattern no real client generates, and usually measures your load generator rather than your API.</p>
+
+<h2>Reading the results</h2>
+<p>Three curves matter, and their relationship tells the story:</p>
+<ul>
+<li><strong>Throughput vs concurrency</strong> — should rise linearly, then flatten. The point it flattens is saturation.</li>
+<li><strong>Latency vs concurrency</strong> — should stay flat while throughput rises. The point it starts climbing is the knee.</li>
+<li><strong>Error rate vs concurrency</strong> — should stay at zero until well past the knee. Errors appearing before the knee indicate a limit unrelated to capacity, such as a rate limiter or connection cap.</li>
+</ul>
+
+<p>Beyond the knee, added concurrency buys nothing but latency: requests queue rather than execute. Capacity planning targets a comfortable margin below that point, not the maximum the system can technically survive.</p>
+
+<h2>Common load testing mistakes</h2>
+<ul>
+<li><strong>Testing from one machine.</strong> Your load generator saturates its own CPU or network before the API does, and you measure the generator.</li>
+<li><strong>Ignoring the error rate.</strong> Throughput that includes a 40% failure rate isn't throughput.</li>
+<li><strong>Testing an empty database.</strong> Query plans that are instant across a thousand rows behave differently across ten million.</li>
+<li><strong>Caching everything accidentally.</strong> Requesting the same resource repeatedly measures your cache, not your API. Vary the parameters.</li>
+<li><strong>Running once before launch.</strong> Performance regresses continuously. A scheduled run catches the release that doubled a query count.</li>
+</ul>

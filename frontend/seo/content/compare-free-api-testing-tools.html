@@ -1,0 +1,71 @@
+<div class="keytakeaway">
+<ul>
+<li><strong>"Free" means three different things</strong>: genuinely free open source, a free tier with real limits, and a time-limited trial wearing the word free.</li>
+<li>The limit that bites is almost never features — it is <strong>seats and monthly runs</strong>.</li>
+<li>For a free request client: <strong>Hoppscotch</strong> or <strong>Bruno</strong>. For free load testing: <strong>JMeter</strong> or open-source <strong>k6</strong>.</li>
+<li>The real cost of free tools is <strong>the time spent writing the test cases</strong>, which usually exceeds any licence fee.</li>
+</ul>
+</div>
+
+<h2>How to read "free"</h2>
+<p>Before the list, the distinction that matters. Tools described as free fall into three categories, and conflating them is how teams end up migrating twice.</p>
+
+<div class="tblwrap">
+<table class="cmp">
+<thead><tr><th>Category</th><th>What it means</th><th>Watch for</th></tr></thead>
+<tbody>
+<tr><td>Open source</td><td>Free permanently, source available, self-hosted</td><td>You provide the infrastructure and the effort</td></tr>
+<tr><td>Free tier</td><td>Free within limits, hosted</td><td>Seat caps and monthly run caps</td></tr>
+<tr><td>Free trial</td><td>Paid, delayed</td><td>Ends after 14–30 days</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="note">
+<p>The most common unpleasant surprise is not a feature paywall. It is a <strong>seat cap of one</strong> — which means no team can actually adopt the tool — or a monthly run cap low enough that ordinary CI use exhausts it in days. Check those two numbers before anything else.</p>
+</div>
+
+<h2>Free request clients</h2>
+
+<h3>Hoppscotch</h3>
+<p>Open source, browser-based, no installation. The fastest way to send a request to an endpoint when you don't want to install anything. Supports REST, GraphQL and WebSocket. Self-hostable. Best for: quick manual exploration.</p>
+
+<h3>Bruno</h3>
+<p>Open source and git-native — collections are plain text files in your repository rather than data in a vendor's cloud, so they diff and review like code. Offline by default, which some security teams require. Best for: teams who want collections under version control. See <a href="/compare/flasqo-vs-bruno/">Flasqo vs Bruno</a>.</p>
+
+<h3>Insomnia</h3>
+<p>Polished multi-protocol client from Kong with a free tier. Supports REST, GraphQL, gRPC and WebSocket. Some collaboration features sit behind an account. Best for: developers wanting a refined desktop client. See <a href="/compare/flasqo-vs-insomnia/">Flasqo vs Insomnia</a>.</p>
+
+<h3>Thunder Client</h3>
+<p>A VS Code extension, so requests live in the editor rather than a separate window. Free tier with paid tiers for team features. Best for: developers who don't want to leave VS Code.</p>
+
+<h2>Free load testing tools</h2>
+
+<h3>Apache JMeter</h3>
+<p>Free under Apache 2.0 with no limits of any kind, and the broadest protocol support available — HTTP, JDBC, JMS, FTP, LDAP. The cost is entirely in time: test plans are JMX files built in a desktop GUI, and generating serious load means tuning the JVM. See <a href="/compare/flasqo-vs-jmeter/">Flasqo vs JMeter</a>.</p>
+
+<h3>k6 (open source)</h3>
+<p>The open-source binary is free under AGPL-3.0 and runs anywhere. Scenarios are JavaScript, which makes them reviewable as code. Grafana Cloud k6 is the paid hosted product; the CLI alone has no run limits. See <a href="/compare/flasqo-vs-k6/">Flasqo vs k6</a>.</p>
+
+<h3>Locust and Gatling</h3>
+<p>Locust defines load scenarios in Python, which suits Python-heavy teams. Gatling's open-source edition uses a Scala DSL and is efficient at high concurrency, with the enterprise edition paid. Both are genuinely free to self-host.</p>
+
+<h2>Free code frameworks</h2>
+<p>Libraries rather than products, and free by definition: <strong>REST Assured</strong> for JVM teams, <strong>pytest with requests</strong> or <strong>schemathesis</strong> for Python (the latter generates cases from an OpenAPI spec, which is unusual and useful), and <strong>supertest</strong> for Node. Maximum control, and every test case is yours to write and maintain.</p>
+
+<h2>Free platforms that generate the tests</h2>
+<p>The category above shares one property: they run tests you write. The labour of authoring and maintaining cases is the dominant cost of API testing, and no client or load tool reduces it.</p>
+
+<p><strong>Flasqo</strong> is free to use with unlimited runs and no credit card, and generates the suite rather than executing one you wrote. Point it at a URL, and <a href="/guides/auto-discovery/">discovery</a> maps the endpoints while generation produces happy-path, edge-case, negative and security cases — across <a href="/guides/api-testing/">functional</a>, <a href="/guides/smoke-testing/">smoke</a>, <a href="/guides/api-load-testing/">load</a>, <a href="/guides/regression-testing/">regression</a>, <a href="/guides/api-contract-testing/">contract</a>, <a href="/guides/graphql-api-testing/">GraphQL</a>, <a href="/guides/fuzzing/">fuzz</a> and <a href="/guides/api-chaos-testing/">chaos</a> testing. It is a browser platform rather than a local client, so it isn't the tool for air-gapped environments.</p>
+
+<h2>Picking one</h2>
+<ul>
+<li><strong>Exploring an API by hand:</strong> Hoppscotch, or Bruno if you want collections in git.</li>
+<li><strong>Collections reviewed as code:</strong> Bruno.</li>
+<li><strong>Load testing, self-hosted:</strong> k6 if your team writes JavaScript, JMeter for non-HTTP protocols.</li>
+<li><strong>Tests as code in your language:</strong> REST Assured, pytest, or supertest.</li>
+<li><strong>Coverage without writing cases:</strong> a platform that generates them.</li>
+<li><strong>Air-gapped or offline:</strong> Bruno, JMeter or k6 — anything self-hosted.</li>
+</ul>
+
+<p class="byline">Vendor free tiers change often. Verify current seat and run limits on each vendor's pricing page before committing a team.</p>

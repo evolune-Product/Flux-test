@@ -1,0 +1,77 @@
+<div class="keytakeaway">
+<ul>
+<li>Place tests by <strong>speed and blast radius</strong>: functional and contract on every pull request, regression on merge, smoke after deploy, performance on a schedule.</li>
+<li>Keep the pull-request stage <strong>under ten minutes</strong>. Past that, developers context-switch and the feedback loop stops working.</li>
+<li><strong>Block on functional, contract and smoke failures.</strong> Express performance as a budget with a threshold rather than a hard gate.</li>
+<li>Inject credentials as <strong>masked CI secrets</strong> tied to a least-privilege test account.</li>
+</ul>
+</div>
+
+<h2>Which tests belong at which stage</h2>
+<p>The organising principle is that fast, deterministic tests run often, and slow or noisy ones run on a schedule. Putting a 40-minute load test on the pull-request path guarantees it gets disabled.</p>
+
+<div class="tblwrap">
+<table class="cmp">
+<thead><tr><th>Stage</th><th>Tests</th><th>Budget</th><th>On failure</th></tr></thead>
+<tbody>
+<tr><td>Pull request</td><td>Functional, <a href="/guides/api-contract-testing/">contract</a></td><td>&lt; 5 min</td><td class="yes">Block merge</td></tr>
+<tr><td>Merge to main</td><td><a href="/guides/regression-testing/">Regression</a>, <a href="/guides/integration-testing/">integration</a></td><td>&lt; 15 min</td><td class="yes">Block deploy</td></tr>
+<tr><td>Post-deploy</td><td><a href="/guides/smoke-testing/">Smoke</a> against the real environment</td><td>&lt; 2 min</td><td class="yes">Roll back</td></tr>
+<tr><td>Nightly</td><td><a href="/guides/api-load-testing/">Load</a>, <a href="/guides/fuzzing/">fuzz</a>, <a href="/guides/api-security-testing/">security</a></td><td>Hours</td><td class="part">Alert, don't block</td></tr>
+<tr><td>Scheduled</td><td><a href="/guides/api-chaos-testing/">Chaos</a> experiments</td><td>Varies</td><td class="part">Investigate</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Keeping the pipeline under ten minutes</h2>
+<p>Ten minutes is roughly the limit of a developer's willingness to wait. Beyond it they start another task, and the feedback loop that makes CI valuable is broken.</p>
+
+<ul>
+<li><strong>Run tests in parallel.</strong> API tests are independent by nature if the data strategy is right — the main reason suites can't parallelise is shared mutable state.</li>
+<li><strong>Shard by endpoint group.</strong> Four shards of 100 tests finish in roughly a quarter of the time of 400 sequential ones.</li>
+<li><strong>Fail fast on smoke.</strong> Run a 30-second smoke subset first; if authentication is broken there is no value in running 400 more tests.</li>
+<li><strong>Cache dependencies.</strong> Installing packages repeatedly often costs more than the tests.</li>
+<li><strong>Move slow suites off the commit path.</strong> Load and fuzz belong on a schedule.</li>
+</ul>
+
+<h2>Post-deploy smoke tests</h2>
+<p>The tests that ran before deployment validated a build artefact. They said nothing about whether the deployment itself succeeded — whether configuration was applied, migrations ran, secrets resolved and the load balancer picked up the new instances.</p>
+
+<p>A post-deploy smoke suite hitting the real environment is the only thing that verifies this, and it should be small enough to complete in under two minutes: authenticate, read the primary resource, exercise one write path, check the health endpoint. Wire its failure to an automatic rollback, and a bad deploy is reverted before most users encounter it.</p>
+
+<h2>Handling secrets</h2>
+<ul>
+<li><strong>Use the CI provider's secret store</strong> and reference secrets as masked environment variables. Never commit a token, even privately — repositories get forked and history is permanent.</li>
+<li><strong>Use a dedicated test account with least privilege.</strong> It should not be able to touch real customer data.</li>
+<li><strong>Rotate on a schedule</strong> and immediately if a log ever exposes one.</li>
+<li><strong>Point at staging by default.</strong> If tests must hit production, restrict them to read-only smoke checks.</li>
+<li><strong>Be careful with pull requests from forks.</strong> Most CI systems withhold secrets from fork builds by design — an attacker who can run arbitrary code in your pipeline can print your environment.</li>
+</ul>
+
+<div class="note">
+<p>Treat a leaked test token as a production incident. Attackers scan public repositories continuously, and a credential in a public commit is typically exercised within minutes of being pushed.</p>
+</div>
+
+<h2>Blocking versus warning</h2>
+<p>A gate that blocks too aggressively gets bypassed; one that never blocks is decoration. The distinction that works in practice is determinism:</p>
+
+<ul>
+<li><strong>Block</strong> on functional, contract and smoke failures. These are deterministic — a failure means something is genuinely broken.</li>
+<li><strong>Warn</strong> on performance regressions unless they cross a threshold. Latency measurements are noisy, and a build that fails on ordinary variance trains people to re-run until green.</li>
+<li><strong>Alert</strong> on new security findings while allowing the existing backlog through. A gate failing from the first day is disabled by the second.</li>
+</ul>
+
+<p>For performance, express the rule as a budget against a rolling baseline — for instance, fail when p95 latency regresses more than 20% against the previous release. That catches genuine regressions without halting delivery on noise.</p>
+
+<h2>A worked example</h2>
+<p>A typical GitHub Actions arrangement:</p>
+
+<pre><code>on:
+  pull_request:          # functional + contract, 4 shards, ~4 min
+  push:
+    branches: [main]     # + regression and integration, ~12 min
+  deployment_status:     # smoke against the deployed environment, ~90s
+  schedule:
+    - cron: '0 2 * * *'  # nightly load, fuzz and security</code></pre>
+
+<p>The pull-request job needs only a staging base URL and a masked test-account token. The post-deploy job reads the environment URL from the deployment event, so the same workflow validates every environment without duplication.</p>

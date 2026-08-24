@@ -1,0 +1,70 @@
+<div class="keytakeaway">
+<ul>
+<li><strong>Chaos testing</strong> injects deliberate failure — latency, dropped connections, 5xx responses, rate-limit rejections — to verify a system degrades gracefully instead of collapsing.</li>
+<li>It answers a different question from load testing: <strong>load asks whether you survive volume, chaos asks whether you survive faults</strong>.</li>
+<li>Every experiment should start from a <strong>written hypothesis</strong>. Without one you generate noise rather than evidence.</li>
+<li>Most of the value is available <strong>in staging</strong>, at a fraction of the risk of production experiments.</li>
+</ul>
+</div>
+
+<h2>What is chaos testing?</h2>
+<p>Chaos testing — often called chaos engineering — deliberately introduces faults into a running system to observe how it responds. The premise is straightforward: these conditions will occur in production eventually, so it is better to trigger them on a Tuesday afternoon with the team watching than at 3am with nobody sure what changed.</p>
+
+<p>For APIs specifically, it means intercepting calls to dependencies and making them behave badly: adding two seconds of latency, returning a 503, closing the connection mid-response, or rejecting with a 429. Then you check whether the timeouts, retries and circuit breakers you wrote actually do what you believe they do.</p>
+
+<div class="note">
+<p>Almost every team has resilience code. Very few have evidence it works. A retry policy that has never been exercised is a hypothesis, not a safeguard — and a surprising proportion of them make outages worse by amplifying load against an already-struggling dependency.</p>
+</div>
+
+<h2>Chaos testing vs load testing</h2>
+<p>These are frequently confused, and they find entirely different defects. A service can sustain ten thousand requests per second and still fall over completely when one downstream dependency starts responding in 30 seconds instead of 30 milliseconds — because every worker thread ends up blocked waiting on it.</p>
+
+<div class="tblwrap">
+<table class="cmp">
+<thead><tr><th></th><th>Load testing</th><th>Chaos testing</th></tr></thead>
+<tbody>
+<tr><td>Question</td><td>Does it survive volume?</td><td>Does it survive faults?</td></tr>
+<tr><td>Variable</td><td>Traffic rate</td><td>Dependency behaviour</td></tr>
+<tr><td>Typical finding</td><td>Saturation point, slow queries</td><td>Missing timeouts, retry storms, cascading failure</td></tr>
+<tr><td>Verifies</td><td>Capacity</td><td>Circuit breakers, fallbacks, graceful degradation</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>The fault types worth injecting</h2>
+
+<h3>Latency injection</h3>
+<p>Add delay to a dependency's responses. This is the highest-value single experiment, because latency is the failure mode most systems handle worst. A dependency that is slow rather than down keeps connections occupied, and without an aggressive timeout the calling service exhausts its own thread or connection pool — turning one slow dependency into a total outage.</p>
+
+<h3>Error injection</h3>
+<p>Return 500 or 503 from a dependency at a controlled rate. Verify the caller distinguishes retryable from non-retryable failures, applies exponential backoff with jitter, and gives up rather than retrying indefinitely.</p>
+
+<h3>Connection failure</h3>
+<p>Refuse connections or close them mid-response. Truncated responses are especially revealing: code that parses a partial JSON body often throws an unhandled exception rather than treating it as a failed call.</p>
+
+<h3>Rate-limit simulation</h3>
+<p>Return 429 with a <code>Retry-After</code> header. Confirm the client honours the header rather than immediately retrying — a client that ignores <code>Retry-After</code> under load will keep a rate-limited dependency permanently saturated.</p>
+
+<h2>Running an experiment properly</h2>
+<ol class="steps">
+<li><strong>State the hypothesis in writing.</strong> "If the payments service adds two seconds of latency, checkout still completes because the circuit breaker opens after five consecutive failures and we fall back to the queued path." A hypothesis you can be wrong about is the entire point.</li>
+<li><strong>Define the blast radius.</strong> Which service, which percentage of traffic, which environment. Start small enough that being wrong is cheap.</li>
+<li><strong>Define the abort condition.</strong> The specific metric and threshold at which you stop — and confirm you can stop in a single action before you start.</li>
+<li><strong>Measure the steady state first.</strong> You cannot detect degradation without a baseline taken minutes earlier, not last quarter.</li>
+<li><strong>Inject the fault and observe.</strong> Watch the caller, not just the faulted dependency. Cascading failure is the finding that matters.</li>
+<li><strong>Write down what actually happened.</strong> A disproved hypothesis is the most valuable outcome — it is a real defect found without an incident.</li>
+</ol>
+
+<h2>What chaos testing typically uncovers</h2>
+<ul>
+<li><strong>Missing or absurdly generous timeouts.</strong> Default HTTP client timeouts are frequently 30 seconds or unlimited. Under latency injection, this is the fault that cascades.</li>
+<li><strong>Retry storms.</strong> Three services each retrying three times turns one failed request into 27, applying maximum load exactly when a dependency is least able to serve it.</li>
+<li><strong>Circuit breakers that never open.</strong> Thresholds set so high the breaker is decorative.</li>
+<li><strong>Fallbacks that fail too.</strong> A cache fallback that calls the same unavailable service to populate itself.</li>
+<li><strong>Error handling that leaks.</strong> Dependency failures surfacing to users as stack traces or raw 500s rather than a handled message.</li>
+</ul>
+
+<h2>Is it safe to run in production?</h2>
+<p>With discipline, yes — that is where the highest-fidelity signal lives, since staging never quite matches production's data volume, traffic mix or infrastructure. But the sequence matters: prove the experiment in staging first, scope it to a small percentage of traffic, run it during business hours with the team available, and make sure a single action stops it.</p>
+
+<p>For most teams the honest answer is that staging experiments deliver the majority of the value at a small fraction of the risk. Production chaos is worth graduating to, not starting with.</p>

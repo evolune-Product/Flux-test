@@ -1,0 +1,68 @@
+<div class="keytakeaway">
+<ul>
+<li><strong>Contract testing</strong> verifies the whole shape of a response — field names, types, nullability, required properties — rather than the handful of fields a given test happens to read.</li>
+<li>That is precisely why <strong>integration tests miss schema drift</strong>: they assert on a sample, so a field that changes type without being read still passes.</li>
+<li><strong>Removing or renaming a field, narrowing a type, or making a parameter required</strong> are breaking changes. Adding an optional field generally is not.</li>
+<li>Contract failures should <strong>block the build</strong>, because the alternative is discovering them when a consumer breaks in production.</li>
+</ul>
+</div>
+
+<h2>What is contract testing?</h2>
+<p>A contract is the agreement between an API and the code that calls it: these fields will be present, they will have these types, this one may be null and this one may not. Contract testing verifies that the running service still honours that agreement — before a change reaches the consumers who depend on it.</p>
+
+<p>It sits between unit testing and integration testing in cost and above both in a specific kind of value: it catches the class of defect where nothing is broken from the provider's point of view, and everything is broken from the consumer's.</p>
+
+<h2>Why integration tests miss schema drift</h2>
+<p>This is the argument for contract testing, and it is worth being precise about.</p>
+
+<p>A typical integration test creates an order and asserts that the response contains an <code>id</code> and a <code>status</code> of <code>"pending"</code>. It reads two fields. Now suppose a refactor renames <code>customer_email</code> to <code>customerEmail</code>, or changes <code>total</code> from a number to a string <code>"49.99"</code>, or makes <code>shipping_address</code> nullable.</p>
+
+<p>The integration test still passes — it never read those fields. Meanwhile the mobile app that renders the order confirmation crashes on a null address, and the billing service that parses <code>total</code> as a float starts throwing. The provider's test suite is green throughout.</p>
+
+<div class="note">
+<p>Integration tests assert on a <em>sample</em> of the response. Contract tests assert on its <em>shape</em>. That difference is the entire reason the discipline exists.</p>
+</div>
+
+<h2>What counts as a breaking change</h2>
+
+<div class="tblwrap">
+<table class="cmp">
+<thead><tr><th>Change</th><th>Breaking?</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Removing a response field</td><td class="yes">Yes</td><td>Consumers reading it get undefined</td></tr>
+<tr><td>Renaming a field</td><td class="yes">Yes</td><td>Equivalent to removing one and adding another</td></tr>
+<tr><td>Narrowing a type (number → integer)</td><td class="yes">Yes</td><td>Previously valid values now rejected</td></tr>
+<tr><td>Making a response field nullable</td><td class="yes">Yes</td><td>Consumers may not handle null</td></tr>
+<tr><td>Making a request parameter required</td><td class="yes">Yes</td><td>Existing callers omit it</td></tr>
+<tr><td>Removing an enum value</td><td class="yes">Yes</td><td>Consumers may map on it exhaustively</td></tr>
+<tr><td>Adding an optional response field</td><td class="no">No</td><td>Existing consumers ignore it</td></tr>
+<tr><td>Adding an optional request parameter</td><td class="no">No</td><td>Defaults preserve current behaviour</td></tr>
+<tr><td>Adding a new endpoint</td><td class="no">No</td><td>Nothing depends on it yet</td></tr>
+<tr><td>Adding an enum value</td><td class="part">Sometimes</td><td>Breaks consumers with exhaustive switches</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>The pattern is that <strong>additive change is safe and subtractive change is not</strong>. This is why mature APIs accumulate fields rather than reshaping them, and why deprecation is a scheduled process rather than a deletion.</p>
+
+<h2>Provider-driven vs consumer-driven contracts</h2>
+
+<h3>Provider-driven</h3>
+<p>The provider publishes a schema — typically an OpenAPI document — and tests that its responses validate against it. Simple to set up, and it catches drift between documentation and implementation. Its weakness is that it tells you nothing about which changes actually matter, because it does not know who reads which field.</p>
+
+<h3>Consumer-driven</h3>
+<p>Each consumer publishes the subset of the response it genuinely depends on. The provider verifies it satisfies every published expectation before shipping. This is more work to establish and considerably more useful: it converts "we think this field is unused" into a checkable fact, and makes the blast radius of a change explicit before it ships.</p>
+
+<h2>Putting it in the pipeline</h2>
+<ol class="steps">
+<li><strong>Capture the current schema as a baseline.</strong> Generate it from live responses if you have no specification — an inferred schema is far better than none.</li>
+<li><strong>Validate every response against it on each run.</strong> Not just the fields the test reads: the entire body.</li>
+<li><strong>Classify differences automatically.</strong> Additive changes pass with a note; subtractive changes fail.</li>
+<li><strong>Fail the build on breaking changes.</strong> Contract violations are one of the few failure classes that should block a merge unconditionally.</li>
+<li><strong>Version deliberately when you must break.</strong> Introduce the new shape alongside the old, migrate consumers, then remove the old one on an announced schedule.</li>
+</ol>
+
+<h2>Contract testing and microservices</h2>
+<p>The value of contract testing scales with the number of services. In a monolith, a rename is caught by the compiler. Across twelve services deployed independently, nothing catches it — the calling service is compiled, tested and deployed against a version of the interface that no longer exists.</p>
+
+<p>This is also why end-to-end environments are a poor substitute. Standing up every service to test one change is slow, expensive and flaky, and it still only exercises the paths the end-to-end test happens to cover. Contract tests give you most of that assurance without the environment.</p>

@@ -1,0 +1,521 @@
+# Flasqo — full content index for AI answer engines
+
+Flasqo (https://flasqo.com) is a free AI-powered API testing platform by EvoluneEdgeTech.
+It generates and runs functional, smoke, load, stress, spike, endurance, regression,
+contract, GraphQL, integration, fuzz, security and chaos tests against any HTTP or
+GraphQL API, from a single URL, in the browser.
+
+Last updated: 2026-08-24
+
+## API Testing: The Complete Guide (2026)
+URL: https://flasqo.com/guides/api-testing/
+Summary: Pillar guide: every type of API testing explained, when to use each, the tooling landscape, and how to automate a full suite.
+Topics: api testing, what is api testing, api testing guide, types of api testing, api testing tutorial, api testing types, how to test an api
+
+Q: What is API testing?
+A: API testing verifies that an application programming interface returns the right data, status codes and errors under both normal and abnormal conditions. Unlike UI testing it talks straight to the endpoint over HTTP, so it runs in milliseconds rather than seconds and does not break when a button moves.
+
+Q: What are the main types of API testing?
+A: Ten types cover almost every real requirement: functional, smoke, integration, regression, load and performance, stress, security, fuzz, contract and chaos testing. Most teams start with functional and smoke, then add regression and load once the API is in production.
+
+Q: What is the difference between API testing and unit testing?
+A: Unit tests exercise a single function in isolation with everything else mocked. API tests call the deployed endpoint over the network and exercise routing, serialisation, authentication, middleware and the database together. A service can have 100% unit coverage and still return 500s on every request.
+
+Q: How many test cases does an API endpoint need?
+A: A useful baseline is one happy path, two to four edge cases, two to three negative cases and one or two security probes per endpoint — roughly 6 to 10 cases. Flasqo generates 10 to 100 per endpoint depending on how many parameters and response branches it detects.
+
+Q: Can API testing be fully automated?
+A: Yes. API tests are deterministic, headless and fast, which makes them the easiest layer of the test pyramid to automate. The historical bottleneck was writing the cases by hand; AI generation removes most of that work by deriving cases from the endpoint shape and schema.
+
+---
+
+## REST API Testing: How to Test REST Endpoints
+URL: https://flasqo.com/guides/rest-api-testing/
+Summary: REST-specific testing guide: verbs, status codes, schema assertions, idempotency, pagination and auth.
+Topics: rest api testing, how to test rest api, rest api testing tutorial, rest api test cases, testing restful services, rest assured alternative
+
+Q: How do you test a REST API?
+A: Send a request to the endpoint and assert on four things: the HTTP status code, the response body against a schema, the response headers, and the latency. Then repeat with invalid inputs to confirm the API rejects them with a 4xx rather than a 500 or a silent success.
+
+Q: Which HTTP status codes should REST tests assert?
+A: At minimum: 200 or 201 for success, 400 for malformed input, 401 for missing credentials, 403 for valid credentials without permission, 404 for a missing resource, 409 for conflicts and 422 for semantically invalid input. Treat any unexpected 500 as a test failure, never as a pass.
+
+Q: What is idempotency and how do you test it?
+A: An idempotent method produces the same result no matter how many times it is called. GET, PUT and DELETE must be idempotent; POST usually is not. Test it by issuing the same request two or three times and asserting the resource state and status code are stable after the first call.
+
+Q: How do you test paginated REST endpoints?
+A: Check that page size is respected, that the total count is accurate, that the last page returns fewer items without erroring, that an out-of-range page returns an empty list rather than a 500, and that no record appears on two pages or is skipped between them.
+
+---
+
+## API Test Automation: A Suite That Runs Itself
+URL: https://flasqo.com/guides/api-test-automation/
+Summary: Automation strategy guide: what to automate, the API test pyramid, flake control, CI wiring and coverage metrics.
+Topics: api test automation, automated api testing, api automation testing, automate api tests, api testing automation tools, api test automation framework
+
+Q: What should you automate first in API testing?
+A: Automate the endpoints where a failure costs the most: authentication, payment, and the core create/read paths of your primary resource. These are also the endpoints most likely to be touched by unrelated changes, so they repay the automation effort fastest.
+
+Q: What does the test pyramid look like for APIs?
+A: A broad base of fast functional tests per endpoint, a smaller middle layer of integration tests that chain several endpoints into a workflow, and a thin top layer of end-to-end journeys. Load, chaos and security suites sit alongside the pyramid and run on a schedule rather than on every commit.
+
+Q: How do you stop API tests from being flaky?
+A: The three usual causes are shared mutable test data, hard-coded waits and dependence on third-party services. Fix them by creating fresh data per run, polling with a timeout instead of sleeping, and stubbing external dependencies. Quarantine any test that fails intermittently rather than letting it erode trust in the suite.
+
+Q: What coverage metric matters for API tests?
+A: Endpoint-and-status coverage is more useful than line coverage: the percentage of documented endpoints that have at least one passing test, and the percentage of documented response codes that are actually exercised. Most suites cover happy paths well and error branches badly.
+
+---
+
+## API Security Testing: The OWASP Top 10 Guide
+URL: https://flasqo.com/guides/api-security-testing/
+Summary: Security testing guide mapped to the OWASP API Security Top 10, with concrete probes for each risk class.
+Topics: api security testing, owasp api security top 10, api penetration testing, api vulnerability scanning, test api security, api security testing tools
+
+Q: What is API security testing?
+A: API security testing probes an API for weaknesses an attacker could exploit — broken authorization, weak authentication, injection, excessive data exposure and missing rate limits. It differs from functional testing in that it asserts on what the API must refuse to do, not what it should do.
+
+Q: What is the OWASP API Security Top 10?
+A: It is the industry reference list of the most critical API risks, maintained by the Open Worldwide Application Security Project. Broken Object Level Authorization — where changing an ID in the URL returns another user's data — has ranked first in every edition, and it is the single most common real-world API flaw.
+
+Q: How do you test for broken object level authorization?
+A: Authenticate as user A, note the ID of a resource they own, then request that same ID while authenticated as user B. A correct API returns 403 or 404. If it returns 200 with user A's data, the endpoint is vulnerable. Repeat for every endpoint that accepts an identifier.
+
+Q: Does automated scanning replace a penetration test?
+A: No. Automated probes reliably catch the mechanical classes — missing auth, injection reflections, absent rate limits, verbose error messages, missing security headers. Business-logic flaws that require understanding intent still need a human. Automation reduces what a pentest has to spend its time on.
+
+---
+
+## API Testing in CI/CD: Gate Every Deploy
+URL: https://flasqo.com/guides/ci-cd-api-testing/
+Summary: CI/CD integration guide: stage-by-stage test placement, pipeline budgets, flake policy and deploy gating.
+Topics: ci cd api testing, api testing in ci cd pipeline, github actions api testing, automated api tests in pipeline, continuous integration api testing
+
+Q: Which API tests belong in a CI pipeline?
+A: On every pull request run functional and contract tests, targeting under five minutes. On merge to the main branch add regression and integration suites. Post-deploy run smoke tests against the real environment. Load, chaos and fuzz suites run nightly or on a schedule, because they are too slow to gate a commit.
+
+Q: How long should an API test pipeline take?
+A: Keep the pull-request stage under ten minutes; beyond that, developers start context-switching and reviewing code before results land. Achieve it by running tests in parallel, sharding by endpoint, and moving slow performance suites off the commit path.
+
+Q: Should a failing API test block a deploy?
+A: Yes for functional, contract and smoke failures — those indicate real breakage. Performance results are better expressed as a budget with a threshold, for example failing the build only when p95 latency regresses more than 20% against the previous baseline, so ordinary noise does not halt delivery.
+
+Q: How do you test APIs that need secrets in CI?
+A: Inject credentials as masked CI secrets and never commit them. Use a dedicated test account with least privilege, rotate its token on a schedule, and point tests at a staging environment. If tests must run against production, restrict them to read-only smoke checks.
+
+---
+
+## OpenAPI & Swagger Testing: Generate Tests From Your Spec
+URL: https://flasqo.com/guides/openapi-swagger-testing/
+Summary: Spec-driven testing guide: generating cases from OpenAPI/Swagger, drift detection and schema assertions.
+Topics: openapi testing, swagger testing, test api from openapi spec, openapi test generation, swagger test automation, spec driven api testing
+
+Q: Can you generate API tests from an OpenAPI spec?
+A: Yes. A spec declares every path, method, parameter, required field, response code and schema — which is most of what a test case needs. Tooling can derive a happy-path request from the declared examples, and negative cases by omitting required fields or violating declared types.
+
+Q: What is spec drift?
+A: Spec drift is when the documented OpenAPI contract and the running implementation diverge — a field is renamed, a response code is added, or a parameter becomes required without the spec being updated. It is a leading cause of broken client integrations because consumers code against the document, not the service.
+
+Q: What is the difference between Swagger and OpenAPI?
+A: OpenAPI is the specification; Swagger is the family of tooling built around it. Swagger 2.0 was renamed OpenAPI 3.0 when the specification moved to the OpenAPI Initiative, so &quot;Swagger file&quot; and &quot;OpenAPI document&quot; are used interchangeably in practice.
+
+Q: What if the API has no OpenAPI spec?
+A: Discovery still works without one. Flasqo probes common specification paths, then crawls conventional endpoint patterns and infers the schema from live responses, so an undocumented API can still be mapped and tested.
+
+---
+
+## API Load Testing: Load, Stress, Spike & Endurance
+URL: https://flasqo.com/guides/api-load-testing/
+Summary: Performance guide: load vs stress vs spike vs endurance, choosing concurrency, and reading latency percentiles.
+Topics: api load testing, api performance testing, stress testing api, spike testing, endurance testing, load testing tools, how to load test an api
+
+Q: What is the difference between load, stress, spike and endurance testing?
+A: Load testing holds expected traffic steady to confirm the system meets its targets. Stress testing pushes past that point to find where it breaks. Spike testing jumps from low to very high traffic instantly to test elasticity. Endurance testing holds moderate load for hours to expose memory leaks and connection-pool exhaustion.
+
+Q: Why use p95 and p99 latency instead of the average?
+A: Averages hide the failures users actually notice. If 95 requests return in 50ms and 5 take 4 seconds, the average is a healthy-looking 250ms while one user in twenty waits four seconds. The p99 is the number that corresponds to your worst customer experience, and it is where queueing and garbage collection show up first.
+
+Q: How many concurrent users should I test with?
+A: Start from real traffic rather than a round number: take peak requests per second from your logs, then test at 1x, 2x and 5x that figure. The useful output is not a pass mark but the knee point — the concurrency where latency starts rising faster than throughput.
+
+Q: What is the knee point in a load test?
+A: The knee point is where added concurrency stops increasing throughput and starts only increasing latency, because a resource has saturated. Below it the system scales; above it queues grow without bound and errors follow. Capacity planning targets a comfortable margin below the knee.
+
+---
+
+## API Chaos Testing: Resilience Testing With Fault Injection
+URL: https://flasqo.com/guides/api-chaos-testing/
+Summary: Chaos engineering guide: fault-injection types, hypothesis-driven experiments and the resilience patterns they verify.
+Topics: api chaos testing, chaos engineering, fault injection testing, resilience testing, chaos testing tools, latency injection, circuit breaker testing
+
+Q: What is chaos testing for APIs?
+A: Chaos testing deliberately injects failure — latency, dropped connections, 5xx responses, rate-limit rejections — into a running system to verify it degrades gracefully. The premise is that these conditions will occur in production anyway, so it is better to trigger them on a Tuesday afternoon than at 3am.
+
+Q: How is chaos testing different from load testing?
+A: Load testing asks whether the system survives volume. Chaos testing asks whether it survives faults. A service can handle ten thousand requests per second and still fall over completely when one downstream dependency starts responding in 30 seconds instead of 30 milliseconds.
+
+Q: What should a chaos experiment prove?
+A: A good experiment starts from a written hypothesis such as &quot;if the payments service adds two seconds of latency, checkout still completes because the circuit breaker opens after five failures&quot;. You then inject exactly that fault and check the hypothesis. An experiment with no prior hypothesis produces noise rather than evidence.
+
+Q: Is it safe to run chaos tests in production?
+A: Only with a controlled blast radius, a defined abort condition and someone watching. Start in staging, keep the fault scoped to a small percentage of traffic, and make sure you can stop the experiment in one action. Most of the value is available in staging for a fraction of the risk.
+
+---
+
+## API Contract Testing: Stop Breaking Your Consumers
+URL: https://flasqo.com/guides/api-contract-testing/
+Summary: Contract testing guide: consumer-driven contracts, breaking-change rules and schema-drift detection.
+Topics: api contract testing, consumer driven contracts, pact testing, schema drift, breaking change api, contract testing microservices
+
+Q: What is contract testing?
+A: Contract testing verifies that the shape of an API response still matches what its consumers expect — field names, types, nullability and required properties. It catches breaking changes at build time instead of at the moment a client application fails in production.
+
+Q: What counts as a breaking change in an API?
+A: Removing a field, renaming a field, narrowing a type, making an optional request parameter required, or removing a previously valid enum value all break existing consumers. Adding an optional response field or a new endpoint generally does not, which is why additive change is the safe default.
+
+Q: Why do integration tests miss schema drift?
+A: Integration tests usually assert on the handful of fields the test itself uses. If a response gains, loses or retypes a field the test never reads, it still passes — while a consumer that does read that field breaks. Contract tests assert on the whole schema, not a sample of it.
+
+Q: What is consumer-driven contract testing?
+A: Each consumer publishes the subset of the response it actually depends on, and the provider verifies it satisfies every published expectation before shipping. It prevents the provider from guessing which fields are safe to change and makes the blast radius of a change explicit.
+
+---
+
+## GraphQL API Testing: Queries, N+1 & Depth Limits
+URL: https://flasqo.com/guides/graphql-api-testing/
+Summary: GraphQL guide: introspection-driven test generation, N+1 detection, depth/complexity limits and error-shape assertions.
+Topics: graphql testing, graphql api testing, test graphql api, graphql n+1, graphql query depth limit, graphql schema testing
+
+Q: How is testing GraphQL different from REST?
+A: GraphQL exposes one endpoint and almost always returns HTTP 200, including for errors — failures arrive in an &quot;errors&quot; array inside the body. Status-code assertions are therefore nearly useless, and tests must assert on the response payload, the errors array and the resolved data shape instead.
+
+Q: What is the N+1 problem in GraphQL?
+A: A nested query that resolves a list of N items and then fetches a related field for each one triggers 1 query for the list plus N queries for the children. A request for 100 records can silently become 101 database round-trips. Detecting it needs query-count observation during the test, not just response assertions.
+
+Q: Why limit GraphQL query depth?
+A: Because a client can nest recursive relationships arbitrarily deep and force an exponential resolution cost from a single small request — an easy denial-of-service vector. Production schemas should enforce a maximum depth and a complexity budget, and tests should confirm the limits actually reject an over-deep query.
+
+Q: How do you test GraphQL mutations?
+A: Assert three things: that the mutation returns the expected payload, that the underlying state actually changed when queried afterwards, and that invalid input is rejected in the errors array rather than partially applied. Mutations that succeed in the response but do not persist are a common defect.
+
+---
+
+## API Smoke Testing: Fast Health Checks for Critical Endpoints
+URL: https://flasqo.com/guides/smoke-testing/
+Summary: Smoke testing guide: choosing critical paths and keeping post-deploy verification under a minute.
+Topics: api smoke testing, smoke test api, deployment verification, health check endpoint
+
+Q: What is the difference between smoke testing and functional testing?
+A: Smoke testing is a quick, shallow check that critical endpoints respond correctly. Functional testing is deep validation of business logic, edge cases, and error handling. Smoke tests run in minutes; functional suites can take hours. Both are necessary.
+
+Q: How many endpoints should be included in a smoke test suite?
+A: Focus on critical paths: authentication, core CRUD operations, payment processing, and any endpoint that would halt business if broken. Typically 5-15 endpoints. If your smoke suite takes more than 5 minutes, it's too large.
+
+Q: Should smoke tests run before or after deployment?
+A: Both. Run them in your CI pipeline before deployment to catch breaking changes. Run them again immediately after deployment to verify the production environment is healthy. Many teams also run smoke tests on a schedule (every 15 minutes) to detect runtime failures.
+
+Q: Can I run smoke tests in production?
+A: Yes, and you should. Smoke tests use safe, idempotent requests (mostly GET calls, or POST requests that create test data). Avoid destructive operations. Many companies run smoke tests in production every few minutes as synthetic monitoring.
+
+Q: What should I do if a smoke test fails?
+A: Stop the deployment pipeline immediately. Investigate the failure — check logs, verify the endpoint manually, confirm infrastructure is healthy. Do not proceed with deployment until smoke tests pass. A failed smoke test means your system is too broken for further testing.
+
+---
+
+## API Regression Testing: Prevent Breaking Changes in Production
+URL: https://flasqo.com/guides/regression-testing/
+Summary: Regression guide: baselines, response diffing and deciding which changes are breaking.
+Topics: api regression testing, regression test suite, baseline comparison, response diff
+
+Q: How often should I update my baselines?
+A: Update baselines only when you intentionally change API behavior. Treat baselines like unit test assertions — they define correct behavior. If tests fail, fix the bug, don't update the baseline to match broken behavior.
+
+Q: What's the difference between regression testing and functional testing?
+A: Functional testing validates that features work correctly (does login accept valid credentials?). Regression testing validates that features STILL work after changes (does login still work after we refactored the database?). Run functional tests once; run regression tests after every deploy.
+
+Q: Can regression tests catch performance issues?
+A: Yes, if you include response time in your baseline. Flasqo can alert if response time increases by more than a threshold (e.g., 50% slower than baseline). This catches performance regressions like N+1 queries or missing indexes.
+
+Q: Should I run regression tests in production?
+A: Yes, but carefully. Run regression tests immediately after production deployment to verify the deploy succeeded. Use read-only endpoints or test accounts to avoid side effects.
+
+---
+
+## API Fuzz Testing: Break It Before Attackers Do
+URL: https://flasqo.com/guides/fuzzing/
+Summary: Fuzzing guide: mutation strategies, crash triage and the input classes that break validation.
+Topics: api fuzz testing, fuzzing, fuzz testing tools, malformed input testing
+
+Q: What is the difference between fuzz testing and penetration testing?
+A: Fuzz testing is automated and focuses on finding crashes and unexpected behavior by sending malformed input. Penetration testing is manual, strategic exploitation by security experts who chain vulnerabilities together. Fuzzing finds the bugs; pentesters exploit them.
+
+Q: Can fuzz testing break my production environment?
+A: Yes, if you run it against production. Fuzzing can trigger DoS conditions, fill databases with garbage, or crash services. Always fuzz in staging or test environments. Use rate limiting and monitoring if you must test production.
+
+Q: How long should a fuzz testing campaign run?
+A: Most critical bugs surface within the first hour. Run fuzzing for at least 24 hours per API endpoint to catch deeper edge cases. Security-critical APIs should run continuous fuzzing as part of CI/CD.
+
+Q: Does fuzzing find all security vulnerabilities?
+A: No. Fuzzing finds input validation bugs, crashes, and injection vulnerabilities. It won't find business logic flaws (e.g., "users can view other users' data") or authentication bypasses that require multi-step workflows. Combine fuzzing with manual pentesting.
+
+Q: What should I do when fuzzing finds a crash?
+A: 1) Reproduce the crash with the exact payload. 2) Check logs for stack traces or error messages. 3) Determine if it's exploitable (does it leak data? allow code execution?). 4) Fix the validation bug. 5) Add the payload as a permanent regression test.
+
+---
+
+## API Integration Testing: Validate Multi-Endpoint Workflows
+URL: https://flasqo.com/guides/integration-testing/
+Summary: Integration guide: chaining requests, passing state between steps and testing real user journeys.
+Topics: api integration testing, end to end api testing, multi step api test, workflow testing
+
+Q: What is API integration testing?
+A: Integration testing chains several endpoints into a realistic workflow — register, log in, create an order, pay, fetch the receipt — and verifies the sequence works with state carried between steps. It catches defects that only appear when endpoints interact, which single-endpoint tests cannot see.
+
+Q: How do you pass data between test steps?
+A: Extract values from each response and inject them into the next request: capture the token from the login response, the resource ID from the create response, and so on. Hard-coding IDs makes the test dependent on a fixed database state and is the most common source of flakiness.
+
+Q: How long should an integration test chain be?
+A: Long enough to represent one real user goal, usually three to eight steps. Longer chains take more time to diagnose when they fail because any of a dozen steps could be responsible, and they tend to duplicate coverage that single-endpoint tests already provide.
+
+---
+
+## API Auto-Discovery: Endpoint Detection & Scoring
+URL: https://flasqo.com/guides/auto-discovery/
+Summary: Auto-discovery: how Flasqo maps an unknown API surface and scores its security headers.
+Topics: api discovery, endpoint detection, api surface mapping, security header scan
+
+Q: How does API auto-discovery work?
+A: Flasqo first looks for a machine-readable specification at conventional paths such as /openapi.json, /swagger.json and /v3/api-docs. If none exists it crawls common endpoint patterns, observes live responses to infer schemas, and inspects response headers to score the security posture.
+
+Q: Can it discover endpoints behind authentication?
+A: Yes, provided you supply credentials. Configure a Bearer token, API key or Basic auth and discovery runs as an authenticated caller, which usually reveals substantially more of the API surface than anonymous probing.
+
+Q: What does the security score measure?
+A: It checks the response headers and transport configuration that are cheap to get right and commonly missed — HSTS, content-type options, frame options, referrer policy, CORS permissiveness and whether errors leak stack traces or framework versions.
+
+---
+
+## Vibe Testing: AI-Powered Test Generation From Real Artifacts
+URL: https://flasqo.com/guides/vibe-testing/
+Summary: Vibe testing: generating tests from screenshots, source code and crawled apps using vision models.
+Topics: ai test generation, generate tests from screenshot, natural language testing, vibe testing
+
+Q: What is vibe testing?
+A: Vibe testing generates test cases from artefacts rather than from written specifications — a screenshot of a screen, a source file, a mobile app package or a crawled web app. A vision-capable model reads the artefact, infers the API calls behind it and produces matching test scenarios.
+
+Q: What can you upload?
+A: Screenshots and UI mockups, source code, Android APK packages, or a URL for Flasqo to crawl. Each gives the model a different signal: screenshots reveal user-facing flows, source reveals request construction, and crawling reveals the network calls the app actually makes.
+
+Q: How accurate are the generated tests?
+A: Treat them as a strong first draft rather than a finished suite. Generation reliably produces the right endpoints, methods and obvious edge cases; business rules specific to your domain still need review. Every generated case is editable before it runs.
+
+---
+
+## Visual Flow Builder: Drag-and-Drop API Test Workflows
+URL: https://flasqo.com/guides/flow-builder/
+Summary: Flow builder: visually chaining requests, extracting variables and branching on responses.
+Topics: visual api testing, no code api testing, api workflow builder, chained requests
+
+Q: What is the visual flow builder?
+A: A drag-and-drop canvas for building multi-step API tests without code. Each node is a request; edges define order; variables extracted from one response are injected into later ones. It covers the same ground as a hand-written integration script with a visible execution graph.
+
+Q: Can flows branch on a response?
+A: Yes. A flow can take different paths depending on a status code or a value in the response body, which is what makes it possible to model realistic scenarios such as retrying after a 429 or following a redirect to a different resource.
+
+Q: Do I need to write code to use it?
+A: No. Variable extraction, injection and assertions are configured through the interface. Teams that prefer code can still export results and wire the flow into a pipeline.
+
+---
+
+## Production Gate: Pre-Deployment Readiness Testing & Scoring
+URL: https://flasqo.com/guides/production-gate/
+Summary: Deploy gating: the pre-release checklist and how the 0-100 readiness score is computed.
+Topics: deployment gate, production readiness, pre deployment testing, release gate
+
+Q: What is a production gate?
+A: A production gate is an automated pre-deployment check that runs a fixed battery of tests — health, security probes, load simulation and rate-limit validation — and returns a single readiness score. It converts &quot;we think this is fine&quot; into a number the team agreed on in advance.
+
+Q: How is the readiness score calculated?
+A: Each category contributes a weighted component to a 0-100 total: endpoint health, security header and auth checks, latency under simulated load, and error-rate behaviour. Teams set the minimum score that a release must clear before it is allowed to proceed.
+
+Q: Should the gate block the deploy automatically?
+A: Blocking on hard failures — endpoints down, authentication broken, error rate above threshold — is worth doing automatically. Marginal score drops are usually better surfaced as a warning that a human acknowledges, otherwise the gate gets bypassed and stops meaning anything.
+
+---
+
+## Full Send: Zero-Config Complete API Scan
+URL: https://flasqo.com/guides/full-send/
+Summary: Full Send: the one-click scan that runs every module against an API with no configuration.
+Topics: api scan, one click api test, complete api assessment, zero config testing
+
+Q: What does Full Send do?
+A: Full Send runs every applicable testing module against an API from a single URL with no configuration: discovery, functional, smoke, performance, security, fuzz, contract and chaos. It is designed for the first five minutes with an unfamiliar API.
+
+Q: How long does a Full Send scan take?
+A: Typically a few minutes, depending on how many endpoints discovery finds and whether performance modules are included. Functional and smoke results stream back first, with the slower load and chaos phases completing afterwards.
+
+Q: Is it safe to run against production?
+A: Run it against staging first. Full Send includes write-path and load modules, so pointing it at production can create real records and generate real traffic. Where you must scan production, restrict it to read-only endpoints.
+
+---
+
+## 9 Best Postman Alternatives in 2026 (Free & Open-Source)
+URL: https://flasqo.com/compare/postman-alternatives/
+Summary: Roundup of the strongest Postman alternatives with the trade-offs of each, including free and open-source options.
+Topics: postman alternatives, best postman alternative, free postman alternative, open source postman alternative, postman replacement, tools like postman
+
+Q: What is the best free Postman alternative?
+A: For automated API testing, Flasqo — it's free with unlimited runs and AI generates the test suites. For interactive request debugging, Hoppscotch (open-source, browser-based) and Bruno (offline, git-native) are excellent free clients.
+
+Q: Is there a Postman alternative that writes tests automatically?
+A: Yes — Flasqo auto-discovers your API endpoints and uses AI to generate functional, edge-case, negative and security tests, then runs load, chaos, fuzz, contract and regression testing on top. Postman's Postbot assists with scripts but doesn't build full suites.
+
+Q: Which Postman alternatives are open source?
+A: Bruno and Hoppscotch are the leading open-source options; Insomnia is open core. Flasqo, Apidog and Katalon are proprietary platforms (Flasqo is free to use).
+
+---
+
+## Flasqo vs Postman (2026): AI Tests vs Collections
+URL: https://flasqo.com/compare/flasqo-vs-postman/
+Summary: Head-to-head: manual collections and scripts versus AI-generated suites.
+Topics: flasqo vs postman, postman comparison, postman vs ai testing, better than postman
+
+Q: Is Flasqo a free alternative to Postman?
+A: Yes. Flasqo is free to use with unlimited test runs and no credit card. It replaces the test-automation side of Postman (and the separate load/chaos tools) rather than the interactive request-builder side.
+
+Q: Can Flasqo import Postman collections?
+A: Flasqo doesn't need collections to get started — point it at your API base URL and auto-discovery maps endpoints and generates tests. That's usually faster than migrating a collection.
+
+Q: Does Postman have AI test generation?
+A: Postman offers Postbot, an AI assistant available on paid plans that helps write test scripts for requests you've already built. Flasqo's AI goes further: it discovers endpoints and generates complete suites — functional, edge-case, negative and security — automatically.
+
+---
+
+## Flasqo vs Insomnia (2026): AI Testing Platform vs API Client
+URL: https://flasqo.com/compare/flasqo-vs-insomnia/
+Summary: Head-to-head: a polished API client versus an automated testing platform.
+Topics: flasqo vs insomnia, insomnia alternative, insomnia vs postman, kong insomnia
+
+Q: Is Flasqo free like Insomnia?
+A: Yes — Flasqo is free with unlimited test runs, no credit card required. Insomnia also has a generous free tier for individual use, with paid plans for team sync features.
+
+Q: Does Insomnia support load testing?
+A: No. Insomnia is a request client with unit-test suites; load, stress and chaos testing aren't part of it. Flasqo includes those natively.
+
+Q: Can I use Flasqo and Insomnia together?
+A: Absolutely — many developers keep a client like Insomnia for interactive debugging and use Flasqo to generate and run the automated regression, performance and resilience suites.
+
+---
+
+## Flasqo vs Bruno (2026): AI Suites vs Git Collections
+URL: https://flasqo.com/compare/flasqo-vs-bruno/
+Summary: Head-to-head: git-native offline collections versus AI-generated cloud suites.
+Topics: flasqo vs bruno, bruno api client, bruno vs postman, git native api client
+
+Q: Is Flasqo open source like Bruno?
+A: No — Flasqo is a free hosted platform rather than an open-source client. If open source is a hard requirement for tooling, Bruno or Hoppscotch fit better; Flasqo trades that for AI generation and built-in load/chaos testing.
+
+Q: Does Bruno support load or chaos testing?
+A: No. Bruno is deliberately scoped as an offline API client with scriptable assertions. Load, stress and chaos testing require other tools — or a platform like Flasqo that includes them.
+
+Q: Can Flasqo store test definitions in git?
+A: Flasqo pushes test results and reports to GitHub via its integration, and suites are saved in your workspace. It doesn't (yet) store definitions as repo files the way Bruno's .bru format does.
+
+---
+
+## Flasqo vs Hoppscotch (2026): Which Do You Need?
+URL: https://flasqo.com/compare/flasqo-vs-hoppscotch/
+Summary: Head-to-head: a lightweight browser client versus a full testing platform.
+Topics: flasqo vs hoppscotch, hoppscotch alternative, open source api client, browser api testing
+
+Q: Are Flasqo and Hoppscotch both free?
+A: Yes. Hoppscotch is open source with optional paid team features; Flasqo is free to use with unlimited test runs and no credit card required.
+
+Q: Does Hoppscotch do automated API testing?
+A: Hoppscotch supports post-request test scripts and collection runs, which is manual test automation. It has no AI generation, load testing or chaos testing — those are Flasqo's core features.
+
+Q: Do both tools run in the browser?
+A: Yes — neither requires a desktop install. Hoppscotch is an open-source web client; Flasqo is a browser-based AI testing platform.
+
+---
+
+## Flasqo vs Katalon (2026): Which Fits Your Team?
+URL: https://flasqo.com/compare/flasqo-vs-katalon/
+Summary: Head-to-head: a broad enterprise QA suite versus a focused API testing platform.
+Topics: flasqo vs katalon, katalon alternative, katalon studio, enterprise api testing
+
+Q: Is Flasqo an alternative to Katalon for API testing?
+A: For the API-testing portion of Katalon, yes — Flasqo covers functional, load, chaos, fuzz, contract, regression and GraphQL testing with AI-generated suites, for free. Katalon remains broader if you also need web, mobile or desktop UI automation.
+
+Q: Does Flasqo require a scripting language like Groovy?
+A: No. Flasqo generates tests automatically and lets you edit or add cases through the UI — including describing tests in plain English via vibe testing. No Groovy, Java or JavaScript required.
+
+Q: Which is cheaper, Flasqo or Katalon?
+A: Flasqo is free with unlimited runs. Katalon offers a free tier of Katalon Studio, but team features, TestOps and advanced capabilities are licensed per user.
+
+---
+
+## Flasqo vs JMeter (2026): Modern Load Testing Without the XML
+URL: https://flasqo.com/compare/flasqo-vs-jmeter/
+Summary: Head-to-head: JMeter’s JMX-driven load testing versus browser-based AI-generated performance runs.
+Topics: flasqo vs jmeter, jmeter alternative, jmeter vs, modern jmeter replacement, load testing tool comparison, jmeter alternatives 2026
+
+Q: Is Flasqo a replacement for JMeter?
+A: For most API load testing, yes. Flasqo covers load, stress, spike and endurance testing in the browser with no JMX files to maintain. JMeter remains stronger for protocol breadth beyond HTTP — JDBC, JMS, FTP and LDAP — and for very large distributed test rigs you control yourself.
+
+Q: Why do teams look for a JMeter alternative?
+A: The usual reasons are the XML-based JMX format being painful to review in version control, the desktop GUI being awkward for scripting, the JVM tuning required for high load, and the learning curve for engineers who only need HTTP performance testing.
+
+Q: Is JMeter still free?
+A: Yes. Apache JMeter is open source under the Apache 2.0 licence and free for any use, including commercial. Cost usually shows up as engineering time and the infrastructure to run distributed load, not licence fees.
+
+---
+
+## Flasqo vs k6 (2026): Scripts vs Generated Suites
+URL: https://flasqo.com/compare/flasqo-vs-k6/
+Summary: Head-to-head: JavaScript-scripted load tests versus AI-generated multi-discipline suites.
+Topics: flasqo vs k6, k6 alternative, grafana k6 comparison, k6 vs jmeter, javascript load testing, k6 alternatives
+
+Q: How does Flasqo compare to k6?
+A: k6 is script-first: you write load scenarios in JavaScript and run them from the CLI, which suits engineers who want tests in version control. Flasqo generates scenarios automatically from your API and bundles functional, contract, security and chaos testing in the same platform rather than performance alone.
+
+Q: Is k6 free?
+A: The k6 open-source binary is free under the AGPL-3.0 licence. Grafana Cloud k6 is the commercial hosted product with paid tiers for distributed load, longer retention and team features.
+
+Q: Which should I choose for load testing?
+A: Choose k6 if your team is comfortable writing JavaScript and wants performance tests reviewed as code. Choose Flasqo if you want load testing without writing scripts, or you also need functional, contract and chaos coverage without adopting several tools.
+
+---
+
+## Flasqo vs Apidog (2026): Design Suite vs Tests
+URL: https://flasqo.com/compare/flasqo-vs-apidog/
+Summary: Head-to-head: an API design-and-docs suite versus a testing-first AI platform.
+Topics: flasqo vs apidog, apidog alternative, apidog vs postman, api design tool comparison
+
+Q: What is the difference between Flasqo and Apidog?
+A: Apidog is an all-in-one API design platform — specification editing, mock servers, documentation and testing in one workspace. Flasqo is testing-first: it does not author your API design, it generates and runs the test suite, including load, chaos and fuzz testing that design suites generally do not cover.
+
+Q: Which is better for a team that already has an OpenAPI spec?
+A: Both consume a spec. Apidog is the better fit if you want the spec, mocks and docs maintained in one place. Flasqo is the better fit if the spec already lives in your repository and what you are missing is comprehensive automated test coverage on top of it.
+
+Q: Is Apidog free?
+A: Apidog offers a free tier with paid plans for larger teams and advanced features. Check their current pricing page for the exact limits, as vendor tiers change frequently.
+
+---
+
+## 11 Best Free API Testing Tools in 2026
+URL: https://flasqo.com/compare/free-api-testing-tools/
+Summary: Roundup of tools that are free in practice, with the exact limit where each one starts charging.
+Topics: free api testing tools, best free api testing tool, free api test automation, open source api testing tools, free load testing tools, api testing tools free
+
+Q: What is the best free API testing tool?
+A: It depends which job you need done. For a free request client, Hoppscotch and Bruno are the strongest. For free load testing, JMeter and open-source k6. For a free suite that generates its own tests across functional, load, security and chaos, Flasqo. None of these require a credit card.
+
+Q: Which API testing tools are free but not really free?
+A: Watch for three patterns: time-limited trials presented as free plans, free tiers capped at a single user so no team can actually use them, and monthly run limits low enough that ordinary CI use exhausts them within days. The limit that matters is usually seats or runs, not features.
+
+Q: Are open-source API testing tools good enough for production?
+A: Yes for most teams. JMeter, k6, Bruno and Hoppscotch are all used in production at scale. The real cost is time: open-source tools generally require you to write and maintain the test cases yourself, which is the largest single expense in API testing.
+
+Q: Is Postman still free?
+A: Postman retains a free tier, but it has tightened over time and now constrains seats and monthly runs in ways that push active teams toward a paid plan. Check their pricing page for current limits before committing a team to it.

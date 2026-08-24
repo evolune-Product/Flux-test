@@ -1,0 +1,70 @@
+<div class="keytakeaway">
+<ul>
+<li>An OpenAPI document declares <strong>every path, method, parameter, response code and schema</strong> — which is most of what a test case needs.</li>
+<li><strong>Spec drift</strong> is when the document and the implementation diverge. It breaks consumers because they code against the document, not the service.</li>
+<li><strong>Swagger 2.0 became OpenAPI 3.0</strong> when the specification moved to the OpenAPI Initiative. The terms are used interchangeably.</li>
+<li>No spec is not a blocker: schemas can be <strong>inferred from live responses</strong>.</li>
+</ul>
+</div>
+
+<h2>Generating tests from a specification</h2>
+<p>An OpenAPI document is unusually well-suited to test generation because it already contains the structure a test needs. For each operation it declares the path and method, the parameters and which are required, the request body schema, the possible response codes and the response schema for each.</p>
+
+<p>From that, several categories of test follow mechanically:</p>
+
+<ul>
+<li><strong>Happy path</strong> — build a request from the declared examples or generate values matching each schema, and assert the response validates against the declared success schema.</li>
+<li><strong>Missing required fields</strong> — omit each required parameter in turn and expect a 400 or 422.</li>
+<li><strong>Type violations</strong> — send a string where an integer is declared, and expect rejection rather than a 500.</li>
+<li><strong>Boundary values</strong> — <code>minimum</code>, <code>maximum</code>, <code>minLength</code>, <code>maxLength</code> and <code>pattern</code> each imply a value just inside and just outside the limit.</li>
+<li><strong>Enum violations</strong> — send a value outside the declared set.</li>
+<li><strong>Undeclared response codes</strong> — flag any status the API returns that the spec never mentions. This is drift, and it is how consumers are surprised.</li>
+</ul>
+
+<div class="note">
+<p>The generation is only as good as the specification. A document declaring every field as <code>type: object</code> with no properties produces tests that assert almost nothing. Specification quality is test quality.</p>
+</div>
+
+<h2>What spec drift is and why it matters</h2>
+<p>Spec drift is divergence between the documented contract and the running implementation: a field renamed in code but not in the document, a new required parameter, a response code the spec never declared, a type quietly widened.</p>
+
+<p>It matters because of who reads what. Consumers — internal teams, mobile clients, partners, generated SDKs — build against the <em>document</em>. When the document is wrong, they write correct code against an incorrect contract and it fails in production. The provider's tests pass throughout, because they test the implementation.</p>
+
+<p>Detecting drift requires validating live responses against the declared schema on every run, not just checking that the document parses. Any difference is either a bug in the service or a bug in the document; both need fixing.</p>
+
+<h2>Swagger and OpenAPI: the naming</h2>
+<p>Swagger began as a specification and a set of tools. In 2015 the specification was donated to the OpenAPI Initiative under the Linux Foundation and renamed: <strong>Swagger 2.0 became OpenAPI 2.0</strong>, and the next major version was <strong>OpenAPI 3.0</strong>. The name Swagger now refers to the tooling — Swagger UI, Swagger Editor, Swagger Codegen — while the specification is OpenAPI.</p>
+
+<p>In practice "Swagger file" and "OpenAPI document" mean the same thing to most engineers. What matters for testing is the version: 3.x has a richer schema model, better support for multiple content types and reusable components, so tests generated from a 3.x document are generally more precise.</p>
+
+<h2>Where the specification lives</h2>
+<p>Discovery normally starts by probing conventional paths:</p>
+
+<pre><code>/openapi.json      /openapi.yaml
+/swagger.json      /swagger.yaml
+/v3/api-docs                 # Springdoc
+/api-docs                    # older Swagger tooling
+/.well-known/openapi.json
+/docs /redoc /swagger-ui.html</code></pre>
+
+<p>Many frameworks expose one of these automatically. It is worth knowing whether yours does in production — a complete specification served publicly hands an attacker a full map of your API surface, which is a reasonable thing to restrict to internal environments.</p>
+
+<h2>Testing without a specification</h2>
+<p>Most APIs that need testing most urgently are the ones with no specification at all. The absence is not a blocker:</p>
+
+<ol class="steps">
+<li><strong>Probe the conventional paths</strong> above — a spec exists more often than teams expect.</li>
+<li><strong>Crawl conventional endpoint patterns.</strong> REST conventions are predictable enough that <code>/users</code>, <code>/users/{id}</code> and their siblings can be found by probing.</li>
+<li><strong>Infer schemas from live responses.</strong> Call each discovered endpoint, observe the response bodies and derive field names, types and nullability from what actually comes back.</li>
+<li><strong>Treat the inferred schema as a baseline.</strong> It becomes the contract for <a href="/guides/api-contract-testing/">contract testing</a>, so drift is detectable from the next run onward even though nothing was documented.</li>
+</ol>
+
+<p>This is what <a href="/guides/auto-discovery/">auto-discovery</a> does: it looks for the specification, falls back to crawling, and infers what it cannot read — so an entirely undocumented API can still be mapped and tested.</p>
+
+<h2>Keeping the specification honest</h2>
+<ul>
+<li><strong>Generate the document from code</strong> where the framework supports it, so it cannot drift by construction.</li>
+<li><strong>Validate live responses against it in CI</strong>, and fail the build on undeclared fields or status codes.</li>
+<li><strong>Review specification diffs in pull requests</strong> the way you review code — a removed field in a diff is a breaking change under discussion, not a detail.</li>
+<li><strong>Version deliberately.</strong> When a breaking change is unavoidable, publish the new shape alongside the old and migrate consumers on an announced schedule.</li>
+</ul>
