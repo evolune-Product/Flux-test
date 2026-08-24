@@ -1,0 +1,101 @@
+<div class="keytakeaway">
+<ul>
+<li><strong>API testing</strong> verifies an API returns the correct data, status codes and errors under normal and abnormal conditions — by calling the endpoint directly over HTTP rather than driving a user interface.</li>
+<li>There are <strong>ten types that matter</strong>: functional, smoke, integration, regression, load, stress, security, fuzz, contract and chaos testing.</li>
+<li>API tests run in <strong>milliseconds rather than seconds</strong>, don't break when the UI changes, and are the easiest layer of the test pyramid to automate.</li>
+<li>The historical bottleneck was <strong>writing the cases by hand</strong>. Generating them from the endpoint shape removes most of that cost.</li>
+</ul>
+</div>
+
+<h2>What is API testing?</h2>
+<p>API testing is the practice of sending requests directly to an application's endpoints and asserting on what comes back — the status code, the response body, the headers and the time it took. Because it bypasses the user interface entirely, an API test talks to the same surface your mobile app, your web front end and your partners' integrations talk to.</p>
+
+<p>That distinction is what makes it valuable. A UI test that clicks through a checkout flow might take 30 seconds and break because a button moved four pixels. The API test behind the same flow takes 40 milliseconds and only fails when the behaviour genuinely changed.</p>
+
+<div class="note">
+<p><strong>The one-sentence definition:</strong> API testing verifies that an interface returns the right data, the right status code and the right errors — under both the conditions you expect and the conditions you don't.</p>
+</div>
+
+<h2>Why API testing matters more than it used to</h2>
+<p>Modern applications are assemblies of services rather than single programs. A single page view can fan out into a dozen internal API calls, and each one is a place where a contract can quietly break. Postman's <em>State of the API</em> research has reported that the large majority of surveyed teams now describe themselves as working API-first — the interface is designed before the implementation, which makes the interface the thing most worth testing.</p>
+
+<p>The economics also favour it. API tests sit in the sweet spot of the test pyramid: broader in scope than unit tests, so they catch integration defects, but far faster and more stable than end-to-end UI tests. A suite of several hundred API tests can run in the time a handful of browser tests take to start up.</p>
+
+<h2>The ten types of API testing</h2>
+<p>"API testing" is an umbrella. These are the disciplines underneath it, roughly in the order most teams adopt them.</p>
+
+<div class="tblwrap">
+<table class="cmp">
+<thead><tr><th>Type</th><th>Question it answers</th><th>When to run it</th></tr></thead>
+<tbody>
+<tr><td><a href="/guides/api-testing/">Functional</a></td><td>Does this endpoint return the right thing?</td><td>Every commit</td></tr>
+<tr><td><a href="/guides/smoke-testing/">Smoke</a></td><td>Is the deployment alive at all?</td><td>After every deploy</td></tr>
+<tr><td><a href="/guides/integration-testing/">Integration</a></td><td>Do these endpoints work together as a workflow?</td><td>On merge</td></tr>
+<tr><td><a href="/guides/regression-testing/">Regression</a></td><td>Did this change break something that used to work?</td><td>On merge</td></tr>
+<tr><td><a href="/guides/api-load-testing/">Load &amp; performance</a></td><td>Does it stay fast under expected traffic?</td><td>Nightly / pre-release</td></tr>
+<tr><td><a href="/guides/api-load-testing/">Stress &amp; spike</a></td><td>Where does it break, and how?</td><td>Pre-release</td></tr>
+<tr><td><a href="/guides/api-security-testing/">Security</a></td><td>Can someone access what they shouldn't?</td><td>Continuously</td></tr>
+<tr><td><a href="/guides/fuzzing/">Fuzz</a></td><td>What happens with malformed input?</td><td>Nightly</td></tr>
+<tr><td><a href="/guides/api-contract-testing/">Contract</a></td><td>Will this change break a consumer?</td><td>Every commit</td></tr>
+<tr><td><a href="/guides/api-chaos-testing/">Chaos</a></td><td>Does it degrade gracefully when dependencies fail?</td><td>Scheduled experiments</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Functional testing</h3>
+<p>The foundation. For each endpoint, confirm the happy path returns the expected status and body, then confirm the failure paths return sensible errors. A well-covered endpoint typically needs one happy path, two to four edge cases, two to three negative cases and one or two security probes — roughly 6 to 10 assertions.</p>
+
+<h3>Smoke testing</h3>
+<p>A shallow, fast pass over the endpoints that would halt the business if broken: authentication, the primary read path, checkout or payment. If a <a href="/guides/smoke-testing/">smoke suite</a> takes longer than about five minutes, it has stopped being a smoke test.</p>
+
+<h3>Integration and regression testing</h3>
+<p><a href="/guides/integration-testing/">Integration tests</a> chain endpoints into a real workflow — register, log in, create, pay, fetch receipt — carrying state between steps. <a href="/guides/regression-testing/">Regression tests</a> re-run a saved baseline and diff the responses, which is how you catch the field that silently changed type three releases ago.</p>
+
+<h3>Performance testing</h3>
+<p>Four distinct shapes, often conflated: <strong>load</strong> holds expected traffic steady, <strong>stress</strong> pushes past it to find the breaking point, <strong>spike</strong> jumps instantly from low to very high, and <strong>endurance</strong> holds moderate traffic for hours to surface memory leaks. Report p95 and p99 latency rather than averages — see the <a href="/guides/api-load-testing/">load testing guide</a> for why averages hide exactly the failures users notice.</p>
+
+<h3>Security and fuzz testing</h3>
+<p><a href="/guides/api-security-testing/">Security testing</a> asserts on what the API must refuse to do. The OWASP API Security Top 10 is the standard reference, and Broken Object Level Authorization — changing an ID in a URL and receiving another user's data — has headed every edition of that list. <a href="/guides/fuzzing/">Fuzz testing</a> attacks the same surface from a different angle, sending malformed and unexpected input to find the validation gaps that produce 500s instead of 400s.</p>
+
+<h3>Contract and chaos testing</h3>
+<p><a href="/guides/api-contract-testing/">Contract tests</a> assert on the whole response schema rather than the two fields a given test happens to read, which is why they catch drift that integration tests sail past. <a href="/guides/api-chaos-testing/">Chaos tests</a> inject latency and failure to prove your timeouts, retries and circuit breakers actually work.</p>
+
+<h2>How to test an API, step by step</h2>
+<ol class="steps">
+<li><strong>Map the surface.</strong> Start from an OpenAPI or Swagger document if one exists — it declares every path, method, parameter and response code, which is most of what a test case needs. If there is no spec, <a href="/guides/auto-discovery/">discovery</a> can probe conventional paths and infer schemas from live responses.</li>
+<li><strong>Handle authentication.</strong> Most meaningful endpoints sit behind a Bearer token, API key or Basic auth. Use a dedicated least-privilege test account and inject its credentials as a secret rather than committing them.</li>
+<li><strong>Write the happy path.</strong> One valid request per endpoint, asserting status code, response schema and latency.</li>
+<li><strong>Add the unhappy paths.</strong> Missing required fields, wrong types, out-of-range values, absent credentials, valid credentials without permission. This is where most real defects live, and where most hand-written suites are thinnest.</li>
+<li><strong>Chain the workflows.</strong> Extract the token from login, the ID from create, and feed them forward. Hard-coded IDs are the most common source of flaky API tests.</li>
+<li><strong>Wire it into CI.</strong> Functional and contract tests on every pull request, regression on merge, smoke after deploy, and performance on a schedule. See the <a href="/guides/ci-cd-api-testing/">CI/CD guide</a> for the full staging.</li>
+</ol>
+
+<h2>What to assert on</h2>
+<p>A test that only checks <code>status === 200</code> will pass while the API returns an empty body, the wrong shape, or someone else's data. Assert on four layers:</p>
+<ul>
+<li><strong>Status code</strong> — 200/201 for success, 400 for malformed input, 401 for missing credentials, 403 for insufficient permission, 404 for missing resources, 409 for conflicts, 422 for semantically invalid input. Treat an unexpected 500 as a failure, never a pass.</li>
+<li><strong>Body schema</strong> — field names, types, nullability and required properties, validated against the declared schema rather than spot-checked.</li>
+<li><strong>Headers</strong> — content type, caching, CORS and the security headers that are cheap to get right and commonly missed.</li>
+<li><strong>Latency</strong> — a per-endpoint budget, so a response that becomes ten times slower fails rather than passing silently.</li>
+</ul>
+
+<h2>The tooling landscape</h2>
+<p>Tools cluster into four groups, and most teams end up using one from each:</p>
+<ul>
+<li><strong>Request clients</strong> — Postman, Insomnia, Bruno, Hoppscotch. Excellent for exploring an API by hand; the test suite is something you build manually on top. See <a href="/compare/postman-alternatives/">the alternatives roundup</a>.</li>
+<li><strong>Load testing tools</strong> — JMeter, k6, Gatling, Locust. Purpose-built for traffic generation, generally scripted. Compare <a href="/compare/flasqo-vs-jmeter/">against JMeter</a> and <a href="/compare/flasqo-vs-k6/">against k6</a>.</li>
+<li><strong>Code frameworks</strong> — REST Assured, pytest with requests, supertest. Maximum control, maximum maintenance.</li>
+<li><strong>Platforms</strong> — tools that generate the suite rather than asking you to write it, and cover several disciplines at once.</li>
+</ul>
+
+<p>The trade-off is consistent: the more control a tool gives you, the more of the test-writing labour it leaves with you. That labour, not licensing, is the dominant cost of API testing for most teams.</p>
+
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Testing only the happy path.</strong> Error branches are where production incidents come from, and they are usually the least covered.</li>
+<li><strong>Asserting on status codes alone.</strong> A 200 with the wrong body is still a defect.</li>
+<li><strong>Sharing mutable test data.</strong> Tests that depend on a fixed database state fail in random order for reasons unrelated to the code.</li>
+<li><strong>Sleeping instead of polling.</strong> Fixed waits make suites slow and flaky at the same time.</li>
+<li><strong>Letting flakes accumulate.</strong> Once a suite fails intermittently, people stop reading the results — at which point the suite has negative value. Quarantine flaky tests rather than tolerating them.</li>
+<li><strong>Never testing the limits.</strong> If you have never run the API to its knee point, its capacity is a guess.</li>
+</ul>

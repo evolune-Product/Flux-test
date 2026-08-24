@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "seo": "node seo/build-seo.mjs",
+    "seo:check": "node seo/build-seo.mjs --check",
     "lint": "eslint .",
     "preview": "vite preview"
   },

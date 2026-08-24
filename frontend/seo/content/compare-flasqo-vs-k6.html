@@ -1,0 +1,63 @@
+<div class="keytakeaway">
+<ul>
+<li><strong>k6</strong> is a developer-first load testing tool: scenarios are JavaScript, run from the CLI, versioned in your repository. Open source under AGPL-3.0, with Grafana Cloud k6 as the commercial hosted option.</li>
+<li><strong>Flasqo</strong> generates performance scenarios from your API automatically and covers functional, contract, security and chaos testing in the same platform.</li>
+<li>Choose <strong>k6</strong> if you want performance tests reviewed as code and your team is comfortable in JavaScript.</li>
+<li>Choose <strong>Flasqo</strong> if you want load testing without writing scripts, or need more than performance coverage.</li>
+</ul>
+</div>
+
+<h2>The short version</h2>
+<p>k6 is the best modern answer to "I want to write load tests as code". It replaced JMeter for many teams by making test plans readable JavaScript instead of XML, with a CLI that fits naturally into CI.</p>
+
+<p>The trade-off is inherent to the model: someone has to write and maintain the scripts. For a team with the JavaScript fluency and the appetite, that control is a feature. For a team that wants performance coverage without adopting a scripting practice, it is the cost.</p>
+
+<h2>Side by side</h2>
+
+<div class="tblwrap">
+<table class="cmp">
+<thead><tr><th>Capability</th><th>Flasqo</th><th>k6</th></tr></thead>
+<tbody>
+<tr><td>Load, stress, spike, endurance</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+<tr><td>Test definition</td><td>Generated from your API</td><td>JavaScript you write</td></tr>
+<tr><td>Tests in version control</td><td>Managed in-platform</td><td class="yes">Files in your repo</td></tr>
+<tr><td>CLI-native / CI integration</td><td class="part">Via platform</td><td class="yes">✓</td></tr>
+<tr><td>Programmable custom logic</td><td class="part">Flow builder</td><td class="yes">Full JavaScript</td></tr>
+<tr><td>Functional testing</td><td class="yes">✓</td><td class="part">Checks within load scripts</td></tr>
+<tr><td>Contract testing</td><td class="yes">✓</td><td class="no">—</td></tr>
+<tr><td>Security &amp; fuzz testing</td><td class="yes">✓</td><td class="no">—</td></tr>
+<tr><td>Chaos / fault injection</td><td class="yes">✓</td><td class="part">Separate tooling</td></tr>
+<tr><td>Protocols</td><td>HTTP, GraphQL</td><td class="yes">HTTP, WebSocket, gRPC</td></tr>
+<tr><td>Licence</td><td>Free to use</td><td class="yes">AGPL-3.0 OSS; paid cloud</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Where k6 is genuinely better</h2>
+<ul>
+<li><strong>Tests are code.</strong> They diff, review and version alongside the service they test, which matters when a performance scenario encodes real business logic.</li>
+<li><strong>Arbitrary logic is possible.</strong> Custom auth flows, computed payloads, conditional branching — anything expressible in JavaScript.</li>
+<li><strong>Excellent CLI ergonomics.</strong> Running <code>k6 run script.js</code> in a pipeline is trivial, and thresholds give a clean pass/fail contract.</li>
+<li><strong>Protocol support beyond HTTP.</strong> WebSocket and gRPC are first-class, which matters for streaming and service-mesh workloads.</li>
+<li><strong>Grafana integration.</strong> If your observability already lives in Grafana, the results land where you look.</li>
+</ul>
+
+<h2>Where the scripted model costs you</h2>
+<ul>
+<li><strong>Someone must write every scenario.</strong> Coverage is bounded by the time your team spends authoring scripts — and performance scripts are usually the first thing deprioritised.</li>
+<li><strong>Scripts drift from the API.</strong> When an endpoint gains a required field, the load script keeps testing the old shape until a human updates it.</li>
+<li><strong>It is performance-only.</strong> Functional depth, contract validation, security probing and chaos need separate tools.</li>
+<li><strong>JavaScript fluency is assumed.</strong> On teams where the API is Go, Java or Python, load testing becomes the one thing written in a language nobody else uses.</li>
+</ul>
+
+<h2>What Flasqo does differently</h2>
+<p>Rather than asking you to describe the traffic, Flasqo derives it: <a href="/guides/auto-discovery/">discovery</a> maps the endpoints and the performance module generates the four <a href="/guides/api-load-testing/">test shapes</a> against them. When the API changes, discovery picks up the change rather than a script going stale.</p>
+
+<p>The broader difference is scope. A regression in p99 latency, a <a href="/guides/api-contract-testing/">contract violation</a> and a missing authorization check are three unrelated failures in a k6-plus-other-tools setup; in Flasqo they surface from one run.</p>
+
+<h2>Which should you choose?</h2>
+<p><strong>Choose k6</strong> if performance testing is a practice your team owns deliberately, you want scenarios in the repository, you need WebSocket or gRPC, or your scenarios require genuinely custom logic.</p>
+
+<p><strong>Choose Flasqo</strong> if you want load coverage without a scripting practice, your team's language isn't JavaScript, or you need functional, contract, security and chaos coverage and would rather not assemble four tools.</p>
+
+<p>A common split: k6 for a small number of carefully authored scenarios that model critical business flows, Flasqo for broad automated coverage across the whole API surface.</p>

@@ -1,0 +1,37 @@
+name: SEO check
+
+# sitemap.xml, robots.txt, llms.txt and every static page's <head> are generated
+# from frontend/seo/pages.mjs. This job fails if the committed output no longer
+# matches the registry — which is exactly how the previous sitemap ended up
+# missing nine pages that existed on disk.
+
+on:
+  pull_request:
+    paths:
+      - 'frontend/seo/**'
+      - 'frontend/public/**'
+      - 'frontend/index.html'
+  push:
+    branches: [master]
+    paths:
+      - 'frontend/seo/**'
+      - 'frontend/public/**'
+      - 'frontend/index.html'
+
+jobs:
+  seo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Generated SEO files are up to date
+        working-directory: frontend
+        run: node seo/build-seo.mjs --check
+
+      - name: Structured data is valid JSON and matches visible FAQs
+        working-directory: frontend
+        run: node seo/validate-seo.mjs

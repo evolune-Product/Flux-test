@@ -7,10 +7,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#020617" />
 
-    <title>Flasqo — AI-Powered API Testing Platform | Free Postman Alternative</title>
+    <title>Flasqo — AI API Testing Platform | Postman Alternative</title>
 
     <!-- Primary meta -->
-    <meta name="description" content="Flasqo auto-generates and runs API tests with AI — functional, smoke, load, regression, contract, GraphQL, fuzz and chaos testing in one free platform. Paste a URL, get a full test suite in minutes." />
+    <meta name="description" content="Flasqo auto-generates and runs API tests with AI — functional, smoke, load, regression, contract, GraphQL, fuzz and chaos. Paste a URL, get a full suite." />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <link rel="canonical" href="https://flasqo.com/" />
     <meta name="author" content="Flasqo by EvoluneEdgeTech" />
@@ -18,7 +18,7 @@
     <!-- Open Graph (Facebook, WhatsApp, LinkedIn, Slack) -->
     <meta property="og:type"        content="website" />
     <meta property="og:url"         content="https://flasqo.com/" />
-    <meta property="og:title"       content="Flasqo — AI-Powered API Testing Platform" />
+    <meta property="og:title"       content="Flasqo — AI API Testing Platform" />
     <meta property="og:description" content="AI generates your entire API test suite: functional, smoke, load, regression, contract, GraphQL, fuzz and chaos testing in one free platform." />
     <meta property="og:image"       content="https://flasqo.com/og-image.png" />
     <meta property="og:image:width"  content="1200" />
@@ -30,7 +30,7 @@
     <!-- Twitter / X card -->
     <meta name="twitter:card"        content="summary_large_image" />
     <meta name="twitter:site"        content="@EvoluneEdgeTech" />
-    <meta name="twitter:title"       content="Flasqo — AI-Powered API Testing Platform" />
+    <meta name="twitter:title"       content="Flasqo — AI API Testing Platform" />
     <meta name="twitter:description" content="AI generates your entire API test suite: functional, smoke, load, regression, contract, GraphQL, fuzz and chaos testing in one free platform." />
     <meta name="twitter:image"       content="https://flasqo.com/og-image.png" />
 
@@ -189,7 +189,7 @@
   <body>
     <div id="root">
       <!-- Pre-rendered content for crawlers and instant first paint. React replaces this on mount. -->
-      <div class="s-shell" style="display:none">
+      <div class="s-shell" id="prerender-shell">
         <div class="s-wrap">
           <header class="s-header">
             <a class="s-logo" href="/"><img src="/flasqo-logo.png" alt="Flasqo logo" width="34" height="34" /> Flasqo</a>
@@ -213,7 +213,7 @@
 
             <section class="s-sec" id="features">
               <h2>Every kind of API test, one platform</h2>
-              <p class="s-lede">Flasqo bundles thirteen testing modules that normally require separate tools — a REST client, a load tester, a chaos framework and hand-written scripts — into a single AI-driven workflow.</p>
+              <p class="s-lede">Flasqo bundles fourteen testing modules that normally require separate tools — a REST client, a load tester, a chaos framework and hand-written scripts — into a single AI-driven workflow.</p>
               <div class="s-grid">
                 <div class="s-card"><h3>AI Test Generation</h3><p>Generates happy-path, edge-case, negative and security test cases from your API structure — 10 to 100 tests per endpoint in seconds.</p></div>
                 <div class="s-card"><h3>API Auto-Discovery</h3><p>Point Flasqo at a base URL and it finds endpoints, detects authentication and maps your API surface automatically.</p></div>
@@ -228,6 +228,7 @@
                 <div class="s-card"><h3>Integration Flows</h3><p>Chain requests into multi-step scenarios with a visual flow builder.</p></div>
                 <div class="s-card"><h3>Vibe Testing</h3><p>Describe what to test in plain English — the AI turns it into executable tests.</p></div>
                 <div class="s-card"><h3>Production Gate</h3><p>A deploy gate that blocks releases when coverage, pass rate or latency budgets fail.</p></div>
+                <div class="s-card"><h3>Full Send</h3><p>One-click scan that runs every module against an API with zero configuration.</p></div>
               </div>
             </section>
 
@@ -314,15 +315,28 @@
                 <a href="/compare/flasqo-vs-katalon/">Flasqo vs Katalon</a>
                 <a href="/compare/flasqo-vs-bruno/">Flasqo vs Bruno</a>
                 <a href="/compare/flasqo-vs-hoppscotch/">Flasqo vs Hoppscotch</a>
+                <a href="/compare/flasqo-vs-jmeter/">Flasqo vs JMeter</a>
+                <a href="/compare/flasqo-vs-k6/">Flasqo vs k6</a>
+                <a href="/compare/flasqo-vs-apidog/">Flasqo vs Apidog</a>
                 <a href="/compare/postman-alternatives/">Postman alternatives</a>
+                <a href="/compare/free-api-testing-tools/">Free API testing tools</a>
               </div>
               <div>
                 <h3>Guides</h3>
-                <a href="/guides/api-testing/">What is API testing?</a>
+                <a href="/guides/api-testing/">API testing: complete guide</a>
+                <a href="/guides/rest-api-testing/">REST API testing</a>
+                <a href="/guides/api-test-automation/">API test automation</a>
+                <a href="/guides/api-security-testing/">API security testing</a>
+                <a href="/guides/ci-cd-api-testing/">API testing in CI/CD</a>
+                <a href="/guides/openapi-swagger-testing/">OpenAPI &amp; Swagger testing</a>
                 <a href="/guides/api-load-testing/">API load testing</a>
                 <a href="/guides/api-chaos-testing/">API chaos testing</a>
                 <a href="/guides/api-contract-testing/">API contract testing</a>
                 <a href="/guides/graphql-api-testing/">GraphQL API testing</a>
+                <a href="/guides/smoke-testing/">API smoke testing</a>
+                <a href="/guides/regression-testing/">API regression testing</a>
+                <a href="/guides/fuzzing/">API fuzz testing</a>
+                <a href="/guides/integration-testing/">API integration testing</a>
               </div>
               <div>
                 <h3>Company</h3>
@@ -336,7 +350,15 @@
           </footer>
         </div>
       </div>
+      <script>
+        /* Runs synchronously before first paint: hides the crawler/no-JS shell
+           for visitors who have JavaScript, without putting display:none in
+           the markup where Google's pre-render pass would see hidden text. */
+        var s = document.getElementById('prerender-shell');
+        if (s) s.style.display = 'none';
+      </script>
     </div>
-    <noscript>Flasqo's interactive testing dashboard requires JavaScript. The information above describes the platform.</noscript>
+    <noscript>Flasqo's interactive testing dashboard requires JavaScript. The information above describes the platform.</noscript>
+
   </body>
 </html>

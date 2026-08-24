@@ -1,0 +1,57 @@
+<div class="keytakeaway">
+<ul>
+<li><strong>Security testing asserts on what an API must refuse to do</strong> — the inverse of functional testing.</li>
+<li><strong>Broken Object Level Authorization</strong> — changing an ID in a URL and receiving another user's data — has headed every edition of the OWASP API Security Top 10.</li>
+<li>Testing it requires <strong>two accounts</strong>. With a single test user, the entire category is untestable.</li>
+<li>Automation reliably catches the <strong>mechanical classes</strong>; business-logic flaws still need a human.</li>
+</ul>
+</div>
+
+<h2>What is API security testing?</h2>
+<p>API security testing probes an interface for weaknesses an attacker could exploit — broken authorization, weak authentication, injection, excessive data exposure and missing rate limits. It differs from functional testing in orientation: functional tests confirm the API does what it should, security tests confirm it refuses what it shouldn't.</p>
+
+<p>That inversion is why security gaps survive well-tested codebases. A suite can have complete coverage of every documented behaviour and never once ask what happens when a user requests a record belonging to someone else.</p>
+
+<h2>The OWASP API Security Top 10</h2>
+<p>The OWASP API Security Top 10, maintained by the Open Worldwide Application Security Project, is the standard reference for API risk. These are the categories that matter most in practice, with the probe for each.</p>
+
+<h3>1. Broken Object Level Authorization (BOLA)</h3>
+<p>The most common serious API flaw. An endpoint accepts an identifier and returns the corresponding record without checking whether the caller is entitled to it.</p>
+
+<p><strong>How to test it:</strong> authenticate as user A, note the ID of a resource they own, then request that same ID as user B. A correct API returns 403 or 404. A 200 with user A's data is a confirmed vulnerability. Repeat for every endpoint accepting an identifier — including nested paths like <code>/orders/{id}/items</code>, which are frequently missed because the parent check is assumed to cover them.</p>
+
+<div class="note">
+<p>This single test class deserves disproportionate attention. It requires no special tooling, needs only two accounts and an ID swap, and finds real vulnerabilities in a large fraction of APIs that have never been tested for it.</p>
+</div>
+
+<h3>2. Broken Authentication</h3>
+<p>Weaknesses in how identity is established. Probe for: tokens that survive logout, missing signature verification, the <code>alg: none</code> JWT attack, tokens without expiry, password reset flows that leak whether an account exists, and login endpoints with no rate limiting.</p>
+
+<h3>3. Broken Object Property Level Authorization</h3>
+<p>Two failure modes. <strong>Excessive data exposure</strong>: the endpoint returns the full record and expects the client to display a subset, so password hashes, internal flags and other users' emails travel over the wire. <strong>Mass assignment</strong>: the endpoint binds the request body straight to a model, so adding <code>"role": "admin"</code> to a profile update escalates privilege. Test by inspecting complete responses for fields the client never displays, and by submitting fields the client never sends.</p>
+
+<h3>4. Unrestricted Resource Consumption</h3>
+<p>Missing rate limits and unbounded operations. Probe with a burst of requests to confirm 429 arrives with a <code>Retry-After</code> header, request a page size of 100,000, and submit deeply nested JSON. For GraphQL, an over-deep query — see <a href="/guides/graphql-api-testing/">GraphQL testing</a> for depth and complexity limits.</p>
+
+<h3>5. Broken Function Level Authorization</h3>
+<p>Administrative functions reachable by ordinary users. Test by enumerating admin endpoints and calling each with a standard user token, and by swapping HTTP methods — an endpoint correctly restricting DELETE may leave PUT unguarded.</p>
+
+<h3>6. Injection</h3>
+<p>SQL, NoSQL, command and template injection. Send payloads such as <code>' OR '1'='1</code>, <code>{"$gt": ""}</code> and <code>{{7*7}}</code> into every parameter that reaches a query. The correct response is a 400 rejecting the input. A 500 suggests the payload reached the interpreter; a 200 with unexpected data suggests it succeeded.</p>
+
+<h3>7. Security Misconfiguration</h3>
+<p>The cheapest category to fix and the most commonly neglected. Check for missing HSTS, absent <code>X-Content-Type-Options</code>, permissive CORS (<code>Access-Control-Allow-Origin: *</code> alongside credentials), verbose errors exposing stack traces or framework versions, and enabled debug endpoints.</p>
+
+<h2>Building it into the pipeline</h2>
+<ol class="steps">
+<li><strong>Create two test users with identical permissions.</strong> Cross-user authorization testing is impossible without them, and this is the single highest-value setup step.</li>
+<li><strong>Generate an authorization matrix.</strong> For every endpoint and every role, record the expected status. Turn the matrix into tests.</li>
+<li><strong>Run injection and fuzz probes nightly.</strong> They are too slow for every commit but too valuable to run quarterly. See <a href="/guides/fuzzing/">fuzz testing</a>.</li>
+<li><strong>Assert on security headers in smoke tests.</strong> They are fast, deterministic and regress silently after infrastructure changes.</li>
+<li><strong>Fail the build on new findings, not on the existing backlog.</strong> A gate that fails from day one gets disabled within a week.</li>
+</ol>
+
+<h2>Where automation stops</h2>
+<p>Automated probes reliably catch the mechanical classes: missing authentication, injection reflections, absent rate limits, verbose errors, missing headers, and object-level authorization once you supply two accounts. These are pattern-matchable, and there is no reason to pay a human to find them.</p>
+
+<p>What automation cannot find is business-logic abuse — applying a discount code twice, transferring a negative amount to reverse a payment, ordering a refund before a return. These require understanding what the application is <em>for</em>. Automation's job is to clear the mechanical backlog so a penetration test spends its budget on the logic instead.</p>

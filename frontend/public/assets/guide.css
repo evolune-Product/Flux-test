@@ -1,0 +1,65 @@
+/* Shared styles for guide and comparison pages.
+   Extracted from the per-page <style> blocks so new pages inherit the same
+   design and browsers cache it once instead of re-parsing it per page. */
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#020617;color:#cbd5e1;font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.7;font-size:17px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1000px;margin:0 auto;padding:0 22px}
+header.site{border-bottom:1px solid rgba(255,255,255,.07);background:rgba(2,6,23,.9)}
+.site-inner{max-width:1080px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:9px;color:#fff;font-weight:700;font-size:1.05rem;text-decoration:none}
+.logo img{height:30px;width:auto}
+nav.top{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+nav.top a{color:#94a3b8;text-decoration:none;font-size:.88rem}
+nav.top a:hover{color:#fff}
+nav.top a.cta{background:linear-gradient(90deg,#06b6d4,#8b5cf6);color:#fff;font-weight:700;padding:8px 18px;border-radius:999px}
+.crumbs{font-size:.8rem;color:#64748b;margin:26px 0 0}
+.crumbs a{color:#64748b;text-decoration:none}
+.crumbs a:hover{color:#cbd5e1}
+h1{color:#fff;font-size:clamp(1.7rem,4.5vw,2.5rem);line-height:1.15;letter-spacing:-.01em;margin:14px 0 10px}
+.byline{color:#64748b;font-size:.85rem;margin-bottom:26px}
+.tldr{border:1px solid rgba(139,92,246,.35);background:rgba(76,29,149,.14);border-radius:14px;padding:18px 20px;margin:0 0 34px}
+.tldr .tag{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#c4b5fd;margin-bottom:8px}
+.tldr p{margin:0;color:#e9d5ff;font-size:.98rem}
+main h2{color:#fff;font-size:1.45rem;margin:40px 0 12px}
+main h3{color:#e2e8f0;font-size:1.1rem;margin:26px 0 8px}
+main p{margin:0 0 16px;font-size:1.08rem}
+main ul,main ol{margin:0 0 16px;padding-left:22px}
+main li{margin-bottom:8px}
+main a{color:#a78bfa;text-decoration:none}
+main a:hover{text-decoration:underline}
+strong{color:#e2e8f0}
+code{background:rgba(15,23,42,.6);padding:2px 6px;border-radius:4px;font-family:'Courier New',monospace;font-size:.9em;color:#c4b5fd}
+.steps{counter-reset:step;list-style:none;margin:0}
+.steps li{counter-increment:step;margin-bottom:20px;position:relative;padding-left:0}
+.steps li::before{content:counter(step);position:absolute;left:-45px;top:0;background:linear-gradient(135deg,#8b5cf6,#06b6d4);color:#fff;font-weight:700;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.9rem}
+.cta-box{border:1px solid rgba(139,92,246,.4);background:linear-gradient(135deg,rgba(139,92,246,.16),rgba(6,182,212,.10));border-radius:16px;padding:26px;text-align:center;margin:44px 0}
+.cta-box h2{margin:0 0 8px;font-size:1.35rem}
+.cta-box p{color:#94a3b8;margin:0 0 18px}
+.cta-box a{display:inline-block;background:linear-gradient(90deg,#8b5cf6,#06b6d4);color:#fff;font-weight:700;padding:12px 30px;border-radius:999px;text-decoration:none}
+.faq details{border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:13px 17px;margin-bottom:10px;background:rgba(15,23,42,.6)}
+.faq summary{color:#e2e8f0;font-weight:600;cursor:pointer}
+.faq p{color:#94a3b8;font-size:.93rem;margin:10px 0 0}
+.more{border-top:1px solid rgba(255,255,255,.07);margin-top:48px;padding-top:28px}
+.more h2{font-size:1rem;color:#e2e8f0;margin:0 0 14px;text-transform:uppercase;letter-spacing:.08em}
+.more-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.more-grid a{display:block;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:11px 14px;color:#94a3b8;text-decoration:none;font-size:.87rem;background:rgba(15,23,42,.5)}
+.more-grid a:hover{color:#fff;border-color:rgba(167,139,250,.5)}
+footer.site{border-top:1px solid rgba(255,255,255,.07);margin-top:40px;padding:26px 0 34px}
+.foot-inner{max-width:1080px;margin:0 auto;padding:0 22px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;color:#64748b;font-size:.8rem}
+.foot-inner a{color:#7d8aa0;text-decoration:none;margin-right:14px}
+.foot-inner a:hover{color:#fff}
+/* --- additions used by the pages generated from seo/content/ --- */
+.tblwrap{overflow-x:auto;border:1px solid rgba(255,255,255,.09);border-radius:14px;margin:0 0 22px}
+table.cmp{width:100%;border-collapse:collapse;font-size:.92rem;min-width:560px}
+.cmp th,.cmp td{padding:11px 14px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top}
+.cmp thead th{color:#e2e8f0;background:rgba(30,41,59,.65);font-weight:700;white-space:nowrap}
+.cmp tbody tr:last-child td{border-bottom:none}
+.cmp td:first-child{color:#cbd5e1;font-weight:600}
+.yes{color:#4ade80;font-weight:700}.part{color:#facc15;font-weight:700}.no{color:#64748b}
+.note{border-left:3px solid rgba(139,92,246,.6);background:rgba(76,29,149,.10);border-radius:0 10px 10px 0;padding:14px 18px;margin:0 0 22px}
+.note p{margin:0;font-size:.98rem;color:#ddd6fe}
+.keytakeaway{border:1px solid rgba(6,182,212,.3);background:rgba(8,51,68,.3);border-radius:12px;padding:16px 20px;margin:0 0 26px}
+.keytakeaway ul{margin:0;padding-left:20px}
+.keytakeaway li{color:#a5f3fc;margin-bottom:6px;font-size:.96rem}
+pre{background:rgba(15,23,42,.8);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:14px 16px;overflow-x:auto;font-size:.86rem;line-height:1.55}
+pre code{background:none;padding:0;color:#cbd5e1}

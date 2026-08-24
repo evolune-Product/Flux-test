@@ -1,0 +1,75 @@
+<div class="keytakeaway">
+<ul>
+<li>GraphQL <strong>returns HTTP 200 for almost everything</strong>, including errors — so status-code assertions are nearly useless and tests must read the <code>errors</code> array.</li>
+<li><strong>Schema introspection</strong> gives you the complete type graph, which makes automated test generation more tractable than for REST.</li>
+<li>The <strong>N+1 problem</strong> turns a request for 100 records into 101 database round-trips, and is invisible to response assertions.</li>
+<li>Production schemas need <strong>depth and complexity limits</strong> — without them a single small query can force exponential resolution cost.</li>
+</ul>
+</div>
+
+<h2>How GraphQL testing differs from REST</h2>
+<p>The differences are structural, and they invalidate most REST testing habits.</p>
+
+<div class="tblwrap">
+<table class="cmp">
+<thead><tr><th></th><th>REST</th><th>GraphQL</th></tr></thead>
+<tbody>
+<tr><td>Endpoints</td><td>Many, one per resource</td><td>One, usually <code>/graphql</code></td></tr>
+<tr><td>Errors</td><td>4xx / 5xx status codes</td><td>HTTP 200 with an <code>errors</code> array</td></tr>
+<tr><td>Response shape</td><td>Fixed by the server</td><td>Determined by the client's query</td></tr>
+<tr><td>Discovery</td><td>OpenAPI, if it exists</td><td>Introspection, always available</td></tr>
+<tr><td>Over-fetching</td><td>Common</td><td>Solved — but replaced by cost problems</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="note">
+<p>The single most important consequence: <strong>a 200 response can be a complete failure</strong>. A GraphQL server that cannot resolve a field returns 200 with <code>data: null</code> and a populated <code>errors</code> array. A test asserting only on status code will pass while every field failed to resolve.</p>
+</div>
+
+<h2>Testing with introspection</h2>
+<p>Introspection is GraphQL's most useful testing affordance. A single query returns the entire schema — every type, field, argument, nullability marker and enum value — which is more machine-readable structure than most REST APIs ever document.</p>
+
+<p>From that graph you can derive test cases mechanically: a query for every field, a mutation for every input type, null probes for every non-nullable field, and invalid-type probes for every argument. This is exactly the work <a href="/guides/auto-discovery/">auto-discovery</a> performs before generating a suite.</p>
+
+<p>Note that introspection is often disabled in production, and reasonably so — it hands an attacker a complete map of your API. Test against an environment where it is enabled, then run the generated suite against production.</p>
+
+<h2>What to assert on</h2>
+<ul>
+<li><strong>The <code>errors</code> array is absent</strong> on success. This is the assertion that replaces the status code check.</li>
+<li><strong><code>data</code> is not null</strong>, and the requested fields are present with the right types.</li>
+<li><strong>Partial failures are handled.</strong> GraphQL can return partial data alongside errors — some fields resolved, others didn't. Tests should distinguish complete success from partial success.</li>
+<li><strong>Error shape is stable.</strong> Consumers parse <code>message</code>, <code>path</code> and <code>extensions.code</code>. Changing those is a breaking change just as surely as renaming a data field.</li>
+<li><strong>Nullability matches the schema.</strong> A field declared non-null that returns null is a server error, and it nullifies the entire parent object.</li>
+</ul>
+
+<h2>The N+1 problem</h2>
+<p>A query that fetches a list and then a related field for each item resolves the list with one query, then fires one query per item. Requesting 100 posts with their authors becomes 1 + 100 = 101 database round-trips.</p>
+
+<pre><code>query {
+  posts(first: 100) {    # 1 query
+    title
+    author { name }      # + 100 queries, one per post
+  }
+}</code></pre>
+
+<p>This is invisible to response assertions — the data is correct, it just cost a hundred times more than it should. Detecting it requires observing query counts or resolver timing during the test rather than only the response. The standard fix is a batching data loader that collects the author IDs and fetches them in a single query.</p>
+
+<h2>Depth and complexity limits</h2>
+<p>Because clients compose their own queries, a client can nest recursive relationships arbitrarily deep:</p>
+
+<pre><code>query {
+  user { posts { author { posts { author { posts { ... } } } } } }
+}</code></pre>
+
+<p>Each level multiplies the resolution cost. A compact query can force an enormous amount of work — a denial-of-service vector requiring no special access. Production schemas should enforce a maximum query depth and a complexity budget that weights expensive fields more heavily, and your tests should confirm that an over-deep query is actually <em>rejected</em> rather than merely slow.</p>
+
+<h2>Testing mutations</h2>
+<p>Mutations need three assertions, and the third is the one usually skipped:</p>
+<ol class="steps">
+<li><strong>The response payload is correct</strong> — the mutation returned what it promised.</li>
+<li><strong>Invalid input is rejected</strong> in the errors array rather than partially applied.</li>
+<li><strong>The state actually changed.</strong> Query the resource afterwards and confirm. Mutations that report success without persisting are a common and easily missed defect.</li>
+</ol>
+
+<p>Mutations also need the same authorization probes as REST: authenticate as one user, attempt to mutate another user's resource, and confirm it is refused. See the <a href="/guides/api-security-testing/">security testing guide</a> — object-level authorization flaws are as common in GraphQL as in REST, and the single endpoint makes them easier to overlook.</p>
