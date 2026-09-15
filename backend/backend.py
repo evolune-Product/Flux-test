@@ -6831,6 +6831,16 @@ try:
 except ImportError:
     pass  # Feature disabled if module missing
 
+# ============================================
+# CI/CD TRIGGER MODULE (API keys + pipeline-triggered test execution —
+# reuses this module's own Base/engine/get_db/SECRET_KEY, no separate DB)
+# ============================================
+try:
+    from ci_trigger import router as ci_router
+    app.include_router(ci_router)   # router already carries prefix="/ci" internally
+except ImportError:
+    pass  # Feature disabled if module missing
+
 # Create built-in local user for desktop mode
 ensure_local_user()
 

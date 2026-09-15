@@ -6,7 +6,7 @@ import ProductHuntBadge from "./components/ProductHuntBadge.jsx";
 import {
   Globe, FileCheck, Zap, Activity, AlertTriangle, Bug, GitCompare,
   FileText, Database, Search, Sparkles, Link2, Workflow,
-  Shield, User, LogOut, ArrowRight,
+  Shield, User, LogOut, ArrowRight, Terminal,
 } from "lucide-react";
 
 function TestingTypesLanding({ user, onLogout }) {
@@ -307,6 +307,25 @@ function TestingTypesLanding({ user, onLogout }) {
       color: "blue",
       badge: "NEW",
       newTab: true,
+    },
+    {
+      id: "ci-trigger",
+      title: "CI/CD Trigger",
+      description:
+        "Trigger a saved test suite from your pipeline (or another platform) and get a pass/fail gate — GitHub Actions, GitLab CI, Jenkins, curl, or an API-key connection.",
+      icon: Terminal,
+      gradient: "from-purple-700 via-indigo-700 to-blue-700",
+      features: [
+        "API Key Management",
+        "Sync + Async Trigger",
+        "Poll-Until-Done Run Status",
+        "fail_on_error CI Gate",
+      ],
+      route: "/ci-trigger",
+      launchHref: "/ci-trigger",
+      docsHref: "/docs#ci-trigger",
+      color: "purple",
+      badge: "NEW",
     },
   ];
 

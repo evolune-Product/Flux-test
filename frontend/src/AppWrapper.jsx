@@ -34,6 +34,7 @@ const TestingTypesLanding  = lazy(() => import("./TestingTypesLanding.jsx"));
 import LandingPage from "./LandingPage.jsx";
 // PROD-GATE: import (remove this line to disable the module)
 const ProductionGateApp    = lazy(() => import("./ProductionGateApp.jsx"));
+const CITriggerApp         = lazy(() => import("./CITriggerApp.jsx"));
 
 // ── Static infrastructure (tiny, always needed) ─────────────────────────────
 import ErrorBoundary from "./ErrorBoundary.jsx";
@@ -817,6 +818,16 @@ function AppWrapper() {
               <ErrorBoundary>
                 <AppPageShell>
                   <ProductionGateApp user={user} onLogout={handleLogout} />
+                </AppPageShell>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/ci-trigger"
+            element={
+              <ErrorBoundary>
+                <AppPageShell>
+                  <CITriggerApp user={user} onLogout={handleLogout} />
                 </AppPageShell>
               </ErrorBoundary>
             }
