@@ -1496,6 +1496,7 @@ async def root():
 @app.get("/ci-trigger")
 @app.get("/webhook-trigger")
 @app.get("/production-gate")
+@app.get("/shield")
 @app.get("/testing-types")
 async def redirect_testing_modules():
     """Redirect direct access to testing modules to homepage"""
@@ -6838,6 +6839,16 @@ except ImportError:
 try:
     from ci_trigger import router as ci_router
     app.include_router(ci_router)   # router already carries prefix="/ci" internally
+except ImportError:
+    pass  # Feature disabled if module missing
+
+# ============================================
+# SHIELD MODULE (API security tester — OWASP API8 deterministic scan, M2)
+# Reuses this module's verify_token + limiter; stateless, no DB tables.
+# ============================================
+try:
+    from shield import shield_router
+    app.include_router(shield_router, prefix="/shield", tags=["Shield"])
 except ImportError:
     pass  # Feature disabled if module missing
 

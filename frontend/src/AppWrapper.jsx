@@ -35,6 +35,8 @@ import LandingPage from "./LandingPage.jsx";
 // PROD-GATE: import (remove this line to disable the module)
 const ProductionGateApp    = lazy(() => import("./ProductionGateApp.jsx"));
 const CITriggerApp         = lazy(() => import("./CITriggerApp.jsx"));
+// SHIELD: API security tester (new tab, lazy-loaded like every other module)
+const ShieldApp            = lazy(() => import("./ShieldApp.jsx"));
 
 // ── Static infrastructure (tiny, always needed) ─────────────────────────────
 import ErrorBoundary from "./ErrorBoundary.jsx";
@@ -89,7 +91,7 @@ function AppWrapper() {
       const savedUser = localStorage.getItem('user');
       const savedToken = localStorage.getItem('token');
       if (savedUser && savedToken) return JSON.parse(savedUser);
-    } catch {}
+    } catch { /* corrupt/blocked storage — fall through to logged-out */ }
     return null;
   });
   // Only show loading screen during OAuth callback processing
@@ -828,6 +830,17 @@ function AppWrapper() {
               <ErrorBoundary>
                 <AppPageShell>
                   <CITriggerApp user={user} onLogout={handleLogout} />
+                </AppPageShell>
+              </ErrorBoundary>
+            }
+          />
+          {/* SHIELD: API security tester */}
+          <Route
+            path="/shield"
+            element={
+              <ErrorBoundary>
+                <AppPageShell>
+                  <ShieldApp user={user} onLogout={handleLogout} />
                 </AppPageShell>
               </ErrorBoundary>
             }

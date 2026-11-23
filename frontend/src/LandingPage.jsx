@@ -18,6 +18,7 @@ import {
   Play,
 } from "lucide-react";
 import AuthModal from "./AuthModal";
+import NewToolAnnouncement from "./components/NewToolAnnouncement.jsx";
 import ProductHuntBadge from "./components/ProductHuntBadge.jsx";
 import Toast from "./Toast";
 import UrlScannerInput from "./components/UrlScannerInput";
@@ -337,8 +338,19 @@ const LandingPage = ({ onLoginSuccess, authError }) => {
   `}</style>
 </nav>
 
+      {/* New tool announcement — Flasqo Shield (above the hero).
+          Logged-out visitors can't reach the auth-gated /shield route, so the
+          CTA opens the signup modal as a conversion funnel instead. */}
+      <section className="relative z-20 pt-28 pb-0">
+        <NewToolAnnouncement
+          href="/shield"
+          ctaLabel="Get started"
+          onActivate={() => handleGetStarted("signup")}
+        />
+      </section>
+
       {/* Hero Section - Creative Design */}
-      <section className="relative z-10 max-w-7xl mx-auto px-6 pt-28 pb-6 overflow-hidden">
+      <section className="relative z-10 max-w-7xl mx-auto px-6 pt-6 pb-6 overflow-hidden">
         {/* Animated background elements */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           {/* Floating geometric shapes */}

@@ -1,0 +1,700 @@
+"""
+Flasqo Shield — API Security Tester (M2 engine)
+────────────────────────────────────────────────
+First real, deterministic scan: OWASP API8 — Security Misconfiguration.
+
+This is the slice that proves the Shield pipeline end to end:
+  frontend Run step → POST /shield/scan → hardened checks → proof-backed
+  findings → report view.
+
+Design constraints (deliberate for M2):
+  • Deterministic only — no AI. Every finding is produced by a concrete oracle
+    (a header is absent, CORS reflects an origin, a debug path returns 200).
+  • Read-only — only GET / OPTIONS / HEAD are ever sent. Nothing is created,
+    changed or deleted on the target.
+  • Stateless — results are returned to the caller and never persisted. No new
+    database tables, so there is no stored scan data to leak.
+  • SSRF-safe — the target host is resolved and every resolved IP is checked;
+    private, loopback, link-local and cloud-metadata addresses are refused so
+    this endpoint can never be used to reach internal infrastructure. Redirects
+    are NOT followed, so a 3xx to an internal host cannot bypass the guard.
+
+Shared infrastructure (verify_token, security, limiter) is imported from
+backend.py — never redeclared. Like ci_trigger.py, this import only resolves
+because backend.py imports this module *after* those names are bound, so the
+include_router call must live near the bottom of backend.py.
+
+Routes (prefixed /shield):
+  POST /shield/scan     Run an API8 misconfiguration scan   [JWT auth]
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import ipaddress
+import os
+import socket
+import time
+from collections import deque
+from threading import Lock
+from typing import List, Optional, Tuple
+from urllib.parse import urlparse, urlunparse
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+
+# dnspython is used for the DNS-TXT ownership method; degrade gracefully if absent.
+try:
+    import dns.resolver as _dns_resolver  # type: ignore
+except Exception:  # pragma: no cover - optional dependency
+    _dns_resolver = None
+
+# ── Shared infrastructure — imported, never redeclared ─────────────────────────
+from backend import verify_token, SECRET_KEY  # noqa: E402
+from shield_bola import (  # noqa: E402  — BOLA/IDOR engine (M3a)
+    Identity, ResourceEndpoint, ObjectResource, BolaResult, run_bola_scan,
+)
+
+FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
+
+# Scan request budget — keeps a scan cheap and prevents the endpoint being used
+# as a heavy external request amplifier.
+_REQUEST_TIMEOUT = 8.0          # seconds per request
+_MAX_EVIDENCE_CHARS = 1500      # how much response text we keep as proof
+_RATE_MAX_REQUESTS = 10         # per client IP ...
+_RATE_WINDOW_SECONDS = 60.0     # ... per this window
+
+
+# ── Request / response models ──────────────────────────────────────────────────
+
+class ScanRequest(BaseModel):
+    target: str = Field(..., description="Base URL of the API to scan")
+    authorized: bool = Field(
+        False,
+        description="Caller confirms they are permitted to scan this target",
+    )
+
+
+class Evidence(BaseModel):
+    request: str                      # e.g. "GET https://api.example.com/.env"
+    response_status: Optional[int] = None
+    detail: str = ""                  # the specific proof (header value, snippet)
+
+
+class Finding(BaseModel):
+    id: str
+    owasp: str = "API8:2023 Security Misconfiguration"
+    category: str
+    title: str
+    severity: str                     # critical | high | medium | low | info
+    description: str
+    remediation: str
+    evidence: Evidence
+
+
+class ScanResult(BaseModel):
+    target: str
+    started_at: float
+    finished_at: float
+    checks_total: int
+    checks_passed: int
+    findings: List[Finding]
+    summary: dict                     # counts by severity
+
+
+# ── SSRF guard ─────────────────────────────────────────────────────────────────
+
+class TargetRejected(Exception):
+    """Raised when a target URL is unsafe or disallowed."""
+
+
+def _is_public_ip(ip_str: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return False
+    # Refuse anything that is not an ordinary routable public address.
+    return not (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local      # covers 169.254.0.0/16 incl. cloud metadata
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def validate_target(raw: str) -> str:
+    """
+    Validate and normalise a target URL. Resolves the host and refuses any
+    target that maps to a non-public address. Returns the normalised URL.
+    Raises TargetRejected on any problem.
+    """
+    value = (raw or "").strip()
+    if not value:
+        raise TargetRejected("A target URL is required.")
+
+    parsed = urlparse(value)
+    if parsed.scheme not in ("http", "https"):
+        raise TargetRejected("Only http and https targets are allowed.")
+    if not parsed.hostname:
+        raise TargetRejected("Could not parse a hostname from the target URL.")
+
+    host = parsed.hostname
+
+    # In hosted mode, resolve and block any non-public address. In local dev
+    # (FLASQO_LOCAL=1) allow private hosts so developers can scan localhost.
+    if not FLASQO_LOCAL:
+        try:
+            infos = socket.getaddrinfo(host, parsed.port or None, proto=socket.IPPROTO_TCP)
+        except socket.gaierror:
+            raise TargetRejected("The target hostname could not be resolved.")
+
+        resolved = {info[4][0] for info in infos}
+        if not resolved:
+            raise TargetRejected("The target hostname did not resolve to any address.")
+        for ip_str in resolved:
+            if not _is_public_ip(ip_str):
+                raise TargetRejected(
+                    "The target resolves to a private or internal address and "
+                    "cannot be scanned from a hosted runner."
+                )
+
+    # Normalise: strip any path/query/fragment — we scan the origin.
+    normalised = urlunparse((parsed.scheme, parsed.netloc, "", "", "", ""))
+    return normalised
+
+
+def validate_target_host(raw: str) -> Tuple[str, str]:
+    """Validate a target and return (origin_url, hostname)."""
+    origin = validate_target(raw)
+    host = urlparse(origin).hostname or ""
+    return origin, host
+
+
+# ── Ownership verification ─────────────────────────────────────────────────────
+# Before Shield makes any authenticated, cross-identity request against a target
+# (M3+), the caller must prove they control it. The proof is an HMAC token bound
+# to (user, host) and signed with the server SECRET_KEY, so it is unforgeable and
+# verifiable WITHOUT storing anything: we recompute the expected token and check
+# the target actually publishes it, via a well-known file OR a DNS TXT record.
+# The scan endpoints re-verify live at run time — a client cannot assert it.
+
+_OWN_FILE_PATH = "/.well-known/flasqo-verify.txt"
+_OWN_DNS_PREFIX = "_flasqo-verify"   # checked at _flasqo-verify.<host> and <host>
+_OWN_TOKEN_PREFIX = "flasqo-verify="
+
+
+def ownership_token(username: str, host: str) -> str:
+    """Deterministic, unforgeable per-(user,host) token."""
+    msg = f"flasqo-own:v1:{username}:{host.lower()}".encode()
+    digest = hmac.new(SECRET_KEY.encode(), msg, hashlib.sha256).hexdigest()
+    return _OWN_TOKEN_PREFIX + digest[:48]
+
+
+async def _verify_via_file(origin: str, token: str) -> bool:
+    url = origin.rstrip("/") + _OWN_FILE_PATH
+    try:
+        async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT, follow_redirects=False) as client:
+            resp = await client.get(url)
+    except httpx.RequestError:
+        return False
+    if resp.status_code != 200:
+        return False
+    body = (resp.text or "")[:4096]
+    return token in body
+
+
+def _verify_via_dns_sync(host: str, token: str) -> bool:
+    if _dns_resolver is None:
+        return False
+    names = [f"{_OWN_DNS_PREFIX}.{host}", host]
+    for name in names:
+        try:
+            answers = _dns_resolver.resolve(name, "TXT")
+        except Exception:
+            continue
+        for rdata in answers:
+            txt = b"".join(getattr(rdata, "strings", [])).decode("utf-8", "ignore") \
+                if hasattr(rdata, "strings") else str(rdata)
+            if token in txt:
+                return True
+    return False
+
+
+async def verify_ownership(username: str, origin: str, host: str) -> Tuple[bool, Optional[str]]:
+    """Return (verified, method). Tries the well-known file, then DNS TXT."""
+    token = ownership_token(username, host)
+    if await _verify_via_file(origin, token):
+        return True, "file"
+    # DNS lookups are blocking; run off the event loop.
+    if await asyncio.to_thread(_verify_via_dns_sync, host, token):
+        return True, "dns"
+    return False, None
+
+
+# ── Scan engine ────────────────────────────────────────────────────────────────
+
+class MisconfigScanner:
+    """OWASP API8 — Security Misconfiguration. Deterministic, read-only."""
+
+    # Probe origin a scanner would try to see if CORS reflects it.
+    _CORS_PROBE_ORIGIN = "https://shield-cors-probe.flasqo.invalid"
+
+    # Security headers we expect on a well-configured API.
+    _SECURITY_HEADERS = {
+        "strict-transport-security": (
+            "HSTS header missing", "high",
+            "Add 'Strict-Transport-Security' so browsers force HTTPS.",
+        ),
+        "x-content-type-options": (
+            "X-Content-Type-Options missing", "medium",
+            "Add 'X-Content-Type-Options: nosniff' to stop MIME sniffing.",
+        ),
+        "x-frame-options": (
+            "X-Frame-Options missing", "medium",
+            "Add 'X-Frame-Options: DENY' (or a CSP frame-ancestors) to block clickjacking.",
+        ),
+        "content-security-policy": (
+            "Content-Security-Policy missing", "medium",
+            "Define a Content-Security-Policy to constrain what the response can load.",
+        ),
+        "referrer-policy": (
+            "Referrer-Policy missing", "low",
+            "Add 'Referrer-Policy: no-referrer' (or stricter) to limit referrer leakage.",
+        ),
+    }
+
+    # Read-only paths that should not be publicly reachable.
+    _SENSITIVE_PATHS = [
+        "/.env", "/.git/config", "/actuator", "/actuator/health",
+        "/debug", "/metrics", "/swagger-ui.html", "/server-status",
+        "/.aws/credentials", "/config.json",
+    ]
+
+    def __init__(self, target: str):
+        self.target = target
+        self.findings: List[Finding] = []
+        self.checks_total = 0
+        self.checks_passed = 0
+
+    def _add(self, *, cid, category, title, severity, description, remediation, evidence):
+        self.findings.append(Finding(
+            id=cid, category=category, title=title, severity=severity,
+            description=description, remediation=remediation, evidence=evidence,
+        ))
+
+    async def run(self) -> ScanResult:
+        started = time.time()
+        # follow_redirects=False is a security choice: a redirect to an internal
+        # host must never be auto-followed. verify=True keeps TLS validation on.
+        limits = httpx.Limits(max_connections=8)
+        async with httpx.AsyncClient(
+            timeout=_REQUEST_TIMEOUT,
+            follow_redirects=False,
+            limits=limits,
+            headers={"User-Agent": "Flasqo-Shield/1.0 (+security-scan)"},
+        ) as client:
+            try:
+                root = await client.get(self.target)
+            except httpx.RequestError as e:
+                self._add(
+                    cid="conn", category="connectivity",
+                    title="Could not connect to target", severity="info",
+                    description=f"The target did not respond: {type(e).__name__}.",
+                    remediation="Confirm the URL is correct and reachable from the internet.",
+                    evidence=Evidence(request=f"GET {self.target}", detail=str(e)[:200]),
+                )
+                return self._result(started)
+
+            self._check_https()
+            self._check_security_headers(root)
+            self._check_server_banner(root)
+            await self._check_cors(client)
+            await self._check_verbose_errors(client)
+            await self._check_sensitive_paths(client)
+
+        return self._result(started)
+
+    # ---- individual oracles ----
+
+    def _check_https(self):
+        self.checks_total += 1
+        if self.target.startswith("https://"):
+            self.checks_passed += 1
+            return
+        self._add(
+            cid="https", category="transport",
+            title="API not served over HTTPS", severity="high",
+            description="Traffic to this API is unencrypted and can be read or modified in transit.",
+            remediation="Serve the API over HTTPS and redirect HTTP to HTTPS.",
+            evidence=Evidence(request=f"GET {self.target}", detail="Scheme is http://"),
+        )
+
+    def _check_security_headers(self, resp: httpx.Response):
+        for header, (title, severity, remediation) in self._SECURITY_HEADERS.items():
+            self.checks_total += 1
+            if header in resp.headers:
+                self.checks_passed += 1
+            else:
+                self._add(
+                    cid=f"hdr-{header}", category="headers",
+                    title=title, severity=severity,
+                    description=f"The response is missing the '{header}' security header.",
+                    remediation=remediation,
+                    evidence=Evidence(
+                        request=f"GET {self.target}",
+                        response_status=resp.status_code,
+                        detail=f"'{header}' not present in response headers.",
+                    ),
+                )
+
+    def _check_server_banner(self, resp: httpx.Response):
+        self.checks_total += 1
+        server = resp.headers.get("server", "")
+        powered = resp.headers.get("x-powered-by", "")
+        # A version number in the banner is an information disclosure.
+        disclosed = any(ch.isdigit() for ch in server) or bool(powered)
+        if not disclosed:
+            self.checks_passed += 1
+            return
+        detail = ", ".join(p for p in [f"Server: {server}" if server else "",
+                                       f"X-Powered-By: {powered}" if powered else ""] if p)
+        self._add(
+            cid="banner", category="information-disclosure",
+            title="Server software/version disclosed", severity="low",
+            description="Response headers reveal the server software or framework version, helping an attacker target known CVEs.",
+            remediation="Suppress or genericise the 'Server' and 'X-Powered-By' headers.",
+            evidence=Evidence(request=f"GET {self.target}", response_status=resp.status_code, detail=detail),
+        )
+
+    async def _check_cors(self, client: httpx.AsyncClient):
+        self.checks_total += 1
+        try:
+            resp = await client.get(self.target, headers={"Origin": self._CORS_PROBE_ORIGIN})
+        except httpx.RequestError:
+            self.checks_passed += 1
+            return
+        acao = resp.headers.get("access-control-allow-origin", "")
+        acac = resp.headers.get("access-control-allow-credentials", "").lower()
+
+        if self._CORS_PROBE_ORIGIN in acao:
+            self._add(
+                cid="cors-reflect", category="cors",
+                title="CORS reflects any origin", severity="high" if acac == "true" else "medium",
+                description="The API echoes an arbitrary Origin into Access-Control-Allow-Origin"
+                            + (" together with credentials, exposing authenticated data cross-origin." if acac == "true" else "."),
+                remediation="Validate Origin against an allow-list; never reflect it blindly.",
+                evidence=Evidence(
+                    request=f"GET {self.target}  (Origin: {self._CORS_PROBE_ORIGIN})",
+                    response_status=resp.status_code,
+                    detail=f"Access-Control-Allow-Origin: {acao}; Allow-Credentials: {acac or 'unset'}",
+                ),
+            )
+        elif acao == "*" and acac == "true":
+            self._add(
+                cid="cors-wildcard-cred", category="cors",
+                title="CORS wildcard with credentials", severity="high",
+                description="Wildcard origin combined with credentials exposes authenticated responses to any site.",
+                remediation="Do not combine Access-Control-Allow-Origin: * with credentials.",
+                evidence=Evidence(request=f"GET {self.target}  (Origin: probe)",
+                                  response_status=resp.status_code,
+                                  detail="Access-Control-Allow-Origin: * with Allow-Credentials: true"),
+            )
+        else:
+            self.checks_passed += 1
+
+    async def _check_verbose_errors(self, client: httpx.AsyncClient):
+        self.checks_total += 1
+        probe = self.target + "/flasqo-shield-probe-404-" + str(int(time.time()))
+        try:
+            resp = await client.get(probe)
+        except httpx.RequestError:
+            self.checks_passed += 1
+            return
+        body = (resp.text or "")[:_MAX_EVIDENCE_CHARS]
+        markers = ["Traceback (most recent call last)", "at java.", "at org.",
+                   "System.Web", "stack trace", "SQLSTATE", "ORA-",
+                   "Warning: ", "Fatal error", "Exception in thread"]
+        hit = next((m for m in markers if m.lower() in body.lower()), None)
+        if hit and resp.status_code >= 500:
+            self._add(
+                cid="verbose-error", category="error-handling",
+                title="Verbose server error leaks internals", severity="medium",
+                description="An unexpected request returned a stack trace or internal error detail, exposing framework and code information.",
+                remediation="Return generic error bodies; log details server-side only.",
+                evidence=Evidence(request=f"GET {probe}", response_status=resp.status_code,
+                                  detail=f"Response contained: '{hit}'"),
+            )
+        else:
+            self.checks_passed += 1
+
+    async def _probe_path(self, client: httpx.AsyncClient, path: str):
+        try:
+            resp = await client.get(self.target + path)
+            if resp.status_code == 200:
+                return path, resp.status_code
+        except httpx.RequestError:
+            pass
+        return None
+
+    async def _check_sensitive_paths(self, client: httpx.AsyncClient):
+        self.checks_total += 1
+        results = await asyncio.gather(
+            *[self._probe_path(client, p) for p in self._SENSITIVE_PATHS],
+            return_exceptions=True,
+        )
+        exposed = [r for r in results if isinstance(r, tuple)]
+        if not exposed:
+            self.checks_passed += 1
+            return
+        for path, status in exposed:
+            self._add(
+                cid=f"exposed-{path}", category="exposure",
+                title=f"Sensitive path reachable: {path}", severity="high",
+                description=f"'{path}' is publicly reachable and commonly exposes secrets, config or internals.",
+                remediation=f"Block public access to {path} or remove it from the deployment.",
+                evidence=Evidence(request=f"GET {self.target}{path}", response_status=status,
+                                  detail="Returned HTTP 200 to an unauthenticated request."),
+            )
+
+    def _result(self, started: float) -> ScanResult:
+        summary = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}
+        for f in self.findings:
+            summary[f.severity] = summary.get(f.severity, 0) + 1
+        return ScanResult(
+            target=self.target, started_at=started, finished_at=time.time(),
+            checks_total=self.checks_total, checks_passed=self.checks_passed,
+            findings=self.findings, summary=summary,
+        )
+
+
+# ── Router ─────────────────────────────────────────────────────────────────────
+
+shield_router = APIRouter()
+
+# ── Per-IP rate limit (in-memory sliding window) ───────────────────────────────
+# Implemented as a FastAPI dependency rather than a slowapi decorator: the
+# decorator wraps the endpoint in a way that breaks FastAPI's request-body
+# detection (the Pydantic body gets mis-read as a query param → 422). A
+# dependency sidesteps that entirely. Per-process only; fine for the current
+# single-worker deployment, and strictly better than the no rate limiting that
+# exists elsewhere. Move to a shared store (Redis) when the app goes multi-worker.
+_rate_hits: dict = {}
+_rate_lock = Lock()
+
+
+async def _rate_limit(request: Request):
+    ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    with _rate_lock:
+        dq = _rate_hits.setdefault(ip, deque())
+        while dq and now - dq[0] > _RATE_WINDOW_SECONDS:
+            dq.popleft()
+        if len(dq) >= _RATE_MAX_REQUESTS:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many scans from this client; please wait a moment.",
+            )
+        dq.append(now)
+
+
+@shield_router.post("/scan", response_model=ScanResult)
+async def run_scan(
+    payload: ScanRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """
+    Run an OWASP API8 (Security Misconfiguration) scan against a target the
+    caller is authorized to test. Deterministic and read-only.
+    """
+    if not payload.authorized:
+        raise HTTPException(
+            status_code=403,
+            detail="You must confirm you are authorized to scan this target.",
+        )
+    try:
+        target = validate_target(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    scanner = MisconfigScanner(target)
+    try:
+        return await scanner.run()
+    except Exception:
+        # Never leak internal exception detail to the caller.
+        raise HTTPException(status_code=502, detail="The scan could not be completed.")
+
+
+# ── Ownership verification endpoints ───────────────────────────────────────────
+
+class OwnershipRequest(BaseModel):
+    target: str = Field(..., description="Base URL of the API to verify ownership of")
+
+
+class OwnershipMethodFile(BaseModel):
+    path: str
+    content: str
+    example_url: str
+
+
+class OwnershipMethodDns(BaseModel):
+    name: str
+    record: str
+
+
+class OwnershipChallenge(BaseModel):
+    target: str
+    host: str
+    token: str
+    file: OwnershipMethodFile
+    dns: OwnershipMethodDns
+
+
+class OwnershipVerifyResult(BaseModel):
+    target: str
+    host: str
+    verified: bool
+    method: Optional[str] = None   # "file" | "dns" | None
+
+
+@shield_router.post("/ownership/challenge", response_model=OwnershipChallenge)
+async def ownership_challenge(
+    payload: OwnershipRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Issue the per-(user,target) ownership token and publishing instructions."""
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    token = ownership_token(username, host)
+    return OwnershipChallenge(
+        target=origin,
+        host=host,
+        token=token,
+        file=OwnershipMethodFile(
+            path=_OWN_FILE_PATH,
+            content=token,
+            example_url=origin.rstrip("/") + _OWN_FILE_PATH,
+        ),
+        dns=OwnershipMethodDns(
+            name=f"{_OWN_DNS_PREFIX}.{host}",
+            record=f'TXT "{token}"',
+        ),
+    )
+
+
+@shield_router.post("/ownership/verify", response_model=OwnershipVerifyResult)
+async def ownership_verify(
+    payload: OwnershipRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Check whether the caller has published the ownership token for the target."""
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    verified, method = await verify_ownership(username, origin, host)
+    return OwnershipVerifyResult(target=origin, host=host, verified=verified, method=method)
+
+
+# ── BOLA / IDOR scan endpoint (M3a, step 4) ────────────────────────────────────
+# The flagship. Gated hard: auth + rate limit + explicit authorization + LIVE
+# ownership re-verification + SSRF guard, all BEFORE any authenticated,
+# cross-identity request is made. Identity secrets arrive over TLS, are used only
+# in memory to build auth headers, and are never logged or persisted.
+
+_BOLA_MAX_RESOURCES = 25
+_BOLA_MAX_IDS = 10
+
+
+class BolaIdentityIn(BaseModel):
+    label: str = Field(..., max_length=80)
+    auth_type: str = "bearer"                 # bearer | api_key | basic
+    secret: str = ""
+    header_name: str = "Authorization"
+    username: Optional[str] = None
+
+
+class BolaResourceIn(BaseModel):
+    method: str = "GET"
+    path_template: str                        # must contain {id}
+    collection_path: str
+    id_param: str = "id"
+
+
+class BolaScanRequest(BaseModel):
+    target: str
+    authorized: bool = False
+    identities: List[BolaIdentityIn]
+    resources: Optional[List[BolaResourceIn]] = None   # manual fallback for discovery
+    max_resources: int = _BOLA_MAX_RESOURCES
+    max_ids: int = _BOLA_MAX_IDS
+
+
+@shield_router.post("/scan/bola", response_model=BolaResult)
+async def run_bola_scan_endpoint(
+    payload: BolaScanRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run a multi-identity BOLA/IDOR scan against a target the caller owns."""
+    if not payload.authorized:
+        raise HTTPException(status_code=403,
+                            detail="You must confirm you are authorized to scan this target.")
+    if len(payload.identities) < 2:
+        raise HTTPException(status_code=400,
+                            detail="At least two test identities are required to prove authorization bugs.")
+
+    # SSRF guard + normalise.
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    # Mandatory, live ownership verification — a client cannot assert this.
+    verified, _method = await verify_ownership(username, origin, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
+
+    identities = [
+        Identity(label=i.label, auth_type=i.auth_type, secret=i.secret,
+                 header_name=i.header_name, username=i.username)
+        for i in payload.identities
+    ]
+
+    resources: Optional[List[ObjectResource]] = None
+    if payload.resources:
+        resources = []
+        for r in payload.resources:
+            if "{id}" not in r.path_template:
+                raise HTTPException(status_code=400,
+                                    detail=f"Resource template '{r.path_template}' must contain '{{id}}'.")
+            resources.append(ObjectResource(
+                endpoint=ResourceEndpoint(method=r.method, path_template=r.path_template,
+                                          name=r.path_template),
+                collection_path=r.collection_path, id_param=r.id_param,
+            ))
+
+    try:
+        return await run_bola_scan(
+            origin, identities,
+            resources=resources,
+            max_resources=max(1, min(payload.max_resources, _BOLA_MAX_RESOURCES)),
+            max_ids=max(1, min(payload.max_ids, _BOLA_MAX_IDS)),
+        )
+    except Exception:
+        # Never leak internal detail (which could echo a credential) to the caller.
+        raise HTTPException(status_code=502, detail="The BOLA scan could not be completed.")

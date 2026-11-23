@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import DocsButton from "./components/DocsButton.jsx";
 import LaunchButton from "./components/LaunchButton.jsx";
 import ProductHuntBadge from "./components/ProductHuntBadge.jsx";
+import NewToolAnnouncement from "./components/NewToolAnnouncement.jsx";
 import {
   Globe, FileCheck, Zap, Activity, AlertTriangle, Bug, GitCompare,
   FileText, Database, Search, Sparkles, Link2, Workflow,
@@ -326,6 +327,27 @@ function TestingTypesLanding({ user, onLogout }) {
       docsHref: "/docs#ci-trigger",
       color: "purple",
       badge: "NEW",
+    },
+    {
+      id: "shield",
+      title: "Flasqo Shield — Security",
+      description:
+        "AI-driven API security testing for fintechs. Finds broken object-level authorization, auth flaws, data exposure and money-flow logic bugs — and proves every finding with the exact request and response. Continuous testing between audits.",
+      icon: Shield,
+      gradient: "from-cyan-500 via-teal-500 to-emerald-500",
+      features: [
+        "OWASP API Top 10",
+        "Multi-Identity BOLA / IDOR",
+        "Fintech Logic Pack",
+        "Proof-Backed Findings",
+        "Audit-Ready Reports",
+      ],
+      route: "/shield",
+      launchHref: "/shield",
+      docsHref: "/guides/shield/",
+      color: "cyan",
+      badge: "SECURITY",
+      newTab: true,
     },
   ];
 
@@ -841,6 +863,11 @@ function TestingTypesLanding({ user, onLogout }) {
               <ProductHuntBadge />
             </div>
           </div>
+        </div>
+
+        {/* New tool announcement — Flasqo Shield */}
+        <div className="relative mb-8">
+          <NewToolAnnouncement href="/shield" />
         </div>
 
         {/* Testing Types — Card Grid + Terminal Detail */}

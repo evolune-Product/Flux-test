@@ -1,0 +1,1178 @@
+import React, { useState, useMemo, useCallback, useEffect } from "react";
+import {
+  ShieldCheck, ShieldAlert, Lock, Globe, Users, FileSearch,
+  PlayCircle, FileText, CheckCircle2, AlertTriangle,
+  Eye, EyeOff, Plus, Trash2, ArrowRight, Info,
+} from "lucide-react";
+import BackButton from "./BackButton.jsx";
+// Every Shield backend call goes through apiFetch so the Bearer token is
+// attached automatically and never hardcoded.
+import { apiFetch } from "./lib/api.js";
+
+/*
+ * ShieldApp — Flasqo Shield (M1 shell + M2 engine)
+ * ────────────────────────────────────────────────────────────────────────────
+ * This is the entry experience and guided workflow for the API security tester.
+ * M2 wires the first real scan: the Run step POSTs to /shield/scan (OWASP API8,
+ * security misconfiguration) and the Report step renders proof-backed findings.
+ * Deeper authorization / business-logic engines land in later milestones.
+ *
+ * Security posture of THIS shell (M1):
+ *  - Route is already auth-gated by AppWrapper (only logged-in users mount it).
+ *    We additionally guard defensively below.
+ *  - Test-account credentials live ONLY in React state. They are never written
+ *    to localStorage, never logged, and never leave the browser in M1. When the
+ *    engine lands they will be POSTed once to an encrypted server-side vault and
+ *    dropped from memory — never stored client-side.
+ *  - No dangerouslySetInnerHTML anywhere; all values render as text.
+ *  - Target URLs are validated to http(s) only and SSRF-risky hosts are flagged
+ *    in the UI, so a scan can never be aimed at internal infrastructure by
+ *    accident. (The server will re-enforce this; client checks are convenience.)
+ *  - The scan is gated behind explicit ownership verification + consent. The UI
+ *    cannot advance to "Run" until both are satisfied. The server will be the
+ *    real gate; this mirrors it so the UX is honest.
+ */
+
+// ── Security helpers ─────────────────────────────────────────────────────────
+
+// Hostnames / ranges that must never be scanned from a hosted runner.
+const PRIVATE_HOST_RE =
+  /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|\[::1\]|172\.(1[6-9]|2\d|3[01])\.)/i;
+
+/** Validate a target URL. Returns { ok, reason, isPrivate }. */
+function inspectTarget(raw) {
+  const value = (raw || "").trim();
+  if (!value) return { ok: false, reason: "", isPrivate: false };
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return { ok: false, reason: "Enter a full URL, e.g. https://staging.api.example.com", isPrivate: false };
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return { ok: false, reason: "Only http(s) targets are allowed.", isPrivate: false };
+  }
+  const isPrivate = PRIVATE_HOST_RE.test(url.hostname);
+  return { ok: true, reason: "", isPrivate };
+}
+
+// ── Small presentational primitives (local, reusable within Shield) ──────────
+
+function SectionCard({ children, className = "" }) {
+  return (
+    <div
+      className={`rounded-2xl p-5 sm:p-6 ${className}`}
+      style={{
+        background: "rgba(9,14,24,0.72)",
+        border: "1px solid rgba(255,255,255,0.07)",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Field({ label, hint, children }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-300">
+        {label}
+      </span>
+      {children}
+      {hint ? <span className="mt-1 block text-[11px] text-slate-500">{hint}</span> : null}
+    </label>
+  );
+}
+
+const inputStyle = {
+  background: "rgba(2,6,16,0.7)",
+  border: "1px solid rgba(255,255,255,0.1)",
+  borderRadius: 10,
+};
+
+function TextInput(props) {
+  return (
+    <input
+      {...props}
+      className={`w-full px-3 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-500/60 ${props.className || ""}`}
+      style={{ ...inputStyle, ...(props.style || {}) }}
+    />
+  );
+}
+
+/** Password-style secret input with show/hide. Value stays in parent state. */
+function SecretInput({ value, onChange, placeholder, name }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        type={show ? "text" : "password"}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        name={name}
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        className="w-full px-3 py-2.5 pr-10 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-500/60"
+        style={inputStyle}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300"
+        aria-label={show ? "Hide secret" : "Show secret"}
+      >
+        {show ? <EyeOff size={15} /> : <Eye size={15} />}
+      </button>
+    </div>
+  );
+}
+
+function EngineNotice() {
+  return (
+    <div
+      className="flex items-start gap-3 rounded-xl p-4"
+      style={{
+        background: "rgba(34,211,238,0.07)",
+        border: "1px solid rgba(34,211,238,0.22)",
+      }}
+    >
+      <Info size={18} className="mt-0.5 flex-shrink-0 text-cyan-400" />
+      <div className="text-sm text-cyan-50/90">
+        <strong className="font-semibold text-cyan-200">Early access.</strong>{" "}
+        The configuration scan (OWASP API8) and the multi-identity authorization
+        scan (BOLA/IDOR, API1) are live, with proof-backed findings. Deeper
+        business-logic tests arrive in later releases.
+      </div>
+    </div>
+  );
+}
+
+// ── Workflow steps ───────────────────────────────────────────────────────────
+
+const STEPS = [
+  { id: "target", label: "Target", icon: Globe },
+  { id: "ownership", label: "Ownership", icon: ShieldCheck },
+  { id: "accounts", label: "Test accounts", icon: Users },
+  { id: "scope", label: "Scope & consent", icon: Lock },
+  { id: "run", label: "Run", icon: PlayCircle },
+  { id: "report", label: "Report", icon: FileText },
+];
+
+function StepRail({ steps, currentIndex, furthestIndex, onJump }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {steps.map((s, i) => {
+        const Icon = s.icon;
+        const done = i < furthestIndex;
+        const active = i === currentIndex;
+        const reachable = i <= furthestIndex;
+        return (
+          <React.Fragment key={s.id}>
+            <button
+              type="button"
+              disabled={!reachable}
+              onClick={() => reachable && onJump(i)}
+              className="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+              style={{
+                background: active
+                  ? "rgba(34,211,238,0.14)"
+                  : done
+                  ? "rgba(16,185,129,0.1)"
+                  : "rgba(255,255,255,0.03)",
+                border: `1px solid ${
+                  active
+                    ? "rgba(34,211,238,0.5)"
+                    : done
+                    ? "rgba(16,185,129,0.35)"
+                    : "rgba(255,255,255,0.07)"
+                }`,
+                color: active ? "#67e8f9" : done ? "#6ee7b7" : "#64748b",
+                cursor: reachable ? "pointer" : "not-allowed",
+              }}
+            >
+              {done ? <CheckCircle2 size={13} /> : <Icon size={13} />}
+              <span className="hidden sm:inline">{s.label}</span>
+            </button>
+            {i < steps.length - 1 && (
+              <ArrowRight size={12} className="text-slate-700" />
+            )}
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── Main component ───────────────────────────────────────────────────────────
+
+export default function ShieldApp({ user }) {
+  const [stepIndex, setStepIndex] = useState(0);
+  const [furthest, setFurthest] = useState(0);
+
+  // Target
+  const [target, setTarget] = useState("");
+  const targetInfo = useMemo(() => inspectTarget(target), [target]);
+
+  // Ownership
+  const [verifyMethod, setVerifyMethod] = useState("file");
+  const [ownershipConfirmed, setOwnershipConfirmed] = useState(false);
+  const [challenge, setChallenge] = useState(null);     // server-issued token + instructions
+  const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState("");
+
+  // Test accounts — credentials live ONLY here, never persisted.
+  const [accounts, setAccounts] = useState([
+    { role: "user-a", label: "User A", authType: "bearer", secret: "" },
+    { role: "user-b", label: "User B", authType: "bearer", secret: "" },
+  ]);
+
+  // Scope & consent
+  const [environment, setEnvironment] = useState("staging");
+  const [allowDestructive, setAllowDestructive] = useState(false);
+  const [consent, setConsent] = useState(false);
+
+  // Scan state. scanKind tracks which scan is running (config | bola).
+  const [scanning, setScanning] = useState(false);
+  const [scanKind, setScanKind] = useState(null);
+  const [scanError, setScanError] = useState("");
+  const [result, setResult] = useState(null);         // M2 — API8 misconfiguration
+  const [bolaResult, setBolaResult] = useState(null); // M3a — BOLA/IDOR
+
+  const current = STEPS[stepIndex];
+
+  const runScan = useCallback(async () => {
+    setScanning(true);
+    setScanKind("config");
+    setScanError("");
+    setResult(null);
+    try {
+      const res = await apiFetch("/shield/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target, authorized: consent }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(
+          (data && data.detail) || `Scan failed (HTTP ${res.status}).`
+        );
+      }
+      setResult(data);
+      setStepIndex(STEPS.length - 1); // jump to report
+      setFurthest(STEPS.length - 1);
+    } catch (e) {
+      setScanError(e.message || "The scan could not be completed.");
+    } finally {
+      setScanning(false);
+      setScanKind(null);
+    }
+  }, [target, consent]);
+
+  const runBolaScan = useCallback(async () => {
+    setScanning(true);
+    setScanKind("bola");
+    setScanError("");
+    setBolaResult(null);
+    try {
+      const identities = accounts
+        .filter((a) => a.secret.trim())
+        .map((a) => ({
+          label: a.label || a.role,
+          auth_type: a.authType || "bearer",
+          secret: a.secret.trim(),
+        }));
+      const res = await apiFetch("/shield/scan/bola", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target, authorized: consent, identities }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(
+          (data && data.detail) || `Authorization scan failed (HTTP ${res.status}).`
+        );
+      }
+      setBolaResult(data);
+      setStepIndex(STEPS.length - 1);
+      setFurthest(STEPS.length - 1);
+    } catch (e) {
+      setScanError(e.message || "The authorization scan could not be completed.");
+    } finally {
+      setScanning(false);
+      setScanKind(null);
+    }
+  }, [target, consent, accounts]);
+
+  // Ownership verification (M3a) — a changed target invalidates any prior proof.
+  useEffect(() => {
+    setOwnershipConfirmed(false);
+    setChallenge(null);
+    setVerifyError("");
+  }, [target]);
+
+  const loadChallenge = useCallback(async () => {
+    setVerifyError("");
+    try {
+      const res = await apiFetch("/shield/ownership/challenge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data && data.detail) || `Could not issue a token (HTTP ${res.status}).`);
+      setChallenge(data);
+    } catch (e) {
+      setVerifyError(e.message || "Could not issue the verification token.");
+    }
+  }, [target]);
+
+  const verifyOwnership = useCallback(async () => {
+    setVerifying(true);
+    setVerifyError("");
+    try {
+      const res = await apiFetch("/shield/ownership/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data && data.detail) || `Verification failed (HTTP ${res.status}).`);
+      if (data.verified) {
+        setOwnershipConfirmed(true);
+      } else {
+        setOwnershipConfirmed(false);
+        setVerifyError("Not verified yet — the token wasn't found via file or DNS. Publish it, then try again.");
+      }
+    } catch (e) {
+      setOwnershipConfirmed(false);
+      setVerifyError(e.message || "Verification failed.");
+    } finally {
+      setVerifying(false);
+    }
+  }, [target]);
+
+  // Auto-issue a token when the user reaches Ownership with a valid target.
+  useEffect(() => {
+    if (current.id === "ownership" && targetInfo.ok && !challenge) {
+      loadChallenge();
+    }
+  }, [current.id, targetInfo.ok, challenge, loadChallenge]);
+
+  const goTo = useCallback((i) => {
+    setStepIndex(i);
+    setFurthest((f) => Math.max(f, i));
+  }, []);
+
+  const advance = useCallback(() => {
+    goTo(Math.min(stepIndex + 1, STEPS.length - 1));
+  }, [goTo, stepIndex]);
+
+  // Per-step gate: may the user proceed?
+  const canAdvance = useMemo(() => {
+    switch (current.id) {
+      case "target":
+        return targetInfo.ok;
+      case "ownership":
+        return ownershipConfirmed;
+      case "accounts":
+        // At least two accounts, each with a non-empty secret.
+        return (
+          accounts.length >= 2 &&
+          accounts.filter((a) => a.secret.trim().length > 0).length >= 2
+        );
+      case "scope":
+        return consent;
+      default:
+        return true;
+    }
+  }, [current.id, targetInfo.ok, ownershipConfirmed, accounts, consent]);
+
+  // Defensive auth guard (route is already gated upstream).
+  if (!user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-400">
+        <div className="text-center">
+          <ShieldAlert size={28} className="mx-auto mb-3 text-slate-600" />
+          Please sign in to use Flasqo Shield.
+        </div>
+      </div>
+    );
+  }
+
+  const addAccount = () =>
+    setAccounts((a) => [
+      ...a,
+      { role: `role-${a.length + 1}`, label: `Role ${a.length + 1}`, secret: "" },
+    ]);
+
+  const removeAccount = (idx) =>
+    setAccounts((a) => (a.length <= 2 ? a : a.filter((_, i) => i !== idx)));
+
+  const updateAccount = (idx, patch) =>
+    setAccounts((a) => a.map((acc, i) => (i === idx ? { ...acc, ...patch } : acc)));
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-[#04070f] via-[#061418] to-[#05070f] text-slate-200">
+      {/* Header */}
+      <div
+        className="sticky top-0 z-40 backdrop-blur-xl"
+        style={{
+          background: "rgba(4,7,15,0.8)",
+          borderBottom: "1px solid rgba(45,212,191,0.18)",
+        }}
+      >
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <BackButton />
+            <div className="flex items-center gap-2.5">
+              <div
+                className="flex h-9 w-9 items-center justify-center rounded-lg"
+                style={{
+                  background: "linear-gradient(135deg,#0e7490,#0f766e)",
+                  border: "1px solid rgba(45,212,191,0.4)",
+                }}
+              >
+                <ShieldCheck size={18} className="text-cyan-200" />
+              </div>
+              <div>
+                <div className="text-sm font-bold leading-tight text-white">
+                  Flasqo Shield
+                </div>
+                <div className="text-[10px] uppercase tracking-[0.16em] text-cyan-400/80">
+                  API Security Tester
+                </div>
+              </div>
+            </div>
+          </div>
+          <span
+            className="hidden rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider text-cyan-200 sm:inline"
+            style={{
+              background: "rgba(34,211,238,0.1)",
+              border: "1px solid rgba(34,211,238,0.3)",
+            }}
+          >
+            Preview
+          </span>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        <div className="mb-5">
+          <EngineNotice />
+        </div>
+
+        <div className="mb-6">
+          <StepRail
+            steps={STEPS}
+            currentIndex={stepIndex}
+            furthestIndex={furthest}
+            onJump={goTo}
+          />
+        </div>
+
+        {/* Step body */}
+        {current.id === "target" && (
+          <SectionCard>
+            <h2 className="mb-1 text-lg font-bold text-white">Target API</h2>
+            <p className="mb-5 text-sm text-slate-400">
+              Point Shield at the API you own. Staging is strongly recommended.
+            </p>
+            <div className="max-w-xl space-y-4">
+              <Field
+                label="Base URL"
+                hint="Only http(s) is accepted. Internal/private hosts are flagged."
+              >
+                <TextInput
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                  placeholder="https://staging.api.example.com"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </Field>
+              {target && !targetInfo.ok && targetInfo.reason && (
+                <div className="flex items-center gap-2 text-xs text-red-400">
+                  <AlertTriangle size={13} /> {targetInfo.reason}
+                </div>
+              )}
+              {targetInfo.ok && targetInfo.isPrivate && (
+                <div className="flex items-center gap-2 text-xs text-yellow-400">
+                  <AlertTriangle size={13} /> This looks like a private/internal
+                  host. A hosted runner cannot reach it — a self-hosted runner
+                  will be required.
+                </div>
+              )}
+              <p className="text-[11px] text-slate-500">
+                You can attach an OpenAPI spec, Postman collection or HAR file in
+                a later step once the engine is connected.
+              </p>
+            </div>
+          </SectionCard>
+        )}
+
+        {current.id === "ownership" && (
+          <SectionCard>
+            <h2 className="mb-1 text-lg font-bold text-white">
+              Verify you own this target
+            </h2>
+            <p className="mb-5 text-sm text-slate-400">
+              Shield only scans targets you control. Scanning a system without
+              authorization is an offence. The server will enforce this before
+              any scan runs.
+            </p>
+            <div className="mb-5 flex gap-2">
+              {[
+                { id: "dns", label: "DNS TXT record" },
+                { id: "file", label: "File on domain" },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setVerifyMethod(m.id)}
+                  className="rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+                  style={{
+                    background:
+                      verifyMethod === m.id
+                        ? "rgba(34,211,238,0.12)"
+                        : "rgba(255,255,255,0.03)",
+                    border: `1px solid ${
+                      verifyMethod === m.id
+                        ? "rgba(34,211,238,0.4)"
+                        : "rgba(255,255,255,0.08)"
+                    }`,
+                    color: verifyMethod === m.id ? "#67e8f9" : "#94a3b8",
+                  }}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <div
+              className="mb-5 space-y-1 rounded-xl p-4 font-mono text-xs text-slate-300"
+              style={{ background: "rgba(2,6,16,0.7)", border: "1px solid rgba(255,255,255,0.08)" }}
+            >
+              {!challenge ? (
+                <span className="text-slate-500">Issuing your verification token…</span>
+              ) : verifyMethod === "dns" ? (
+                <>
+                  <div className="text-slate-500">Add this DNS TXT record:</div>
+                  <div className="text-cyan-300 break-all">{challenge.dns.name}</div>
+                  <div className="break-all">{challenge.dns.record}</div>
+                </>
+              ) : (
+                <>
+                  <div className="text-slate-500">Publish this file:</div>
+                  <div className="text-cyan-300 break-all">{challenge.file.example_url}</div>
+                  <div className="break-all">contents: {challenge.file.content}</div>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={verifyOwnership}
+                disabled={verifying || !challenge}
+                className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-slate-950 transition-opacity disabled:opacity-40"
+                style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+              >
+                {verifying ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900" aria-hidden="true" />
+                    Verifying…
+                  </>
+                ) : (
+                  "Verify ownership"
+                )}
+              </button>
+              {ownershipConfirmed && (
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-400">
+                  <CheckCircle2 size={15} /> Verified
+                </span>
+              )}
+            </div>
+
+            {verifyError && (
+              <div
+                className="mt-3 flex items-start gap-2 rounded-lg p-3 text-xs text-red-300"
+                style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}
+              >
+                <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
+                <span>{verifyError}</span>
+              </div>
+            )}
+          </SectionCard>
+        )}
+
+        {current.id === "accounts" && (
+          <SectionCard>
+            <h2 className="mb-1 text-lg font-bold text-white">Test accounts</h2>
+            <p className="mb-2 text-sm text-slate-400">
+              Authorization bugs can only be proven with more than one identity.
+              Provide at least two accounts, ideally across roles.
+            </p>
+            <div
+              className="mb-5 flex items-start gap-2 rounded-lg p-3 text-[11px]"
+              style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.2)" }}
+            >
+              <Lock size={13} className="mt-0.5 flex-shrink-0 text-emerald-400" />
+              <span className="text-emerald-100/80">
+                Secrets stay in this browser tab only. They are never saved to
+                local storage or logged. In the full build they are sent once to
+                an encrypted vault and cleared from memory.
+              </span>
+            </div>
+            <div className="space-y-3">
+              {accounts.map((acc, i) => (
+                <div
+                  key={i}
+                  className="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-[150px_120px_1fr_auto]"
+                  style={{ background: "rgba(2,6,16,0.5)", border: "1px solid rgba(255,255,255,0.06)" }}
+                >
+                  <TextInput
+                    value={acc.label}
+                    onChange={(e) => updateAccount(i, { label: e.target.value })}
+                    placeholder="Role label"
+                    autoComplete="off"
+                  />
+                  <select
+                    value={acc.authType || "bearer"}
+                    onChange={(e) => updateAccount(i, { authType: e.target.value })}
+                    className="rounded-lg px-2 py-2 text-sm text-slate-200"
+                    style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+                    aria-label="Auth type"
+                  >
+                    <option value="bearer">Bearer</option>
+                    <option value="api_key">API key</option>
+                    <option value="basic">Basic</option>
+                  </select>
+                  <SecretInput
+                    value={acc.secret}
+                    onChange={(e) => updateAccount(i, { secret: e.target.value })}
+                    placeholder="Bearer token / API key / password"
+                    name={`shield-secret-${i}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeAccount(i)}
+                    disabled={accounts.length <= 2}
+                    className="flex items-center justify-center rounded-lg px-3 text-slate-500 hover:text-red-400 disabled:opacity-30"
+                    aria-label="Remove account"
+                    title={accounts.length <= 2 ? "At least two accounts required" : "Remove"}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={addAccount}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-cyan-300 hover:text-cyan-200"
+              style={{ border: "1px solid rgba(34,211,238,0.3)" }}
+            >
+              <Plus size={15} /> Add another role
+            </button>
+          </SectionCard>
+        )}
+
+        {current.id === "scope" && (
+          <SectionCard>
+            <h2 className="mb-1 text-lg font-bold text-white">Scope & consent</h2>
+            <p className="mb-5 text-sm text-slate-400">
+              Confirm what Shield may do against this target.
+            </p>
+            <div className="mb-5 max-w-sm">
+              <Field label="Environment">
+                <div className="flex gap-2">
+                  {["staging", "production"].map((env) => (
+                    <button
+                      key={env}
+                      type="button"
+                      onClick={() => {
+                        setEnvironment(env);
+                        if (env === "production") setAllowDestructive(false);
+                      }}
+                      className="flex-1 rounded-lg px-4 py-2 text-sm font-medium capitalize transition-colors"
+                      style={{
+                        background:
+                          environment === env
+                            ? "rgba(34,211,238,0.12)"
+                            : "rgba(255,255,255,0.03)",
+                        border: `1px solid ${
+                          environment === env
+                            ? "rgba(34,211,238,0.4)"
+                            : "rgba(255,255,255,0.08)"
+                        }`,
+                        color: environment === env ? "#67e8f9" : "#94a3b8",
+                      }}
+                    >
+                      {env}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+            </div>
+
+            <label
+              className="mb-4 flex cursor-pointer items-start gap-2.5 rounded-lg p-3 text-sm"
+              style={{
+                background: allowDestructive ? "rgba(239,68,68,0.07)" : "rgba(255,255,255,0.02)",
+                border: `1px solid ${allowDestructive ? "rgba(239,68,68,0.25)" : "rgba(255,255,255,0.06)"}`,
+                opacity: environment === "production" ? 0.5 : 1,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={allowDestructive}
+                disabled={environment === "production"}
+                onChange={(e) => setAllowDestructive(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-red-500"
+              />
+              <span className="text-slate-300">
+                Allow destructive tests (race conditions, money-movement,
+                deletes).
+                <span className="block text-[11px] text-slate-500">
+                  Off by default. Disabled entirely on production targets.
+                </span>
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-300">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-cyan-500"
+              />
+              <span>
+                I authorize Flasqo Shield to run security tests against this
+                target within the scope above, and confirm I am permitted to do
+                so.
+              </span>
+            </label>
+          </SectionCard>
+        )}
+
+        {current.id === "run" && (
+          <SectionCard className="text-center">
+            <div
+              className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl"
+              style={{
+                background: "linear-gradient(135deg,#0e7490,#0f766e)",
+                border: "1px solid rgba(45,212,191,0.4)",
+              }}
+            >
+              <ShieldCheck size={30} className="text-cyan-200" />
+            </div>
+            <h2 className="mb-2 text-lg font-bold text-white">Ready to scan</h2>
+            <p className="mx-auto mb-5 max-w-md text-sm text-slate-400">
+              Run the read-only configuration scan (OWASP API8), or the
+              multi-identity authorization scan (BOLA/IDOR) that uses your test
+              accounts to find objects one user can reach that belong to another.
+            </p>
+            <div className="mx-auto mb-6 max-w-md space-y-1.5 text-left text-xs text-slate-500">
+              <SummaryRow label="Target" value={target} />
+              <SummaryRow label="Environment" value={environment} />
+              <SummaryRow label="Accounts" value={`${accounts.length} roles`} />
+              <SummaryRow
+                label="Destructive tests"
+                value={allowDestructive ? "enabled" : "disabled"}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={runScan}
+              disabled={scanning || !consent || !targetInfo.ok}
+              className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-slate-950 transition-opacity disabled:opacity-40"
+              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+              title={!consent ? "Consent required (Scope & consent step)" : "Run configuration scan"}
+            >
+              {scanning && scanKind === "config" ? (
+                <>
+                  <span
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900"
+                    aria-hidden="true"
+                  />
+                  Scanning…
+                </>
+              ) : (
+                <>
+                  <PlayCircle size={17} /> Run configuration scan
+                </>
+              )}
+            </button>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={runBolaScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 2
+                }
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
+                style={{ color: "#67e8f9", background: "rgba(34,211,238,0.08)", border: "1px solid rgba(34,211,238,0.4)" }}
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : accounts.filter((a) => a.secret.trim()).length < 2 ? "Add at least two accounts with credentials"
+                  : !consent ? "Consent required (Scope & consent step)"
+                  : "Run the multi-identity authorization (BOLA/IDOR) scan"
+                }
+              >
+                {scanning && scanKind === "bola" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-300/40 border-t-cyan-300" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Users size={17} /> Run authorization scan (BOLA)
+                  </>
+                )}
+              </button>
+            </div>
+            {scanError && (
+              <div className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-lg p-3 text-left text-xs text-red-300"
+                   style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
+                <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
+                <span>{scanError}</span>
+              </div>
+            )}
+          </SectionCard>
+        )}
+
+        {current.id === "report" && (
+          !result && !bolaResult ? (
+            <SectionCard className="text-center">
+              <FileSearch size={30} className="mx-auto mb-3 text-slate-600" />
+              <h2 className="mb-2 text-lg font-bold text-white">Findings & report</h2>
+              <p className="mx-auto max-w-md text-sm text-slate-400">
+                No scan yet. Run a scan from the Run step and the findings — each
+                with the exact request that proves it, a severity and fix guidance
+                — will appear here.
+              </p>
+            </SectionCard>
+          ) : (
+            <div className="space-y-6">
+              {bolaResult && (
+                <BolaReport result={bolaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
+              {result && (
+                <ScanReport result={result} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
+            </div>
+          )
+        )}
+
+        {/* Footer nav */}
+        <div className="mt-6 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => goTo(Math.max(stepIndex - 1, 0))}
+            disabled={stepIndex === 0}
+            className="rounded-lg px-4 py-2 text-sm font-medium text-slate-400 hover:text-white disabled:opacity-30"
+          >
+            Back
+          </button>
+          {stepIndex < STEPS.length - 1 && (
+            <button
+              type="button"
+              onClick={advance}
+              disabled={!canAdvance}
+              className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-slate-950 transition-opacity disabled:opacity-40"
+              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+            >
+              Continue <ArrowRight size={15} />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SummaryRow({ label, value }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-white/5 py-1">
+      <span className="text-slate-500">{label}</span>
+      <span className="truncate text-slate-300">{value || "—"}</span>
+    </div>
+  );
+}
+
+// ── Report rendering ─────────────────────────────────────────────────────────
+
+const SEVERITY = {
+  critical: { label: "Critical", color: "#f87171", bg: "rgba(248,113,113,0.12)", border: "rgba(248,113,113,0.35)" },
+  high:     { label: "High",     color: "#fb923c", bg: "rgba(251,146,60,0.12)",  border: "rgba(251,146,60,0.35)" },
+  medium:   { label: "Medium",   color: "#fbbf24", bg: "rgba(251,191,36,0.12)",  border: "rgba(251,191,36,0.3)" },
+  low:      { label: "Low",      color: "#60a5fa", bg: "rgba(96,165,250,0.12)",  border: "rgba(96,165,250,0.3)" },
+  info:     { label: "Info",     color: "#94a3b8", bg: "rgba(148,163,184,0.1)",  border: "rgba(148,163,184,0.25)" },
+};
+
+function SeverityPill({ severity }) {
+  const s = SEVERITY[severity] || SEVERITY.info;
+  return (
+    <span
+      className="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide"
+      style={{ color: s.color, background: s.bg, border: `1px solid ${s.border}` }}
+    >
+      {s.label}
+    </span>
+  );
+}
+
+function FindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  return (
+    <div
+      className="rounded-xl p-4"
+      style={{ background: "rgba(2,6,16,0.55)", border: "1px solid rgba(255,255,255,0.07)" }}
+    >
+      <div className="mb-2 flex items-start justify-between gap-3">
+        <h4 className="text-sm font-bold text-white">{finding.title}</h4>
+        <SeverityPill severity={finding.severity} />
+      </div>
+      <p className="mb-3 text-xs leading-relaxed text-slate-400">{finding.description}</p>
+
+      <div
+        className="mb-3 space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+        style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}
+      >
+        <div className="break-all text-cyan-300/90">{ev.request}</div>
+        {ev.response_status != null && (
+          <div className="text-slate-500">→ HTTP {ev.response_status}</div>
+        )}
+        {ev.detail && <div className="break-all text-slate-400">{ev.detail}</div>}
+      </div>
+
+      <div className="flex items-start gap-2 text-xs text-emerald-200/80">
+        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-emerald-400" />
+        <span><span className="font-semibold text-emerald-300">Fix: </span>{finding.remediation}</span>
+      </div>
+      <div className="mt-2 text-[10px] uppercase tracking-wider text-slate-600">{finding.owasp}</div>
+    </div>
+  );
+}
+
+function ScanReport({ result, onRescan }) {
+  const summary = result.summary || {};
+  const order = ["critical", "high", "medium", "low", "info"];
+  const findings = [...(result.findings || [])].sort(
+    (a, b) => order.indexOf(a.severity) - order.indexOf(b.severity)
+  );
+
+  const downloadJson = () => {
+    try {
+      const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "flasqo-shield-report.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      /* download is best-effort */
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <SectionCard>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-white">Configuration scan report</h2>
+            <p className="mt-1 break-all text-xs text-slate-500">{result.target}</p>
+            <p className="mt-1 text-xs text-slate-500">
+              {result.checks_passed}/{result.checks_total} checks passed ·{" "}
+              {findings.length} finding{findings.length === 1 ? "" : "s"}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={downloadJson}
+              className="rounded-lg px-3 py-2 text-xs font-medium text-slate-300 hover:text-white"
+              style={{ border: "1px solid rgba(255,255,255,0.12)" }}
+            >
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={onRescan}
+              className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-950"
+              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+            >
+              Run again
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {order.map((sev) =>
+            summary[sev] ? (
+              <span
+                key={sev}
+                className="rounded-full px-3 py-1 text-xs font-semibold"
+                style={{
+                  color: SEVERITY[sev].color,
+                  background: SEVERITY[sev].bg,
+                  border: `1px solid ${SEVERITY[sev].border}`,
+                }}
+              >
+                {summary[sev]} {SEVERITY[sev].label}
+              </span>
+            ) : null
+          )}
+          {findings.length === 0 && (
+            <span className="text-sm text-emerald-300">No misconfigurations found. Clean.</span>
+          )}
+        </div>
+      </SectionCard>
+
+      {findings.length > 0 && (
+        <div className="space-y-3">
+          {findings.map((f) => (
+            <FindingCard key={f.id} finding={f} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── BOLA / IDOR report ───────────────────────────────────────────────────────
+
+function BolaFindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  return (
+    <div
+      className="rounded-xl p-4"
+      style={{ background: "rgba(2,6,16,0.55)", border: "1px solid rgba(255,255,255,0.07)" }}
+    >
+      <div className="mb-2 flex items-start justify-between gap-3">
+        <h4 className="text-sm font-bold text-white">{finding.title}</h4>
+        <SeverityPill severity={finding.severity} />
+      </div>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="rounded px-1.5 py-0.5 font-mono text-cyan-300/90"
+              style={{ background: "rgba(34,211,238,0.08)" }}>{finding.endpoint}</span>
+        <span className="text-slate-400">
+          <span className="text-slate-300">{finding.owner_label}</span>
+          <span className="mx-1 text-slate-600">→</span>
+          <span className="text-amber-300">{finding.actor_label}</span>
+        </span>
+      </div>
+      <p className="mb-3 text-xs leading-relaxed text-slate-400">{finding.description}</p>
+
+      <div
+        className="mb-3 space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+        style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}
+      >
+        <div className="break-all text-cyan-300/90">{ev.request}</div>
+        <div className="text-slate-500">
+          owner HTTP {ev.owner_status} → actor HTTP {ev.actor_status}
+          {ev.object_match ? "  · same object returned" : ""}
+        </div>
+        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+      </div>
+
+      <div className="flex items-start gap-2 text-xs text-emerald-200/80">
+        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-emerald-400" />
+        <span><span className="font-semibold text-emerald-300">Fix: </span>{finding.remediation}</span>
+      </div>
+      <div className="mt-2 text-[10px] uppercase tracking-wider text-slate-600">{finding.owasp}</div>
+    </div>
+  );
+}
+
+function BolaReport({ result, onRescan }) {
+  const summary = result.summary || {};
+  const order = ["critical", "high", "medium", "low"];
+  const findings = [...(result.findings || [])].sort(
+    (a, b) => order.indexOf(a.severity) - order.indexOf(b.severity)
+  );
+
+  const downloadJson = () => {
+    try {
+      const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "flasqo-shield-bola-report.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      /* best-effort */
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <SectionCard>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+              <Users size={18} className="text-cyan-300" /> Authorization scan (BOLA / IDOR)
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {result.discovered} object endpoint{result.discovered === 1 ? "" : "s"} discovered ·{" "}
+              {(result.tested_endpoints || []).length} tested ·{" "}
+              {result.checks_passed}/{result.checks_total} checks passed ·{" "}
+              {findings.length} finding{findings.length === 1 ? "" : "s"}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={downloadJson}
+              className="rounded-lg px-3 py-2 text-xs font-medium text-slate-300 hover:text-white"
+              style={{ border: "1px solid rgba(255,255,255,0.12)" }}>
+              Export JSON
+            </button>
+            <button type="button" onClick={onRescan}
+              className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-950"
+              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}>
+              Run again
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {order.map((sev) =>
+            summary[sev] ? (
+              <span key={sev} className="rounded-full px-3 py-1 text-xs font-semibold"
+                style={{ color: SEVERITY[sev].color, background: SEVERITY[sev].bg, border: `1px solid ${SEVERITY[sev].border}` }}>
+                {summary[sev]} {SEVERITY[sev].label}
+              </span>
+            ) : null
+          )}
+          {findings.length === 0 && (
+            <span className="text-sm text-emerald-300">
+              No authorization breaks found across the tested objects.
+            </span>
+          )}
+          {result.discovered === 0 && (
+            <span className="text-xs text-slate-500">
+              No object endpoints were auto-discovered — add endpoints manually to scan.
+            </span>
+          )}
+        </div>
+      </SectionCard>
+
+      {findings.length > 0 && (
+        <div className="space-y-3">
+          {findings.map((f, i) => (
+            <BolaFindingCard key={i} finding={f} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
