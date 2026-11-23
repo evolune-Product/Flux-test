@@ -12,6 +12,8 @@ httpx
 starlette
 itsdangerous
 streamlit
+anthropic>=2.12.0
+brotli>=1.1.0  # httpx2 (anthropic's HTTP stack) needs a modern brotli decoder
 openai
 jsonschema
 requests

@@ -20,7 +20,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 import io
-from openai import OpenAI
+import ai  # Flasqo AI provider layer (Anthropic primary, OpenAI fallback)
 from dotenv import load_dotenv
 import os
 import time
@@ -340,17 +340,14 @@ class OpenAITestGenerator:
         # Clean and validate API key
         api_key = api_key.strip() if api_key else ""
 
-        if not api_key or api_key == "dummy_key":
-            print("⚠️  Warning: No valid OpenAI API key provided")
-            self.client = None
+        # AI provider is configured via env (Anthropic primary, OpenAI fallback).
+        # High-volume test generation → "bulk" tier (Claude Sonnet).
+        if ai.has_provider():
+            self.client = ai.openai_compat(tier="bulk")
+            print("✅ AI provider ready (test generation → bulk/Sonnet)")
         else:
-            print(f"✅ Initializing OpenAI client with API key: {api_key[:7]}...{api_key[-4:]}")
-            try:
-                self.client = OpenAI(api_key=api_key)
-                print("✅ OpenAI client initialized successfully")
-            except Exception as e:
-                print(f"❌ Failed to initialize OpenAI client: {str(e)}")
-                self.client = None
+            print("⚠️  Warning: No AI provider configured (set ANTHROPIC_API_KEY or OPENAI_API_KEY)")
+            self.client = None
 
         # Using GPT-4o - OpenAI's most advanced model for highest quality test case generation
         self.model = "gpt-4o"
@@ -1502,16 +1499,14 @@ class AIRootCauseAnalyzer:
         """Initialize the AI Root Cause Analyzer with OpenAI GPT-4"""
         api_key = api_key or os.getenv("OPENAI_API_KEY", "").strip()
 
-        if not api_key or api_key == "dummy_key":
-            print("⚠️ Warning: AI Root Cause Analysis unavailable - No valid OpenAI API key")
-            self.client = None
+        # AI provider via env (Anthropic primary, OpenAI fallback).
+        # Root-cause analysis is reasoning-heavy → "analysis" tier (Claude Opus).
+        if ai.has_provider():
+            self.client = ai.openai_compat(tier="analysis")
+            print("✅ AI Root Cause Analyzer ready (analysis → Opus)")
         else:
-            try:
-                self.client = OpenAI(api_key=api_key)
-                print("✅ AI Root Cause Analyzer initialized successfully")
-            except Exception as e:
-                print(f"❌ Failed to initialize AI analyzer: {str(e)}")
-                self.client = None
+            print("⚠️ Warning: AI Root Cause Analysis unavailable - no AI provider configured")
+            self.client = None
 
         # GPT-4o for expert-level analysis
         self.model = "gpt-4o"

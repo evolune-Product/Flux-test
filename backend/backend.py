@@ -64,6 +64,8 @@ try:
 except ImportError:
     openai = None
 
+import ai  # Flasqo AI provider layer (Anthropic primary, OpenAI fallback)
+
 # Resend for transactional emails
 try:
     import resend
@@ -1575,7 +1577,7 @@ async def generate_test_from_nl(request: NLTestRequest):
     try:
         openai_api_key = os.getenv('OPENAI_API_KEY')
 
-        if not openai_api_key:
+        if not ai.has_provider():
             # Fallback: Basic pattern matching
             description_lower = request.description.lower()
 
@@ -1619,10 +1621,9 @@ async def generate_test_from_nl(request: NLTestRequest):
                 "params": None
             }
 
-        # Use OpenAI for better generation
+        # Use the AI provider for better generation (NL → test case → bulk/Sonnet)
         try:
-            from openai import OpenAI
-            client = OpenAI(api_key=openai_api_key)
+            client = ai.openai_compat(tier="bulk")
 
             prompt = f"""Convert this natural language test description into a structured API test case.
 
@@ -3411,18 +3412,14 @@ async def ai_generate_contract(
 ):
     """AI-powered contract generation from plain English description"""
     try:
-        # Get OpenAI API key
-        openai_api_key = os.getenv('OPENAI_API_KEY')
-
-        if not openai_api_key:
+        if not ai.has_provider():
             raise HTTPException(
                 status_code=500,
-                detail="OpenAI API key not configured. Please set OPENAI_API_KEY environment variable."
+                detail="No AI provider configured. Set ANTHROPIC_API_KEY (or OPENAI_API_KEY)."
             )
 
-        # Initialize OpenAI client
-        from openai import OpenAI
-        client = OpenAI(api_key=openai_api_key)
+        # Initialize AI client (contract generation → bulk/Sonnet)
+        client = ai.openai_compat(tier="bulk")
 
         # Build the AI prompt
         prompt = f"""Generate a complete consumer-driven contract specification based on this description:
@@ -4348,12 +4345,11 @@ async def generate_graphql_tests(
                     'check_n_plus_one': True
                 })
 
-        # Use AI to enhance tests if OpenAI is configured
-        if OPENAI_API_KEY and openai:
+        # Use AI to enhance tests if a provider is configured
+        if ai.has_provider():
             try:
-                # Initialize OpenAI client
-                from openai import OpenAI
-                client = OpenAI(api_key=OPENAI_API_KEY)
+                # Initialize AI client (GraphQL test generation → bulk/Sonnet)
+                client = ai.openai_compat(tier="bulk")
 
                 # Get AI suggestions for edge cases
                 ai_prompt = f"""
@@ -4513,11 +4509,10 @@ async def run_graphql_tests(
 
         # Generate AI insights
         ai_insights = None
-        if OPENAI_API_KEY and openai and total_failed > 0:
+        if ai.has_provider() and total_failed > 0:
             try:
-                # Initialize OpenAI client
-                from openai import OpenAI
-                client = OpenAI(api_key=OPENAI_API_KEY)
+                # Initialize AI client (failure analysis → analysis/Opus)
+                client = ai.openai_compat(tier="analysis")
 
                 failed_tests = [r for r in results if r['status'] == 'FAIL']
                 ai_prompt = f"""
@@ -4597,7 +4592,7 @@ async def natural_language_to_graphql(
         if not nl_description or not nl_description.strip():
             raise HTTPException(status_code=400, detail="Description is required")
 
-        if not OPENAI_API_KEY or not openai:
+        if not ai.has_provider():
             # Fallback: return a basic query without AI
             return {
                 "query": "query {\n  # AI not available\n  # Please enter your query manually\n}",
@@ -4637,9 +4632,8 @@ IMPORTANT RULES:
 Return ONLY the GraphQL query without any explanation or markdown formatting.
 """
 
-        # Call OpenAI
-        from openai import OpenAI
-        client = OpenAI(api_key=OPENAI_API_KEY)
+        # Call the AI provider (GraphQL query generation → bulk/Sonnet)
+        client = ai.openai_compat(tier="bulk")
 
         response = client.chat.completions.create(
             model="gpt-4",
@@ -6245,9 +6239,9 @@ async def run_integration_tests(request: RunIntegrationRequest):
 
             # AI analysis on failure (if OpenAI key available)
             ai_analysis = None
-            if status == 'FAIL' and OPENAI_API_KEY and openai:
+            if status == 'FAIL' and ai.has_provider():
                 try:
-                    client = openai.OpenAI(api_key=OPENAI_API_KEY)
+                    client = ai.openai_compat(tier="analysis")
                     ai_resp = client.chat.completions.create(
                         model="gpt-4o-mini",
                         messages=[{

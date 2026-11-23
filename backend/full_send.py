@@ -37,13 +37,15 @@ except ImportError:
     HAS_HTTPX = False
 
 try:
-    import openai
-    _oai_key = os.environ.get("OPENAI_API_KEY", "")
-    HAS_OPENAI = bool(_oai_key)
-    openai_client = openai.OpenAI(api_key=_oai_key) if HAS_OPENAI else None
-except ImportError:
+    import ai  # Flasqo AI provider layer (Anthropic primary, OpenAI fallback)
+    HAS_OPENAI = ai.has_provider()
+    # Bulk tier (Sonnet) for test generation; analysis tier (Opus) for the report.
+    openai_client = ai.openai_compat(tier="bulk") if HAS_OPENAI else None
+    openai_client_analysis = ai.openai_compat(tier="analysis") if HAS_OPENAI else None
+except Exception:
     HAS_OPENAI = False
     openai_client = None
+    openai_client_analysis = None
 
 try:
     from playwright.async_api import async_playwright
@@ -802,7 +804,7 @@ async def synthesize_report(
             )
 
             gpt_resp = await asyncio.to_thread(
-                openai_client.chat.completions.create,
+                openai_client_analysis.chat.completions.create,
                 model="gpt-4o",
                 temperature=0.15,
                 max_tokens=2000,
