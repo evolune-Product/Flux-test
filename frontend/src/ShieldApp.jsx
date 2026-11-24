@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from "react";
 import {
   ShieldCheck, ShieldAlert, Lock, Globe, Users, FileSearch,
   PlayCircle, FileText, CheckCircle2, AlertTriangle,
-  Eye, EyeOff, Plus, Trash2, ArrowRight, Info,
+  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins,
 } from "lucide-react";
 import BackButton from "./BackButton.jsx";
 // Every Shield backend call goes through apiFetch so the Bearer token is
@@ -142,9 +142,9 @@ function EngineNotice() {
       <Info size={18} className="mt-0.5 flex-shrink-0 text-cyan-400" />
       <div className="text-sm text-cyan-50/90">
         <strong className="font-semibold text-cyan-200">Early access.</strong>{" "}
-        The configuration scan (OWASP API8) and the multi-identity authorization
-        scan (BOLA/IDOR, API1) are live, with proof-backed findings. Deeper
-        business-logic tests arrive in later releases.
+        The configuration scan (OWASP API8), the multi-identity authorization
+        scan (BOLA/IDOR, API1) and the money-flow race / double-spend scan
+        (API6) are live, with proof-backed findings.
       </div>
     </div>
   );
@@ -236,12 +236,19 @@ export default function ShieldApp({ user }) {
   const [mutationBodiesText, setMutationBodiesText] = useState("");
   const [consent, setConsent] = useState(false);
 
+  // Money-flow (race / double-spend) — M4a. Staging only; a distinct consent.
+  const [moneyFlowConsent, setMoneyFlowConsent] = useState(false);
+  const [operations, setOperations] = useState([
+    { name: "", method: "POST", path: "", bodyText: "", concurrency: 10, expectedMax: 1, successContains: "" },
+  ]);
+
   // Scan state. scanKind tracks which scan is running (config | bola).
   const [scanning, setScanning] = useState(false);
   const [scanKind, setScanKind] = useState(null);
   const [scanError, setScanError] = useState("");
   const [result, setResult] = useState(null);         // M2 — API8 misconfiguration
   const [bolaResult, setBolaResult] = useState(null); // M3a — BOLA/IDOR
+  const [moneyResult, setMoneyResult] = useState(null); // M4a — money-flow race
 
   // Vault — saved scan configs (M3c)
   const [vaultEntries, setVaultEntries] = useState([]);
@@ -333,6 +340,76 @@ export default function ShieldApp({ user }) {
       setScanKind(null);
     }
   }, [target, consent, accounts, uploadedSpec, environment, allowDestructive, mutationBodiesText]);
+
+  const runRaceScan = useCallback(async () => {
+    setScanning(true);
+    setScanKind("race");
+    setScanError("");
+    setMoneyResult(null);
+    try {
+      // Money-flow uses a single spender identity: the first account with a secret.
+      const spender = accounts.find((a) => a.secret.trim());
+      if (!spender) {
+        throw new Error("Provide at least one account with credentials to run money-flow tests.");
+      }
+      const ops = [];
+      for (const o of operations) {
+        if (!o.path.trim()) continue;
+        let body = null;
+        if ((o.bodyText || "").trim()) {
+          try {
+            body = JSON.parse(o.bodyText);
+          } catch {
+            throw new Error(`Operation "${o.path.trim()}" body must be valid JSON.`);
+          }
+        }
+        const em = Number(o.expectedMax);
+        ops.push({
+          name: (o.name || "").trim(),
+          method: o.method || "POST",
+          path: o.path.trim(),
+          body,
+          concurrency: Number(o.concurrency) || 10,
+          expected_max_successes: Number.isFinite(em) ? em : 1,
+          success_contains: (o.successContains || "").trim() || null,
+        });
+      }
+      if (ops.length === 0) {
+        throw new Error("Add at least one money operation (a request path) to run.");
+      }
+      const reqBody = {
+        target,
+        authorized: consent,
+        money_flow_consent: moneyFlowConsent,
+        environment,
+        identity: {
+          label: spender.label || spender.role || "spender",
+          auth_type: spender.authType || "bearer",
+          secret: spender.secret.trim(),
+        },
+        operations: ops,
+      };
+      const res = await apiFetch("/shield/scan/race", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(
+          (data && data.detail) || `Money-flow scan failed (HTTP ${res.status}).`
+        );
+      }
+      setMoneyResult(data);
+      setStepIndex(STEPS.length - 1);
+      setFurthest(STEPS.length - 1);
+    } catch (e) {
+      setScanError(e.message || "The money-flow scan could not be completed.");
+    } finally {
+      setScanning(false);
+      setScanKind(null);
+    }
+  }, [target, consent, moneyFlowConsent, environment, accounts, operations]);
 
   // Read an uploaded OpenAPI / Postman / HAR file and detect its kind.
   const onSpecFile = useCallback(async (e) => {
@@ -539,6 +616,18 @@ export default function ShieldApp({ user }) {
 
   const updateAccount = (idx, patch) =>
     setAccounts((a) => a.map((acc, i) => (i === idx ? { ...acc, ...patch } : acc)));
+
+  const addOperation = () =>
+    setOperations((ops) => [
+      ...ops,
+      { name: "", method: "POST", path: "", bodyText: "", concurrency: 10, expectedMax: 1, successContains: "" },
+    ]);
+
+  const removeOperation = (idx) =>
+    setOperations((ops) => (ops.length <= 1 ? ops : ops.filter((_, i) => i !== idx)));
+
+  const updateOperation = (idx, patch) =>
+    setOperations((ops) => ops.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#04070f] via-[#061418] to-[#05070f] text-slate-200">
@@ -851,7 +940,10 @@ export default function ShieldApp({ user }) {
                       type="button"
                       onClick={() => {
                         setEnvironment(env);
-                        if (env === "production") setAllowDestructive(false);
+                        if (env === "production") {
+                          setAllowDestructive(false);
+                          setMoneyFlowConsent(false);
+                        }
                       }}
                       className="flex-1 rounded-lg px-4 py-2 text-sm font-medium capitalize transition-colors"
                       style={{
@@ -920,6 +1012,63 @@ export default function ShieldApp({ user }) {
               </div>
             )}
 
+            {/* Money-flow (race / double-spend) — M4a. Staging only; a distinct consent. */}
+            <div
+              className="mb-4 rounded-lg p-3"
+              style={{
+                background: moneyFlowConsent ? "rgba(234,179,8,0.06)" : "rgba(255,255,255,0.02)",
+                border: `1px solid ${moneyFlowConsent ? "rgba(234,179,8,0.3)" : "rgba(255,255,255,0.06)"}`,
+                opacity: environment === "production" ? 0.5 : 1,
+              }}
+            >
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={moneyFlowConsent}
+                  disabled={environment === "production"}
+                  onChange={(e) => setMoneyFlowConsent(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-yellow-500"
+                />
+                <span className="text-slate-300">
+                  Enable money-flow tests (race / double-spend).
+                  <span className="block text-[11px] text-slate-500">
+                    Fires an operation many times at once to see if a
+                    check-then-act flow (withdraw, redeem, transfer) can run more
+                    times than allowed. These execute REAL, irreversible
+                    transactions — staging only, never production.
+                  </span>
+                </span>
+              </label>
+
+              {moneyFlowConsent && environment !== "production" && (
+                <div className="mt-4 space-y-3">
+                  {operations.map((op, i) => (
+                    <OperationRow
+                      key={i}
+                      op={op}
+                      index={i}
+                      onChange={(patch) => updateOperation(i, patch)}
+                      onRemove={() => removeOperation(i)}
+                      canRemove={operations.length > 1}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addOperation}
+                    className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-yellow-300 hover:text-yellow-200"
+                    style={{ border: "1px solid rgba(234,179,8,0.3)" }}
+                  >
+                    <Plus size={14} /> Add operation
+                  </button>
+                </div>
+              )}
+              {environment === "production" && (
+                <p className="mt-2 text-[11px] text-slate-500">
+                  Money-flow tests are disabled on production targets.
+                </p>
+              )}
+            </div>
+
             <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-300">
               <input
                 type="checkbox"
@@ -961,6 +1110,14 @@ export default function ShieldApp({ user }) {
               <SummaryRow
                 label="Destructive tests"
                 value={allowDestructive ? "enabled" : "disabled"}
+              />
+              <SummaryRow
+                label="Money-flow"
+                value={
+                  moneyFlowConsent
+                    ? `${operations.filter((o) => o.path.trim()).length} operation(s)`
+                    : "disabled"
+                }
               />
             </div>
             <button
@@ -1014,6 +1171,39 @@ export default function ShieldApp({ user }) {
                 )}
               </button>
             </div>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={runRaceScan}
+                disabled={
+                  scanning || !consent || !moneyFlowConsent || environment === "production" ||
+                  !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  operations.filter((o) => o.path.trim()).length < 1
+                }
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
+                style={{ color: "#fde68a", background: "rgba(234,179,8,0.08)", border: "1px solid rgba(234,179,8,0.4)" }}
+                title={
+                  environment === "production" ? "Money-flow tests are not allowed on production"
+                  : !moneyFlowConsent ? "Enable money-flow tests in Scope & consent"
+                  : !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : operations.filter((o) => o.path.trim()).length < 1 ? "Add at least one operation (Scope & consent)"
+                  : !consent ? "Consent required (Scope & consent step)"
+                  : "Run the money-flow race / double-spend scan"
+                }
+              >
+                {scanning && scanKind === "race" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-yellow-300/40 border-t-yellow-300" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Zap size={17} /> Run money-flow scan (race)
+                  </>
+                )}
+              </button>
+            </div>
             {scanError && (
               <div className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-lg p-3 text-left text-xs text-red-300"
                    style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
@@ -1038,7 +1228,7 @@ export default function ShieldApp({ user }) {
         )}
 
         {current.id === "report" && (
-          !result && !bolaResult ? (
+          !result && !bolaResult && !moneyResult ? (
             <SectionCard className="text-center">
               <FileSearch size={30} className="mx-auto mb-3 text-slate-600" />
               <h2 className="mb-2 text-lg font-bold text-white">Findings & report</h2>
@@ -1050,6 +1240,9 @@ export default function ShieldApp({ user }) {
             </SectionCard>
           ) : (
             <div className="space-y-6">
+              {moneyResult && (
+                <MoneyReport result={moneyResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
               {bolaResult && (
                 <BolaReport result={bolaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
               )}
@@ -1362,6 +1555,228 @@ function BolaReport({ result, onRescan }) {
         <div className="space-y-3">
           {findings.map((f, i) => (
             <BolaFindingCard key={i} finding={f} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Money-flow (race / double-spend) ─────────────────────────────────────────
+
+function OperationRow({ op, index, onChange, onRemove, canRemove }) {
+  return (
+    <div
+      className="rounded-lg p-3"
+      style={{ background: "rgba(2,6,16,0.5)", border: "1px solid rgba(255,255,255,0.06)" }}
+    >
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          Operation {index + 1}
+        </span>
+        <button
+          type="button"
+          onClick={onRemove}
+          disabled={!canRemove}
+          className="text-slate-500 hover:text-red-400 disabled:opacity-30"
+          aria-label="Remove operation"
+          title={canRemove ? "Remove operation" : "At least one operation is required"}
+        >
+          <Trash2 size={14} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[110px_1fr]">
+        <select
+          value={op.method}
+          onChange={(e) => onChange({ method: e.target.value })}
+          className="rounded-lg px-2 py-2 text-sm text-slate-200"
+          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          aria-label="Method"
+        >
+          {["POST", "PUT", "PATCH", "DELETE"].map((m) => (
+            <option key={m} value={m}>{m}</option>
+          ))}
+        </select>
+        <TextInput
+          value={op.path}
+          onChange={(e) => onChange({ path: e.target.value })}
+          placeholder="/wallet/withdraw"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </div>
+
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Concurrency</span>
+          <TextInput
+            type="number" min="2" max="30"
+            value={op.concurrency}
+            onChange={(e) => onChange({ concurrency: e.target.value })}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Max allowed successes</span>
+          <TextInput
+            type="number" min="0"
+            value={op.expectedMax}
+            onChange={(e) => onChange({ expectedMax: e.target.value })}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Success marker (optional)</span>
+          <TextInput
+            value={op.successContains}
+            onChange={(e) => onChange({ successContains: e.target.value })}
+            placeholder='e.g. applied'
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+      </div>
+
+      <div className="mt-2">
+        <span className="mb-1 block text-[11px] text-slate-500">Request body (JSON, optional)</span>
+        <textarea
+          value={op.bodyText}
+          onChange={(e) => onChange({ bodyText: e.target.value })}
+          rows={2}
+          spellCheck={false}
+          placeholder={'{ "amount": 100 }'}
+          className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
+          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function MoneyFindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  const breakdown = ev.status_breakdown || {};
+  return (
+    <div
+      className="rounded-xl p-4"
+      style={{ background: "rgba(2,6,16,0.55)", border: "1px solid rgba(255,255,255,0.07)" }}
+    >
+      <div className="mb-2 flex items-start justify-between gap-3">
+        <h4 className="text-sm font-bold text-white">{finding.title}</h4>
+        <SeverityPill severity={finding.severity} />
+      </div>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="rounded px-1.5 py-0.5 font-mono text-yellow-200/90"
+              style={{ background: "rgba(234,179,8,0.1)" }}>{finding.endpoint}</span>
+        {ev.concurrency != null && (
+          <span className="text-slate-400">{ev.concurrency}× concurrent</span>
+        )}
+      </div>
+      <p className="mb-3 text-xs leading-relaxed text-slate-400">{finding.description}</p>
+
+      <div
+        className="mb-3 space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+        style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}
+      >
+        <div className="break-all text-yellow-200/90">{ev.request}</div>
+        <div className="text-slate-500">
+          {ev.success_count} succeeded · at most {ev.expected_max_successes} should have
+        </div>
+        {Object.keys(breakdown).length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {Object.entries(breakdown).map(([code, n]) => (
+              <span key={code} className="rounded px-1.5 py-0.5 text-slate-300"
+                    style={{ background: "rgba(255,255,255,0.05)" }}>
+                {n}× {code}
+              </span>
+            ))}
+          </div>
+        )}
+        {ev.note && <div className="break-all pt-1 text-slate-400">{ev.note}</div>}
+      </div>
+
+      <div className="flex items-start gap-2 text-xs text-emerald-200/80">
+        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-emerald-400" />
+        <span><span className="font-semibold text-emerald-300">Fix: </span>{finding.remediation}</span>
+      </div>
+      <div className="mt-2 text-[10px] uppercase tracking-wider text-slate-600">{finding.owasp}</div>
+    </div>
+  );
+}
+
+function MoneyReport({ result, onRescan }) {
+  const summary = result.summary || {};
+  const order = ["critical", "high", "medium", "low", "info"];
+  const findings = [...(result.findings || [])].sort(
+    (a, b) => order.indexOf(a.severity) - order.indexOf(b.severity)
+  );
+  const opsTested = (result.operations_tested || []).length;
+
+  const downloadJson = () => {
+    try {
+      const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "flasqo-shield-money-report.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      /* best-effort */
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <SectionCard>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+              <Coins size={18} className="text-yellow-300" /> Money-flow scan (race / double-spend)
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {opsTested} operation{opsTested === 1 ? "" : "s"} tested ·{" "}
+              {result.checks_passed}/{result.checks_total} resisted the race ·{" "}
+              {findings.length} finding{findings.length === 1 ? "" : "s"} ·{" "}
+              <span className="uppercase tracking-wide">{result.environment}</span>
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={downloadJson}
+              className="rounded-lg px-3 py-2 text-xs font-medium text-slate-300 hover:text-white"
+              style={{ border: "1px solid rgba(255,255,255,0.12)" }}>
+              Export JSON
+            </button>
+            <button type="button" onClick={onRescan}
+              className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-950"
+              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}>
+              Run again
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {order.map((sev) =>
+            summary[sev] ? (
+              <span key={sev} className="rounded-full px-3 py-1 text-xs font-semibold"
+                style={{ color: SEVERITY[sev].color, background: SEVERITY[sev].bg, border: `1px solid ${SEVERITY[sev].border}` }}>
+                {summary[sev]} {SEVERITY[sev].label}
+              </span>
+            ) : null
+          )}
+          {findings.length === 0 && (
+            <span className="text-sm text-emerald-300">
+              No race conditions found — every operation was properly serialized.
+            </span>
+          )}
+        </div>
+      </SectionCard>
+
+      {findings.length > 0 && (
+        <div className="space-y-3">
+          {findings.map((f, i) => (
+            <MoneyFindingCard key={i} finding={f} />
           ))}
         </div>
       )}

@@ -58,6 +58,11 @@ from shield_bola import (  # noqa: E402  — BOLA/IDOR engine (M3a/M3b)
     Identity, ResourceEndpoint, ObjectResource, BolaResult, run_bola_scan,
     resources_from_upload,
 )
+from shield_money import (  # noqa: E402  — money-flow logic pack (M4a)
+    RaceOperation, MoneyResult, run_race_scan,
+    _MAX_CONCURRENCY as _MONEY_MAX_CONCURRENCY,
+    _MAX_OPERATIONS as _MONEY_MAX_OPERATIONS,
+)
 
 FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
 
@@ -724,3 +729,98 @@ async def run_bola_scan_endpoint(
     except Exception:
         # Never leak internal detail (which could echo a credential) to the caller.
         raise HTTPException(status_code=502, detail="The BOLA scan could not be completed.")
+
+
+# ── Money-flow race / double-spend endpoint (M4a) ──────────────────────────────
+# The fintech moat, and the only Shield check that executes real, irreversible
+# financial transitions. The gates are the strictest in the product:
+#   auth → rate limit → explicit authorization → DISTINCT money-flow consent →
+#   STAGING ONLY (production refused outright, no override) → SSRF guard →
+#   LIVE ownership re-verification → run_race_scan.
+# Unlike mutation BOLA, there is no "allow_destructive overrides production": a
+# double-spend cannot be reliably reversed, so production is never permitted.
+
+class RaceOperationIn(BaseModel):
+    name: str = Field("", max_length=120)
+    method: str = "POST"                               # POST | PUT | PATCH | DELETE
+    path: str                                          # e.g. "/wallet/withdraw"
+    body: Optional[Any] = None                         # JSON body (object/array) or raw string
+    content_type: str = "application/json"
+    concurrency: int = 10
+    expected_max_successes: int = 1                    # how many SHOULD succeed at most
+    success_contains: Optional[str] = None             # a 2xx only counts if its body contains this
+
+
+class MoneyScanRequest(BaseModel):
+    target: str
+    authorized: bool = False                           # general authorization checkbox
+    money_flow_consent: bool = False                   # DISTINCT consent: this moves real money
+    environment: str = "staging"                       # production is refused outright
+    identity: BolaIdentityIn                           # the account whose balance/credit is hammered
+    operations: List[RaceOperationIn]
+
+
+@shield_router.post("/scan/race", response_model=MoneyResult)
+async def run_race_scan_endpoint(
+    payload: MoneyScanRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run a money-flow race / double-spend scan against a staging target the caller owns."""
+    if not payload.authorized:
+        raise HTTPException(status_code=403,
+                            detail="You must confirm you are authorized to scan this target.")
+    # A distinct, explicit acknowledgement — this check executes real transactions.
+    if not payload.money_flow_consent:
+        raise HTTPException(
+            status_code=403,
+            detail="Money-flow tests execute real transactions; you must give explicit money-flow consent.",
+        )
+    # STAGING ONLY — hard gate, no override. A double-spend cannot be reversed.
+    if (payload.environment or "").strip().lower() == "production":
+        raise HTTPException(
+            status_code=403,
+            detail="Money-flow tests are not permitted against production. Point Shield at a staging/sandbox environment.",
+        )
+    if not payload.operations:
+        raise HTTPException(status_code=400, detail="At least one money operation is required.")
+
+    # SSRF guard + normalise.
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    # Mandatory, live ownership verification — a client cannot assert this.
+    verified, _method = await verify_ownership(username, origin, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
+
+    identity = Identity(
+        label=payload.identity.label, auth_type=payload.identity.auth_type,
+        secret=payload.identity.secret, header_name=payload.identity.header_name,
+        username=payload.identity.username,
+    )
+
+    operations = [
+        RaceOperation(
+            name=o.name, method=o.method, path=o.path, body=o.body,
+            content_type=o.content_type,
+            concurrency=max(2, min(int(o.concurrency or 10), _MONEY_MAX_CONCURRENCY)),
+            expected_max_successes=max(0, int(o.expected_max_successes)),
+            success_contains=o.success_contains,
+        )
+        for o in payload.operations[:_MONEY_MAX_OPERATIONS]
+    ]
+
+    try:
+        return await run_race_scan(origin, identity, operations, environment=payload.environment)
+    except ValueError as e:
+        # Defensive: the engine also refuses production.
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception:
+        # Never leak internal detail (which could echo a credential) to the caller.
+        raise HTTPException(status_code=502, detail="The money-flow scan could not be completed.")
