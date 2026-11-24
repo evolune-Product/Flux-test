@@ -241,6 +241,14 @@ export default function ShieldApp({ user }) {
   const [operations, setOperations] = useState([
     { name: "", method: "POST", path: "", bodyText: "", concurrency: 10, expectedMax: 1, successContains: "" },
   ]);
+  // Secondary money-flow checks — M4c.
+  const [amountOps, setAmountOps] = useState([
+    { name: "", method: "POST", path: "", bodyText: "", amountField: "amount",
+      variants: { negative: true, zero: true, huge: true, string: true, precision: true } },
+  ]);
+  const [idemOps, setIdemOps] = useState([
+    { name: "", method: "POST", path: "", bodyText: "", idempotencyHeader: "", idField: "", replays: 3 },
+  ]);
 
   // Scan state. scanKind tracks which scan is running (config | bola).
   const [scanning, setScanning] = useState(false);
@@ -249,6 +257,8 @@ export default function ShieldApp({ user }) {
   const [result, setResult] = useState(null);         // M2 — API8 misconfiguration
   const [bolaResult, setBolaResult] = useState(null); // M3a — BOLA/IDOR
   const [moneyResult, setMoneyResult] = useState(null); // M4a — money-flow race
+  const [amountResult, setAmountResult] = useState(null); // M4c — amount validation
+  const [idemResult, setIdemResult] = useState(null);     // M4c — idempotency replay
 
   // Vault — saved scan configs (M3c)
   const [vaultEntries, setVaultEntries] = useState([]);
@@ -410,6 +420,111 @@ export default function ShieldApp({ user }) {
       setScanKind(null);
     }
   }, [target, consent, moneyFlowConsent, environment, accounts, operations]);
+
+  // Shared builder for the two secondary money-flow scans (M4c).
+  const runSecondaryScan = useCallback(async (kind, path, buildOperations) => {
+    setScanning(true);
+    setScanKind(kind);
+    setScanError("");
+    try {
+      const spender = accounts.find((a) => a.secret.trim());
+      if (!spender) {
+        throw new Error("Provide at least one account with credentials to run money-flow tests.");
+      }
+      const ops = buildOperations();
+      if (ops.length === 0) {
+        throw new Error("Add at least one operation (with a request path and a JSON body) to run.");
+      }
+      const res = await apiFetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target,
+          authorized: consent,
+          money_flow_consent: moneyFlowConsent,
+          environment,
+          identity: {
+            label: spender.label || spender.role || "spender",
+            auth_type: spender.authType || "bearer",
+            secret: spender.secret.trim(),
+          },
+          operations: ops,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error((data && data.detail) || `Scan failed (HTTP ${res.status}).`);
+      }
+      return data;
+    } finally {
+      setScanning(false);
+      setScanKind(null);
+    }
+  }, [target, consent, moneyFlowConsent, environment, accounts]);
+
+  const runAmountScan = useCallback(async () => {
+    setAmountResult(null);
+    try {
+      const data = await runSecondaryScan("amount", "/shield/scan/amount", () => {
+        const ops = [];
+        for (const o of amountOps) {
+          if (!o.path.trim()) continue;
+          let body;
+          try {
+            body = JSON.parse(o.bodyText || "");
+          } catch {
+            throw new Error(`Operation "${o.path.trim()}" needs a valid JSON body with the amount field.`);
+          }
+          const variants = Object.entries(o.variants || {}).filter(([, on]) => on).map(([k]) => k);
+          ops.push({
+            name: (o.name || "").trim(), method: o.method || "POST", path: o.path.trim(),
+            body, amount_field: (o.amountField || "amount").trim() || "amount",
+            variants: variants.length ? variants : null,
+          });
+        }
+        return ops;
+      });
+      if (data) {
+        setAmountResult(data);
+        setStepIndex(STEPS.length - 1);
+        setFurthest(STEPS.length - 1);
+      }
+    } catch (e) {
+      setScanError(e.message || "The amount scan could not be completed.");
+    }
+  }, [runSecondaryScan, amountOps]);
+
+  const runIdempotencyScan = useCallback(async () => {
+    setIdemResult(null);
+    try {
+      const data = await runSecondaryScan("idempotency", "/shield/scan/idempotency", () => {
+        const ops = [];
+        for (const o of idemOps) {
+          if (!o.path.trim()) continue;
+          let body;
+          try {
+            body = JSON.parse(o.bodyText || "");
+          } catch {
+            throw new Error(`Operation "${o.path.trim()}" needs a valid JSON body.`);
+          }
+          ops.push({
+            name: (o.name || "").trim(), method: o.method || "POST", path: o.path.trim(), body,
+            idempotency_header: (o.idempotencyHeader || "").trim() || null,
+            id_field: (o.idField || "").trim() || null,
+            replays: Number(o.replays) || 3,
+          });
+        }
+        return ops;
+      });
+      if (data) {
+        setIdemResult(data);
+        setStepIndex(STEPS.length - 1);
+        setFurthest(STEPS.length - 1);
+      }
+    } catch (e) {
+      setScanError(e.message || "The idempotency scan could not be completed.");
+    }
+  }, [runSecondaryScan, idemOps]);
 
   // Read an uploaded OpenAPI / Postman / HAR file and detect its kind.
   const onSpecFile = useCallback(async (e) => {
@@ -628,6 +743,22 @@ export default function ShieldApp({ user }) {
 
   const updateOperation = (idx, patch) =>
     setOperations((ops) => ops.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
+
+  const addAmountOp = () =>
+    setAmountOps((o) => [...o, { name: "", method: "POST", path: "", bodyText: "", amountField: "amount",
+      variants: { negative: true, zero: true, huge: true, string: true, precision: true } }]);
+  const removeAmountOp = (idx) =>
+    setAmountOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
+  const updateAmountOp = (idx, patch) =>
+    setAmountOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
+
+  const addIdemOp = () =>
+    setIdemOps((o) => [...o, { name: "", method: "POST", path: "", bodyText: "",
+      idempotencyHeader: "", idField: "", replays: 3 }]);
+  const removeIdemOp = (idx) =>
+    setIdemOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
+  const updateIdemOp = (idx, patch) =>
+    setIdemOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#04070f] via-[#061418] to-[#05070f] text-slate-200">
@@ -1041,25 +1172,60 @@ export default function ShieldApp({ user }) {
               </label>
 
               {moneyFlowConsent && environment !== "production" && (
-                <div className="mt-4 space-y-3">
-                  {operations.map((op, i) => (
-                    <OperationRow
-                      key={i}
-                      op={op}
-                      index={i}
-                      onChange={(patch) => updateOperation(i, patch)}
-                      onRemove={() => removeOperation(i)}
-                      canRemove={operations.length > 1}
-                    />
-                  ))}
-                  <button
-                    type="button"
-                    onClick={addOperation}
-                    className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-yellow-300 hover:text-yellow-200"
-                    style={{ border: "1px solid rgba(234,179,8,0.3)" }}
+                <div className="mt-4 space-y-5">
+                  <MoneyFlowGroup
+                    title="Race / double-spend"
+                    hint="Fired concurrently; flags when more succeed than allowed."
+                    onAdd={addOperation}
+                    addLabel="Add operation"
                   >
-                    <Plus size={14} /> Add operation
-                  </button>
+                    {operations.map((op, i) => (
+                      <OperationRow
+                        key={i}
+                        op={op}
+                        index={i}
+                        onChange={(patch) => updateOperation(i, patch)}
+                        onRemove={() => removeOperation(i)}
+                        canRemove={operations.length > 1}
+                      />
+                    ))}
+                  </MoneyFlowGroup>
+
+                  <MoneyFlowGroup
+                    title="Amount validation"
+                    hint="Sends a valid body, then tampers the amount (negative, zero, huge, string, over-precise)."
+                    onAdd={addAmountOp}
+                    addLabel="Add amount check"
+                  >
+                    {amountOps.map((op, i) => (
+                      <AmountOpRow
+                        key={i}
+                        op={op}
+                        index={i}
+                        onChange={(patch) => updateAmountOp(i, patch)}
+                        onRemove={() => removeAmountOp(i)}
+                        canRemove={amountOps.length > 1}
+                      />
+                    ))}
+                  </MoneyFlowGroup>
+
+                  <MoneyFlowGroup
+                    title="Idempotency / replay"
+                    hint="Replays the same request to see if a payment double-charges."
+                    onAdd={addIdemOp}
+                    addLabel="Add replay check"
+                  >
+                    {idemOps.map((op, i) => (
+                      <IdempotencyOpRow
+                        key={i}
+                        op={op}
+                        index={i}
+                        onChange={(patch) => updateIdemOp(i, patch)}
+                        onRemove={() => removeIdemOp(i)}
+                        canRemove={idemOps.length > 1}
+                      />
+                    ))}
+                  </MoneyFlowGroup>
                 </div>
               )}
               {environment === "production" && (
@@ -1115,7 +1281,11 @@ export default function ShieldApp({ user }) {
                 label="Money-flow"
                 value={
                   moneyFlowConsent
-                    ? `${operations.filter((o) => o.path.trim()).length} operation(s)`
+                    ? `${
+                        operations.filter((o) => o.path.trim()).length +
+                        amountOps.filter((o) => o.path.trim()).length +
+                        idemOps.filter((o) => o.path.trim()).length
+                      } operation(s)`
                     : "disabled"
                 }
               />
@@ -1204,6 +1374,56 @@ export default function ShieldApp({ user }) {
                 )}
               </button>
             </div>
+            <div className="mt-3 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={runAmountScan}
+                disabled={
+                  scanning || !consent || !moneyFlowConsent || environment === "production" ||
+                  !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  amountOps.filter((o) => o.path.trim()).length < 1
+                }
+                className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-opacity disabled:opacity-40"
+                style={{ color: "#fde68a", background: "rgba(234,179,8,0.08)", border: "1px solid rgba(234,179,8,0.4)" }}
+                title="Run the negative / malformed amount validation scan"
+              >
+                {scanning && scanKind === "amount" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-yellow-300/40 border-t-yellow-300" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Coins size={16} /> Run amount scan
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={runIdempotencyScan}
+                disabled={
+                  scanning || !consent || !moneyFlowConsent || environment === "production" ||
+                  !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  idemOps.filter((o) => o.path.trim()).length < 1
+                }
+                className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-opacity disabled:opacity-40"
+                style={{ color: "#fde68a", background: "rgba(234,179,8,0.08)", border: "1px solid rgba(234,179,8,0.4)" }}
+                title="Run the idempotency-key replay (double-charge) scan"
+              >
+                {scanning && scanKind === "idempotency" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-yellow-300/40 border-t-yellow-300" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <FileText size={16} /> Run idempotency scan
+                  </>
+                )}
+              </button>
+            </div>
             {scanError && (
               <div className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-lg p-3 text-left text-xs text-red-300"
                    style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
@@ -1228,7 +1448,7 @@ export default function ShieldApp({ user }) {
         )}
 
         {current.id === "report" && (
-          !result && !bolaResult && !moneyResult ? (
+          !result && !bolaResult && !moneyResult && !amountResult && !idemResult ? (
             <SectionCard className="text-center">
               <FileSearch size={30} className="mx-auto mb-3 text-slate-600" />
               <h2 className="mb-2 text-lg font-bold text-white">Findings & report</h2>
@@ -1242,6 +1462,12 @@ export default function ShieldApp({ user }) {
             <div className="space-y-6">
               {moneyResult && (
                 <MoneyReport result={moneyResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
+              {amountResult && (
+                <AmountReport result={amountResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
+              {idemResult && (
+                <IdempotencyReport result={idemResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
               )}
               {bolaResult && (
                 <BolaReport result={bolaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
@@ -1781,6 +2007,291 @@ function MoneyReport({ result, onRescan }) {
         </div>
       )}
     </div>
+  );
+}
+
+// ── Secondary money-flow checks (M4c) ────────────────────────────────────────
+
+function MoneyFlowGroup({ title, hint, onAdd, addLabel, children }) {
+  return (
+    <div className="rounded-lg p-3" style={{ background: "rgba(0,0,0,0.2)", border: "1px solid rgba(234,179,8,0.14)" }}>
+      <div className="mb-2">
+        <div className="text-[12px] font-bold text-yellow-200/90">{title}</div>
+        {hint ? <div className="text-[11px] text-slate-500">{hint}</div> : null}
+      </div>
+      <div className="space-y-3">{children}</div>
+      <button
+        type="button"
+        onClick={onAdd}
+        className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-yellow-300 hover:text-yellow-200"
+        style={{ border: "1px solid rgba(234,179,8,0.3)" }}
+      >
+        <Plus size={13} /> {addLabel}
+      </button>
+    </div>
+  );
+}
+
+function OpRowShell({ index, onRemove, canRemove, children }) {
+  return (
+    <div className="rounded-lg p-3" style={{ background: "rgba(2,6,16,0.5)", border: "1px solid rgba(255,255,255,0.06)" }}>
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Operation {index + 1}</span>
+        <button type="button" onClick={onRemove} disabled={!canRemove}
+          className="text-slate-500 hover:text-red-400 disabled:opacity-30" aria-label="Remove operation">
+          <Trash2 size={14} />
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function MethodPathRow({ method, path, onChange, pathPlaceholder }) {
+  return (
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[110px_1fr]">
+      <select
+        value={method}
+        onChange={(e) => onChange({ method: e.target.value })}
+        className="rounded-lg px-2 py-2 text-sm text-slate-200"
+        style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+        aria-label="Method"
+      >
+        {["POST", "PUT", "PATCH"].map((m) => <option key={m} value={m}>{m}</option>)}
+      </select>
+      <TextInput value={path} onChange={(e) => onChange({ path: e.target.value })}
+        placeholder={pathPlaceholder} autoComplete="off" spellCheck={false} />
+    </div>
+  );
+}
+
+function BodyField({ value, onChange, label = "Valid request body (JSON)" }) {
+  return (
+    <div className="mt-2">
+      <span className="mb-1 block text-[11px] text-slate-500">{label}</span>
+      <textarea
+        value={value}
+        onChange={(e) => onChange({ bodyText: e.target.value })}
+        rows={2}
+        spellCheck={false}
+        placeholder={'{ "amount": 100 }'}
+        className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
+        style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+      />
+    </div>
+  );
+}
+
+const AMOUNT_VARIANTS = ["negative", "zero", "huge", "string", "precision"];
+
+function AmountOpRow({ op, index, onChange, onRemove, canRemove }) {
+  const variants = op.variants || {};
+  return (
+    <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
+      <MethodPathRow method={op.method} path={op.path} onChange={onChange} pathPlaceholder="/payments/transfer" />
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Amount field (dot-path)</span>
+          <TextInput value={op.amountField} onChange={(e) => onChange({ amountField: e.target.value })}
+            placeholder="amount" autoComplete="off" spellCheck={false} />
+        </label>
+        <div>
+          <span className="mb-1 block text-[11px] text-slate-500">Variants to try</span>
+          <div className="flex flex-wrap gap-2">
+            {AMOUNT_VARIANTS.map((v) => (
+              <label key={v} className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={variants[v] !== false}
+                  onChange={(e) => onChange({ variants: { ...variants, [v]: e.target.checked } })}
+                  className="h-3.5 w-3.5 accent-yellow-500"
+                />
+                {v}
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+      <BodyField value={op.bodyText} onChange={onChange} label="Valid request body (JSON) — the amount is tampered from here" />
+    </OpRowShell>
+  );
+}
+
+function IdempotencyOpRow({ op, index, onChange, onRemove, canRemove }) {
+  return (
+    <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
+      <MethodPathRow method={op.method} path={op.path} onChange={onChange} pathPlaceholder="/payments/charge" />
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Idempotency header (optional)</span>
+          <TextInput value={op.idempotencyHeader} onChange={(e) => onChange({ idempotencyHeader: e.target.value })}
+            placeholder="Idempotency-Key" autoComplete="off" spellCheck={false} />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Resource id field (optional)</span>
+          <TextInput value={op.idField} onChange={(e) => onChange({ idField: e.target.value })}
+            placeholder="id" autoComplete="off" spellCheck={false} />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Replays</span>
+          <TextInput type="number" min="2" max="6" value={op.replays}
+            onChange={(e) => onChange({ replays: e.target.value })} />
+        </label>
+      </div>
+      <BodyField value={op.bodyText} onChange={onChange} label="Request body (JSON) — replayed identically" />
+    </OpRowShell>
+  );
+}
+
+function MoneyScanReport({ result, title, icon, filename, emptyText, meta, findingCard, onRescan }) {
+  const Icon = icon;
+  const FindingCard = findingCard;
+  const summary = result.summary || {};
+  const order = ["critical", "high", "medium", "low", "info"];
+  const findings = [...(result.findings || [])].sort(
+    (a, b) => order.indexOf(a.severity) - order.indexOf(b.severity)
+  );
+  const downloadJson = () => {
+    try {
+      const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch { /* best-effort */ }
+  };
+  return (
+    <div className="space-y-5">
+      <SectionCard>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+              <Icon size={18} className="text-yellow-300" /> {title}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">{meta}</p>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={downloadJson}
+              className="rounded-lg px-3 py-2 text-xs font-medium text-slate-300 hover:text-white"
+              style={{ border: "1px solid rgba(255,255,255,0.12)" }}>
+              Export JSON
+            </button>
+            <button type="button" onClick={onRescan}
+              className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-950"
+              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}>
+              Run again
+            </button>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {order.map((sev) =>
+            summary[sev] ? (
+              <span key={sev} className="rounded-full px-3 py-1 text-xs font-semibold"
+                style={{ color: SEVERITY[sev].color, background: SEVERITY[sev].bg, border: `1px solid ${SEVERITY[sev].border}` }}>
+                {summary[sev]} {SEVERITY[sev].label}
+              </span>
+            ) : null
+          )}
+          {findings.length === 0 && <span className="text-sm text-emerald-300">{emptyText}</span>}
+        </div>
+      </SectionCard>
+      {findings.length > 0 && (
+        <div className="space-y-3">
+          {findings.map((f, i) => <FindingCard key={i} finding={f} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MoneyCardShell({ finding, children }) {
+  return (
+    <div className="rounded-xl p-4" style={{ background: "rgba(2,6,16,0.55)", border: "1px solid rgba(255,255,255,0.07)" }}>
+      <div className="mb-2 flex items-start justify-between gap-3">
+        <h4 className="text-sm font-bold text-white">{finding.title}</h4>
+        <SeverityPill severity={finding.severity} />
+      </div>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="rounded px-1.5 py-0.5 font-mono text-yellow-200/90" style={{ background: "rgba(234,179,8,0.1)" }}>{finding.endpoint}</span>
+      </div>
+      <p className="mb-3 text-xs leading-relaxed text-slate-400">{finding.description}</p>
+      {children}
+      <div className="mt-3 flex items-start gap-2 text-xs text-emerald-200/80">
+        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-emerald-400" />
+        <span><span className="font-semibold text-emerald-300">Fix: </span>{finding.remediation}</span>
+      </div>
+      <div className="mt-2 text-[10px] uppercase tracking-wider text-slate-600">{finding.owasp}</div>
+    </div>
+  );
+}
+
+function AmountFindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  return (
+    <MoneyCardShell finding={finding}>
+      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+        style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="break-all text-yellow-200/90">{ev.request}</div>
+        <div className="text-slate-500">sent value: {ev.sent_value} · baseline HTTP {ev.baseline_status} → variant HTTP {ev.variant_status}</div>
+        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+      </div>
+    </MoneyCardShell>
+  );
+}
+
+function IdempotencyFindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  const breakdown = ev.status_breakdown || {};
+  return (
+    <MoneyCardShell finding={finding}>
+      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+        style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="break-all text-yellow-200/90">{ev.request}</div>
+        <div className="text-slate-500">
+          {ev.success_count}/{ev.replays} replays succeeded · {ev.distinct_resources} distinct resource(s)
+          {ev.idempotency_header ? ` · key: ${ev.idempotency_header}` : " · no idempotency key"}
+        </div>
+        {Object.keys(breakdown).length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {Object.entries(breakdown).map(([code, n]) => (
+              <span key={code} className="rounded px-1.5 py-0.5 text-slate-300" style={{ background: "rgba(255,255,255,0.05)" }}>
+                {n}× {code}
+              </span>
+            ))}
+          </div>
+        )}
+        {ev.note && <div className="break-all pt-1 text-slate-400">{ev.note}</div>}
+      </div>
+    </MoneyCardShell>
+  );
+}
+
+function AmountReport({ result, onRescan }) {
+  const tested = (result.operations_tested || []).length;
+  const n = (result.findings || []).length;
+  const meta = `${tested} operation${tested === 1 ? "" : "s"} tested · ${result.checks_passed}/${result.checks_total} validated · ${n} finding${n === 1 ? "" : "s"} · ${String(result.environment || "").toUpperCase()}`;
+  return (
+    <MoneyScanReport
+      result={result} title="Amount validation scan" icon={Coins}
+      filename="flasqo-shield-amount-report.json"
+      emptyText="No amount-validation gaps — tampered amounts were rejected."
+      meta={meta} findingCard={AmountFindingCard} onRescan={onRescan}
+    />
+  );
+}
+
+function IdempotencyReport({ result, onRescan }) {
+  const tested = (result.operations_tested || []).length;
+  const n = (result.findings || []).length;
+  const meta = `${tested} operation${tested === 1 ? "" : "s"} tested · ${result.checks_passed}/${result.checks_total} idempotent · ${n} finding${n === 1 ? "" : "s"} · ${String(result.environment || "").toUpperCase()}`;
+  return (
+    <MoneyScanReport
+      result={result} title="Idempotency / replay scan" icon={FileText}
+      filename="flasqo-shield-idempotency-report.json"
+      emptyText="No double-charge on replay — the endpoint is idempotent."
+      meta={meta} findingCard={IdempotencyFindingCard} onRescan={onRescan}
+    />
   );
 }
 

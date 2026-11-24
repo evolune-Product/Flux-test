@@ -58,8 +58,10 @@ from shield_bola import (  # noqa: E402  — BOLA/IDOR engine (M3a/M3b)
     Identity, ResourceEndpoint, ObjectResource, BolaResult, run_bola_scan,
     resources_from_upload,
 )
-from shield_money import (  # noqa: E402  — money-flow logic pack (M4a)
+from shield_money import (  # noqa: E402  — money-flow logic pack (M4a/M4c)
     RaceOperation, MoneyResult, run_race_scan,
+    AmountOperation, AmountResult, run_amount_scan,
+    IdempotencyOperation, IdempotencyResult, run_idempotency_scan,
     _MAX_CONCURRENCY as _MONEY_MAX_CONCURRENCY,
     _MAX_OPERATIONS as _MONEY_MAX_OPERATIONS,
 )
@@ -824,3 +826,133 @@ async def run_race_scan_endpoint(
     except Exception:
         # Never leak internal detail (which could echo a credential) to the caller.
         raise HTTPException(status_code=502, detail="The money-flow scan could not be completed.")
+
+
+# ── Secondary money-flow checks (M4c): amount tampering + idempotency replay ────
+# Same strict gate chain as the race scan, factored into one helper. Both execute
+# real transactions, so both are staging-only with a distinct money-flow consent.
+
+async def _money_flow_gate(
+    username: str, target: str, authorized: bool, money_flow_consent: bool,
+    environment: str, has_operations: bool,
+) -> str:
+    """Run the shared money-flow gate chain and return the normalised origin."""
+    if not authorized:
+        raise HTTPException(status_code=403,
+                            detail="You must confirm you are authorized to scan this target.")
+    if not money_flow_consent:
+        raise HTTPException(
+            status_code=403,
+            detail="Money-flow tests execute real transactions; you must give explicit money-flow consent.",
+        )
+    if (environment or "").strip().lower() == "production":
+        raise HTTPException(
+            status_code=403,
+            detail="Money-flow tests are not permitted against production. Point Shield at a staging/sandbox environment.",
+        )
+    if not has_operations:
+        raise HTTPException(status_code=400, detail="At least one money operation is required.")
+    try:
+        origin, host = validate_target_host(target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    verified, _method = await verify_ownership(username, origin, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
+    return origin
+
+
+def _money_identity(i: "BolaIdentityIn") -> Identity:
+    return Identity(label=i.label, auth_type=i.auth_type, secret=i.secret,
+                    header_name=i.header_name, username=i.username)
+
+
+class AmountOperationIn(BaseModel):
+    name: str = Field("", max_length=120)
+    method: str = "POST"                               # POST | PUT | PATCH
+    path: str
+    body: Dict[str, Any]                               # a VALID baseline body
+    amount_field: str = "amount"                       # dot-path to the field to tamper
+    variants: Optional[List[str]] = None               # subset: negative|zero|huge|string|precision
+
+
+class AmountScanRequest(BaseModel):
+    target: str
+    authorized: bool = False
+    money_flow_consent: bool = False
+    environment: str = "staging"
+    identity: BolaIdentityIn
+    operations: List[AmountOperationIn]
+
+
+@shield_router.post("/scan/amount", response_model=AmountResult)
+async def run_amount_scan_endpoint(
+    payload: AmountScanRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run a negative / malformed amount validation scan against a staging target the caller owns."""
+    origin = await _money_flow_gate(
+        username, payload.target, payload.authorized, payload.money_flow_consent,
+        payload.environment, bool(payload.operations),
+    )
+    identity = _money_identity(payload.identity)
+    operations = [
+        AmountOperation(name=o.name, method=o.method, path=o.path, body=o.body,
+                        amount_field=o.amount_field, variants=o.variants)
+        for o in payload.operations[:_MONEY_MAX_OPERATIONS]
+    ]
+    try:
+        return await run_amount_scan(origin, identity, operations, environment=payload.environment)
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=502, detail="The amount scan could not be completed.")
+
+
+class IdempotencyOperationIn(BaseModel):
+    name: str = Field("", max_length=120)
+    method: str = "POST"                               # POST | PUT | PATCH
+    path: str
+    body: Dict[str, Any]
+    idempotency_header: Optional[str] = None           # e.g. "Idempotency-Key"
+    id_field: Optional[str] = None                     # dot-path to the created id in the response
+    replays: int = 3
+
+
+class IdempotencyScanRequest(BaseModel):
+    target: str
+    authorized: bool = False
+    money_flow_consent: bool = False
+    environment: str = "staging"
+    identity: BolaIdentityIn
+    operations: List[IdempotencyOperationIn]
+
+
+@shield_router.post("/scan/idempotency", response_model=IdempotencyResult)
+async def run_idempotency_scan_endpoint(
+    payload: IdempotencyScanRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run an idempotency-key replay (double-charge) scan against a staging target the caller owns."""
+    origin = await _money_flow_gate(
+        username, payload.target, payload.authorized, payload.money_flow_consent,
+        payload.environment, bool(payload.operations),
+    )
+    identity = _money_identity(payload.identity)
+    operations = [
+        IdempotencyOperation(name=o.name, method=o.method, path=o.path, body=o.body,
+                             idempotency_header=o.idempotency_header, id_field=o.id_field,
+                             replays=o.replays)
+        for o in payload.operations[:_MONEY_MAX_OPERATIONS]
+    ]
+    try:
+        return await run_idempotency_scan(origin, identity, operations, environment=payload.environment)
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=502, detail="The idempotency scan could not be completed.")
