@@ -54,8 +54,9 @@ except Exception:  # pragma: no cover - optional dependency
 
 # ── Shared infrastructure — imported, never redeclared ─────────────────────────
 from backend import verify_token, SECRET_KEY  # noqa: E402
-from shield_bola import (  # noqa: E402  — BOLA/IDOR engine (M3a)
+from shield_bola import (  # noqa: E402  — BOLA/IDOR engine (M3a/M3b)
     Identity, ResourceEndpoint, ObjectResource, BolaResult, run_bola_scan,
+    resources_from_upload,
 )
 
 FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
@@ -632,13 +633,20 @@ class BolaResourceIn(BaseModel):
     id_param: str = "id"
 
 
+class BolaSpecUpload(BaseModel):
+    kind: str                                           # openapi | postman | har
+    content: str = Field(..., max_length=5_000_000)     # ~5 MB cap
+
+
 class BolaScanRequest(BaseModel):
     target: str
     authorized: bool = False
     identities: List[BolaIdentityIn]
-    resources: Optional[List[BolaResourceIn]] = None   # manual fallback for discovery
+    resources: Optional[List[BolaResourceIn]] = None   # manual resources (highest priority)
+    spec: Optional[BolaSpecUpload] = None              # uploaded OpenAPI/Postman/HAR
     max_resources: int = _BOLA_MAX_RESOURCES
     max_ids: int = _BOLA_MAX_IDS
+    enumerate_ids: bool = True                          # IDOR: probe neighbouring ids
 
 
 @shield_router.post("/scan/bola", response_model=BolaResult)
@@ -675,6 +683,7 @@ async def run_bola_scan_endpoint(
         for i in payload.identities
     ]
 
+    # Resource precedence: explicit manual > uploaded spec/collection/HAR > auto-discovery.
     resources: Optional[List[ObjectResource]] = None
     if payload.resources:
         resources = []
@@ -687,6 +696,15 @@ async def run_bola_scan_endpoint(
                                           name=r.path_template),
                 collection_path=r.collection_path, id_param=r.id_param,
             ))
+    elif payload.spec:
+        if payload.spec.kind not in ("openapi", "postman", "har"):
+            raise HTTPException(status_code=400,
+                                detail="Upload kind must be one of: openapi, postman, har.")
+        try:
+            resources = resources_from_upload(payload.spec.content, payload.spec.kind)
+        except Exception:
+            raise HTTPException(status_code=400,
+                                detail="Could not parse the uploaded spec / collection / HAR.")
 
     try:
         return await run_bola_scan(
@@ -694,6 +712,7 @@ async def run_bola_scan_endpoint(
             resources=resources,
             max_resources=max(1, min(payload.max_resources, _BOLA_MAX_RESOURCES)),
             max_ids=max(1, min(payload.max_ids, _BOLA_MAX_IDS)),
+            enumerate_ids=payload.enumerate_ids,
         )
     except Exception:
         # Never leak internal detail (which could echo a credential) to the caller.

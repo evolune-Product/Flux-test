@@ -215,6 +215,7 @@ export default function ShieldApp({ user }) {
   // Target
   const [target, setTarget] = useState("");
   const targetInfo = useMemo(() => inspectTarget(target), [target]);
+  const [uploadedSpec, setUploadedSpec] = useState(null); // {kind, content, name}
 
   // Ownership
   const [verifyMethod, setVerifyMethod] = useState("file");
@@ -284,10 +285,14 @@ export default function ShieldApp({ user }) {
           auth_type: a.authType || "bearer",
           secret: a.secret.trim(),
         }));
+      const reqBody = { target, authorized: consent, identities };
+      if (uploadedSpec) {
+        reqBody.spec = { kind: uploadedSpec.kind, content: uploadedSpec.content };
+      }
       const res = await apiFetch("/shield/scan/bola", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target, authorized: consent, identities }),
+        body: JSON.stringify(reqBody),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -304,7 +309,32 @@ export default function ShieldApp({ user }) {
       setScanning(false);
       setScanKind(null);
     }
-  }, [target, consent, accounts]);
+  }, [target, consent, accounts, uploadedSpec]);
+
+  // Read an uploaded OpenAPI / Postman / HAR file and detect its kind.
+  const onSpecFile = useCallback(async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const content = await file.text();
+      let kind = "openapi";
+      if (file.name.toLowerCase().endsWith(".har")) {
+        kind = "har";
+      } else {
+        try {
+          const j = JSON.parse(content);
+          if (j && j.log && j.log.entries) kind = "har";
+          else if (j && j.info && j.item) kind = "postman";
+          else kind = "openapi";
+        } catch {
+          kind = "openapi"; // likely YAML OpenAPI
+        }
+      }
+      setUploadedSpec({ kind, content, name: file.name });
+    } catch {
+      setUploadedSpec(null);
+    }
+  }, []);
 
   // Ownership verification (M3a) — a changed target invalidates any prior proof.
   useEffect(() => {
@@ -506,10 +536,40 @@ export default function ShieldApp({ user }) {
                   will be required.
                 </div>
               )}
-              <p className="text-[11px] text-slate-500">
-                You can attach an OpenAPI spec, Postman collection or HAR file in
-                a later step once the engine is connected.
-              </p>
+              <Field
+                label="API definition (optional)"
+                hint="OpenAPI / Swagger, Postman collection, or HAR. Used to find object endpoints when no spec is auto-discovered."
+              >
+                {!uploadedSpec ? (
+                  <label
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2.5 text-sm text-slate-300 transition-colors hover:text-white"
+                    style={{ background: "rgba(2,6,16,0.6)", border: "1px dashed rgba(255,255,255,0.18)" }}
+                  >
+                    <FileSearch size={15} className="text-cyan-300" />
+                    Attach OpenAPI / Postman / HAR…
+                    <input
+                      type="file"
+                      accept=".json,.yaml,.yml,.har,application/json,text/yaml"
+                      onChange={onSpecFile}
+                      className="hidden"
+                    />
+                  </label>
+                ) : (
+                  <div className="flex items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-sm"
+                       style={{ background: "rgba(34,211,238,0.07)", border: "1px solid rgba(34,211,238,0.3)" }}>
+                    <span className="flex items-center gap-2 truncate text-cyan-100">
+                      <CheckCircle2 size={14} className="flex-shrink-0 text-emerald-400" />
+                      <span className="truncate">{uploadedSpec.name}</span>
+                      <span className="rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-cyan-300"
+                            style={{ background: "rgba(34,211,238,0.12)" }}>{uploadedSpec.kind}</span>
+                    </span>
+                    <button type="button" onClick={() => setUploadedSpec(null)}
+                            className="flex-shrink-0 text-slate-500 hover:text-red-400" aria-label="Remove file">
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                )}
+              </Field>
             </div>
           </SectionCard>
         )}

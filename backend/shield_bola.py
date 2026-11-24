@@ -32,7 +32,9 @@ import base64
 import hashlib
 import json
 import re
+from collections import namedtuple
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 import httpx
 from pydantic import BaseModel, Field
@@ -329,6 +331,100 @@ def classify_object_resources(endpoints: List[Any]) -> List[ObjectResource]:
     return resources
 
 
+# ── Uploaded spec / collection / HAR parsing (M3b) ─────────────────────────────
+# When no OpenAPI spec is reachable, the user can upload one, a Postman
+# collection, or a HAR capture. We parse any of them into (method, path)
+# endpoints and run the same classifier.
+
+_Ep = namedtuple("_Ep", ["method", "path"])
+_HTTP_METHODS = {"get", "post", "put", "patch", "delete", "options", "head"}
+# A path segment that looks like an object id: all digits, a UUID, or long hex.
+_ID_SEG_RE = re.compile(r"^(\d+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,}|[0-9a-fA-F]{16,})$")
+
+
+def _load_json_or_yaml(content: str) -> Any:
+    try:
+        return json.loads(content)
+    except Exception:
+        import yaml  # available (used by auto_discovery)
+        return yaml.safe_load(content)
+
+
+def _templatize_path(path: str) -> str:
+    return "/".join("{id}" if s and _ID_SEG_RE.match(s) else s for s in path.split("/"))
+
+
+def _path_from_url(u: str) -> str:
+    pr = urlparse(u if "://" in u else "http://x/" + u.lstrip("/"))
+    return _templatize_path(pr.path or "/")
+
+
+def _parse_openapi_content(spec: Any) -> List[_Ep]:
+    eps = []
+    for path, methods in ((spec or {}).get("paths") or {}).items():
+        if isinstance(methods, dict):
+            for m in methods:
+                if m.lower() in _HTTP_METHODS:
+                    eps.append(_Ep(m.upper(), path))
+    return eps
+
+
+def _parse_postman(coll: Any) -> List[_Ep]:
+    eps: List[_Ep] = []
+
+    def walk(items):
+        for it in items or []:
+            if isinstance(it, dict) and "item" in it:
+                walk(it["item"])
+            elif isinstance(it, dict) and "request" in it:
+                req = it["request"] or {}
+                method = (req.get("method") or "GET").upper()
+                url = req.get("url")
+                path = None
+                if isinstance(url, dict):
+                    segs = url.get("path") or []
+                    parts = []
+                    for s in segs:
+                        if isinstance(s, str):
+                            parts.append("{id}" if s.startswith(":") else s)
+                        elif isinstance(s, dict):
+                            parts.append(str(s.get("value", "")))
+                    path = "/" + "/".join(p for p in parts if p != "")
+                elif isinstance(url, str):
+                    path = _path_from_url(url)
+                if path:
+                    eps.append(_Ep(method, path))
+
+    walk((coll or {}).get("item"))
+    return eps
+
+
+def _parse_har(har: Any) -> List[_Ep]:
+    eps = []
+    for e in (((har or {}).get("log") or {}).get("entries") or []):
+        req = (e or {}).get("request") or {}
+        url = req.get("url")
+        if url:
+            eps.append(_Ep((req.get("method") or "GET").upper(), _path_from_url(url)))
+    return eps
+
+
+def parse_uploaded_endpoints(content: str, kind: str) -> List[_Ep]:
+    data = _load_json_or_yaml(content)
+    if kind == "openapi":
+        return _parse_openapi_content(data)
+    if kind == "postman":
+        return _parse_postman(data)
+    if kind == "har":
+        return _parse_har(data)
+    raise ValueError(f"unknown upload kind: {kind}")
+
+
+def resources_from_upload(content: str, kind: str) -> List[ObjectResource]:
+    """Parse an uploaded OpenAPI/Postman/HAR and classify object resources."""
+    return classify_object_resources(parse_uploaded_endpoints(content, kind))
+
+
 def _pick_id(obj: Dict[str, Any], id_param: str) -> Optional[Any]:
     candidates = [id_param, id_param.lower()] + list(_ID_KEYS)
     for k in candidates:
@@ -384,6 +480,115 @@ async def harvest_owned_ids(client: httpx.AsyncClient, base_url: str,
     return owned
 
 
+def _numeric(v: Any) -> Optional[int]:
+    """Return v as an int if it is a (string) integer, else None."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return v
+    if isinstance(v, str) and v.strip().lstrip("-").isdigit():
+        try:
+            return int(v)
+        except ValueError:
+            return None
+    return None
+
+
+def _candidate_ids(owned_numeric: List[int], span: int, max_probes: int) -> List[int]:
+    """Neighbours of owned ids (±1..span), excluding ids already owned."""
+    owned = set(owned_numeric)
+    cands = set()
+    for oid in owned_numeric:
+        for d in range(1, span + 1):
+            cands.add(oid - d)
+            cands.add(oid + d)
+    cands = {c for c in cands if c > 0 and c not in owned}
+    return sorted(cands)[:max_probes]
+
+
+async def run_idor_enumeration(
+    client: httpx.AsyncClient,
+    base_url: str,
+    endpoint: ResourceEndpoint,
+    identities: List[Identity],
+    owned_by_label: Dict[str, List[Any]],
+    *,
+    span: int = 5,
+    max_probes: int = 40,
+) -> List[BolaFinding]:
+    """
+    As each identity, probe object ids adjacent to the ones it owns. A 2xx for an
+    id the identity does NOT own (and whose body differs from its own objects) is
+    an IDOR: 'confirmed' when that id belongs to another test identity, otherwise
+    'potential'. Read-only; only numeric ids can be enumerated.
+    """
+    if endpoint.method.upper() not in _READONLY_METHODS:
+        return []
+    base = base_url.rstrip("/")
+    endpoint_label = f"{endpoint.method.upper()} {endpoint.path_template}"
+
+    id_owner: Dict[int, str] = {}
+    owned_numeric: Dict[str, List[int]] = {}
+    for idn in identities:
+        nums = []
+        for v in owned_by_label.get(idn.label, []):
+            n = _numeric(v)
+            if n is not None:
+                nums.append(n)
+                id_owner[n] = idn.label
+        owned_numeric[idn.label] = nums
+
+    findings: List[BolaFinding] = []
+    for owner in identities:
+        owned_nums = owned_numeric.get(owner.label, [])
+        if not owned_nums:
+            continue
+        # Fingerprint the owner's own objects so we never flag them as IDOR.
+        owner_fps = set()
+        for n in owned_nums:
+            st, body = await _probe(client, endpoint.method,
+                                    base + endpoint.path_template.replace("{id}", str(n)),
+                                    auth_headers(owner))
+            if 200 <= st < 300:
+                owner_fps.add(fingerprint(body))
+
+        for x in _candidate_ids(owned_nums, span, max_probes):
+            st, body = await _probe(client, endpoint.method,
+                                    base + endpoint.path_template.replace("{id}", str(x)),
+                                    auth_headers(owner))
+            if not (200 <= st < 300):
+                continue
+            fp = fingerprint(body)
+            if fp == "∅empty" or fp in owner_fps:
+                continue  # empty, or the owner's own object → not an IDOR
+            victim = id_owner.get(x)
+            masked = base + endpoint.path_template.replace("{id}", _mask(x))
+            if victim and victim != owner.label:
+                verdict, severity = "confirmed_idor", "high"
+                title = f"IDOR: {owner.label} reached {victim}'s object by guessing the id"
+                desc = (f"{owner.label} enumerated object id {x} (owned by {victim}) via "
+                        f"{endpoint_label} and received it. Ids are guessable and not access-controlled.")
+                note = f"{owner.label} received {victim}'s object via a guessed id."
+                owner_label = victim
+            else:
+                verdict, severity = "potential_idor", "medium"
+                title = f"IDOR: {owner.label} reached an object it does not own"
+                desc = (f"{owner.label} enumerated object id {x} (not in its owned set) via "
+                        f"{endpoint_label} and received a distinct object — likely broken object-level auth.")
+                note = f"{owner.label} received a non-owned object via a guessed id."
+                owner_label = "another user"
+            findings.append(BolaFinding(
+                title=title, severity=severity, verdict=verdict,
+                owner_label=owner_label, actor_label=owner.label,
+                endpoint=endpoint_label, description=desc,
+                remediation=("Enforce object-level authorization for every id, and prefer "
+                             "unguessable ids (UUIDs) over sequential integers."),
+                evidence=BolaEvidence(request=f"{endpoint.method.upper()} {masked}",
+                                      owner_status=st, actor_status=st, object_match=False, note=note),
+            ))
+    return findings
+
+
 async def run_bola_scan(
     base_url: str,
     identities: List[Identity],
@@ -392,6 +597,7 @@ async def run_bola_scan(
     timeout: float = 8.0,
     max_resources: int = 10,
     max_ids: int = 5,
+    enumerate_ids: bool = True,
 ) -> BolaResult:
     """
     Full pipeline: (discover →) classify → harvest owned ids → run the oracle per
@@ -417,6 +623,10 @@ async def run_bola_scan(
             all_findings.extend(r.findings)
             total += r.checks_total
             passed += r.checks_passed
+            if enumerate_ids:
+                all_findings.extend(
+                    await run_idor_enumeration(client, base_url, res.endpoint, identities, owned)
+                )
 
     summary = {"critical": 0, "high": 0, "medium": 0, "low": 0}
     for f in all_findings:
