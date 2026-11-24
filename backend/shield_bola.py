@@ -286,17 +286,21 @@ class ObjectResource(BaseModel):
     id_param: str                                # original path-param name
 
 
-async def discover_object_resources(base_url: str, timeout: float = 15.0) -> List[ObjectResource]:
-    """Discover endpoints (OpenAPI) and classify object endpoints that have a
-    sibling collection. Returns [] if nothing usable is found (→ manual input)."""
-    endpoints = []
+async def _discover_raw_endpoints(base_url: str, timeout: float = 15.0) -> List[Any]:
+    """Discover raw endpoints via the OpenAPI parser. Shared by the single-level
+    and nested classifiers so discovery runs once."""
     try:
         from auto_discovery import OpenAPIDiscoverer  # reuse the existing parser
         discoverer = OpenAPIDiscoverer(base_url, None, timeout=int(timeout))
-        endpoints = await discoverer.discover()
+        return await discoverer.discover()
     except Exception:
-        endpoints = []
-    return classify_object_resources(endpoints)
+        return []
+
+
+async def discover_object_resources(base_url: str, timeout: float = 15.0) -> List[ObjectResource]:
+    """Discover endpoints (OpenAPI) and classify object endpoints that have a
+    sibling collection. Returns [] if nothing usable is found (→ manual input)."""
+    return classify_object_resources(await _discover_raw_endpoints(base_url, timeout))
 
 
 def classify_object_resources(endpoints: List[Any]) -> List[ObjectResource]:
@@ -697,11 +701,284 @@ async def run_mutation_bola(
     return findings
 
 
+# ════════════════════════════════════════════════════════════════════════════
+# M5 — nested-resource BOLA
+# ════════════════════════════════════════════════════════════════════════════
+# The single-level oracle above only handles trailing-{id} shapes (/orders/{id}).
+# Real fintech APIs nest objects under a parent: /accounts/{accountId}/cards/{cardId},
+# /users/{userId}/payees/{payeeId}. To test one we must fill a whole CHAIN of ids,
+# and to know which chains an identity owns we walk the collection tree:
+#   GET /accounts (→ accountIds) → GET /accounts/{accountId}/cards (→ cardIds)
+# giving (accountId, cardId) TUPLES. The oracle then asks every other identity for
+# another identity's full tuple. Read-only; same gates as the single-level scan.
+
+class NestedResource(BaseModel):
+    """A multi-path-param object endpoint and the collection chain to harvest it."""
+    object_template: str                 # positional, e.g. "/accounts/{p0}/cards/{p1}"
+    display_template: str                # original names, e.g. "/accounts/{accountId}/cards/{cardId}"
+    params: List[str]                    # original param names, in path order
+    collections: List[str]              # positional collection per level; collections[k] uses {p0..p(k-1)}
+
+
+def _fill_positional(template: str, values: Tuple[Any, ...]) -> str:
+    out = template
+    for i, v in enumerate(values):
+        out = out.replace("{p" + str(i) + "}", str(v))
+    return out
+
+
+def classify_nested_resources(endpoints: List[Any]) -> List[NestedResource]:
+    """Pick GET object endpoints with ≥2 path params whose terminal segment is a
+    param and whose every parent collection exists as a GET endpoint."""
+    get_paths = {e.path for e in endpoints if getattr(e, "method", "").upper() == "GET"}
+    resources: List[NestedResource] = []
+    seen = set()
+    for e in endpoints:
+        if getattr(e, "method", "").upper() != "GET":
+            continue
+        segs = (e.path or "").strip("/").split("/")
+        if not segs or segs == [""]:
+            continue
+        param_idx = [i for i, s in enumerate(segs) if s.startswith("{") and s.endswith("}")]
+        if len(param_idx) < 2:
+            continue                     # single-param handled by classify_object_resources
+        if not (segs[-1].startswith("{") and segs[-1].endswith("}")):
+            continue                     # object endpoint: terminal segment is the id
+
+        def positionalize(prefix_segs: List[str]) -> str:
+            out, n = [], 0
+            for s in prefix_segs:
+                if s.startswith("{") and s.endswith("}"):
+                    out.append("{p" + str(n) + "}"); n += 1
+                else:
+                    out.append(s)
+            return "/" + "/".join(out)
+
+        params = [segs[i].strip("{}") for i in param_idx]
+        collections_orig = ["/" + "/".join(segs[:i]) for i in param_idx]
+        collections_pos = [positionalize(segs[:i]) for i in param_idx]
+        if not all(c in get_paths for c in collections_orig):
+            continue                     # need every parent collection to harvest ids
+        object_template = positionalize(segs)
+        if object_template in seen:
+            continue
+        seen.add(object_template)
+        resources.append(NestedResource(
+            object_template=object_template,
+            display_template="/" + "/".join(segs),
+            params=params, collections=collections_pos,
+        ))
+    return resources
+
+
+def nested_from_upload(content: str, kind: str) -> List[NestedResource]:
+    """Parse an uploaded OpenAPI/Postman/HAR and classify nested object resources."""
+    return classify_nested_resources(parse_uploaded_endpoints(content, kind))
+
+
+async def harvest_nested_tuples(client: httpx.AsyncClient, base_url: str,
+                                resource: NestedResource, identities: List[Identity],
+                                max_ids: int = 5, max_tuples: int = 25) -> Dict[str, List[Tuple[Any, ...]]]:
+    """For each identity, walk the collection chain and return the full id tuples it owns."""
+    base = base_url.rstrip("/")
+    owned: Dict[str, List[Tuple[Any, ...]]] = {}
+    for idn in identities:
+        partials: List[Tuple[Any, ...]] = [()]      # tuples built so far
+        for level, coll_pos in enumerate(resource.collections):
+            nxt: List[Tuple[Any, ...]] = []
+            for prefix in partials:
+                url = base + _fill_positional(coll_pos, prefix)
+                try:
+                    r = await client.get(url, headers=auth_headers(idn))
+                    payload = r.json() if 200 <= r.status_code < 300 else None
+                except Exception:
+                    payload = None
+                ids = _extract_ids(payload, resource.params[level], max_ids) if payload is not None else []
+                for v in ids:
+                    nxt.append(prefix + (v,))
+                    if len(nxt) >= max_tuples:
+                        break
+                if len(nxt) >= max_tuples:
+                    break
+            partials = nxt
+            if not partials:
+                break
+        # Keep only complete tuples (one value per param).
+        owned[idn.label] = [t for t in partials if len(t) == len(resource.params)]
+    return owned
+
+
+async def run_nested_bola_oracle(
+    base_url: str,
+    resource: NestedResource,
+    identities: List[Identity],
+    owned_tuples: Dict[str, List[Tuple[Any, ...]]],
+    *,
+    timeout: float = 8.0,
+    max_requests: int = 400,
+) -> BolaResult:
+    """Cross-identity oracle over full id tuples for a nested resource. Read-only."""
+    findings: List[BolaFinding] = []
+    checks_total = checks_passed = requests_made = 0
+    base = base_url.rstrip("/")
+    endpoint_label = f"GET {resource.display_template}"
+
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False,
+                                 headers={"User-Agent": "Flasqo-Shield/1.0 (+security-scan)"}) as client:
+        for owner in identities:
+            for tup in owned_tuples.get(owner.label, []):
+                if requests_made >= max_requests:
+                    break
+                url = base + _fill_positional(resource.object_template, tup)
+                o_status, o_body = await _probe(client, "GET", url, auth_headers(owner))
+                requests_made += 1
+                if not (200 <= o_status < 300):
+                    continue
+                owner_fp = fingerprint(o_body)
+                if owner_fp == "∅empty":
+                    continue
+
+                actors: List[Tuple[str, Dict[str, str]]] = [
+                    (b.label, auth_headers(b)) for b in identities if b.label != owner.label
+                ]
+                actors.append(("unauthenticated", {}))
+                masked_url = base + _fill_positional(resource.object_template,
+                                                     tuple(_mask(v) for v in tup))
+                for actor_label, actor_headers in actors:
+                    if requests_made >= max_requests:
+                        break
+                    a_status, a_body = await _probe(client, "GET", url, actor_headers)
+                    requests_made += 1
+                    checks_total += 1
+                    verdict, severity = _evaluate(owner_fp, a_status, a_body, actor_label)
+                    if verdict == "protected":
+                        checks_passed += 1
+                        continue
+                    if verdict == "confirmed_bola":
+                        title = f"Nested BOLA: {actor_label} can read {owner.label}'s object"
+                        desc = (f"{actor_label} retrieved a nested object owned by {owner.label} via "
+                                f"{endpoint_label}. The API does not enforce object-level ownership "
+                                f"across the full resource path.")
+                        note = f"{actor_label} received the identical nested object {owner.label} owns."
+                    elif verdict == "confirmed_unauth":
+                        title = f"Nested broken auth: unauthenticated access to {owner.label}'s object"
+                        desc = (f"An unauthenticated request retrieved a nested object owned by "
+                                f"{owner.label} via {endpoint_label}.")
+                        note = "Unauthenticated caller received the owner's nested object."
+                    else:
+                        title = f"Possible nested authorization gap at {endpoint_label}"
+                        desc = (f"{actor_label} received a 2xx for {owner.label}'s nested path but the "
+                                f"object differed — review whether access should be allowed.")
+                        note = "2xx for another user's nested path, content differed."
+                    findings.append(BolaFinding(
+                        title=title, severity=severity, verdict=verdict,
+                        owner_label=owner.label, actor_label=actor_label,
+                        endpoint=endpoint_label, description=desc,
+                        remediation=("Enforce object-level authorization on the full path: verify the "
+                                     "caller owns the parent AND the child, not just that the ids exist."),
+                        evidence=BolaEvidence(
+                            request=f"GET {masked_url}", owner_status=o_status, actor_status=a_status,
+                            object_match=(verdict in ("confirmed_bola", "confirmed_unauth")), note=note,
+                        ),
+                    ))
+
+    summary = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+    for f in findings:
+        summary[f.severity] = summary.get(f.severity, 0) + 1
+    return BolaResult(checks_total=checks_total, checks_passed=checks_passed,
+                      findings=findings, summary=summary)
+
+
+async def run_nested_idor(
+    client: httpx.AsyncClient,
+    base_url: str,
+    resource: NestedResource,
+    identities: List[Identity],
+    owned_tuples: Dict[str, List[Tuple[Any, ...]]],
+    *,
+    span: int = 5,
+    max_probes: int = 30,
+) -> List[BolaFinding]:
+    """Enumerate the TERMINAL id under each owned parent prefix. A 2xx for a
+    non-owned terminal (distinct body) is an IDOR on the nested child. Read-only,
+    numeric terminals only."""
+    base = base_url.rstrip("/")
+    endpoint_label = f"GET {resource.display_template}"
+
+    tuple_owner: Dict[Tuple[Any, ...], str] = {}
+    for idn in identities:
+        for t in owned_tuples.get(idn.label, []):
+            tuple_owner[t] = idn.label
+
+    findings: List[BolaFinding] = []
+    for owner in identities:
+        own_tuples = owned_tuples.get(owner.label, [])
+        if not own_tuples:
+            continue
+        # Fingerprint the owner's own nested objects so we never flag them.
+        owner_fps = set()
+        for t in own_tuples:
+            st, body = await _probe(client, "GET", base + _fill_positional(resource.object_template, t),
+                                    auth_headers(owner))
+            if 200 <= st < 300:
+                owner_fps.add(fingerprint(body))
+
+        probes = 0
+        for t in own_tuples:
+            parent, term = t[:-1], t[-1]
+            tnum = _numeric(term)
+            if tnum is None:
+                continue
+            for cand in _candidate_ids([tnum], span, max_probes):
+                if probes >= max_probes:
+                    break
+                full = parent + (cand,)
+                if full in tuple_owner and tuple_owner[full] == owner.label:
+                    continue  # the owner's own object
+                st, body = await _probe(client, "GET",
+                                        base + _fill_positional(resource.object_template, full),
+                                        auth_headers(owner))
+                probes += 1
+                if not (200 <= st < 300):
+                    continue
+                fp = fingerprint(body)
+                if fp == "∅empty" or fp in owner_fps:
+                    continue
+                victim = tuple_owner.get(full)
+                masked = base + _fill_positional(resource.object_template,
+                                                 parent + (_mask(cand),))
+                if victim and victim != owner.label:
+                    verdict, severity = "confirmed_idor", "high"
+                    title = f"Nested IDOR: {owner.label} reached {victim}'s object by guessing the child id"
+                    desc = (f"{owner.label} enumerated the terminal id {cand} (owned by {victim}) under "
+                            f"its own parent via {endpoint_label} and received it.")
+                    note = f"{owner.label} received {victim}'s nested object via a guessed child id."
+                    owner_label = victim
+                else:
+                    verdict, severity = "potential_idor", "medium"
+                    title = f"Nested IDOR: {owner.label} reached a child it does not own"
+                    desc = (f"{owner.label} enumerated terminal id {cand} (not in its owned set) via "
+                            f"{endpoint_label} and received a distinct object.")
+                    note = f"{owner.label} received a non-owned nested object via a guessed child id."
+                    owner_label = "another user"
+                findings.append(BolaFinding(
+                    title=title, severity=severity, verdict=verdict,
+                    owner_label=owner_label, actor_label=owner.label,
+                    endpoint=endpoint_label, description=desc,
+                    remediation=("Enforce object-level authorization on nested children and prefer "
+                                 "unguessable ids (UUIDs) over sequential integers."),
+                    evidence=BolaEvidence(request=f"GET {masked}", owner_status=st, actor_status=st,
+                                          object_match=False, note=note),
+                ))
+    return findings
+
+
 async def run_bola_scan(
     base_url: str,
     identities: List[Identity],
     *,
     resources: Optional[List[ObjectResource]] = None,
+    nested_resources: Optional[List[NestedResource]] = None,
     timeout: float = 8.0,
     max_resources: int = 10,
     max_ids: int = 5,
@@ -711,12 +988,19 @@ async def run_bola_scan(
 ) -> BolaResult:
     """
     Full pipeline: (discover →) classify → harvest owned ids → run the oracle per
-    resource → aggregate. Pass `resources` to skip discovery (manual fallback).
+    resource → aggregate. Handles both single-level (/x/{id}) and nested
+    (/x/{a}/y/{b}) object resources. Pass `resources` / `nested_resources` to skip
+    discovery (manual / upload fallback).
     """
-    if resources is None:
-        resources = await discover_object_resources(base_url, timeout=max(timeout, 15.0))
-    discovered = len(resources)
+    if resources is None and nested_resources is None:
+        raw = await _discover_raw_endpoints(base_url, timeout=max(timeout, 15.0))
+        resources = classify_object_resources(raw)
+        nested_resources = classify_nested_resources(raw)
+    resources = resources or []
+    nested_resources = nested_resources or []
+    discovered = len(resources) + len(nested_resources)
     resources = resources[:max_resources]
+    nested_resources = nested_resources[:max_resources]
 
     all_findings: List[BolaFinding] = []
     total = passed = 0
@@ -743,6 +1027,21 @@ async def run_bola_scan(
             if mut_body:
                 all_findings.extend(
                     await run_mutation_bola(client, base_url, res, identities, mut_body)
+                )
+
+        # Nested resources (read-only): tuple cross-access + terminal-id IDOR.
+        for nres in nested_resources:
+            owned_t = await harvest_nested_tuples(client, base_url, nres, identities, max_ids)
+            if not any(owned_t.get(i.label) for i in identities):
+                continue
+            tested.append(f"GET {nres.display_template}")
+            r = await run_nested_bola_oracle(base_url, nres, identities, owned_t, timeout=timeout)
+            all_findings.extend(r.findings)
+            total += r.checks_total
+            passed += r.checks_passed
+            if enumerate_ids:
+                all_findings.extend(
+                    await run_nested_idor(client, base_url, nres, identities, owned_t)
                 )
 
     summary = {"critical": 0, "high": 0, "medium": 0, "low": 0}

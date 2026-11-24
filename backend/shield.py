@@ -54,9 +54,9 @@ except Exception:  # pragma: no cover - optional dependency
 
 # ── Shared infrastructure — imported, never redeclared ─────────────────────────
 from backend import verify_token, SECRET_KEY  # noqa: E402
-from shield_bola import (  # noqa: E402  — BOLA/IDOR engine (M3a/M3b)
+from shield_bola import (  # noqa: E402  — BOLA/IDOR engine (M3a/M3b/M5)
     Identity, ResourceEndpoint, ObjectResource, BolaResult, run_bola_scan,
-    resources_from_upload,
+    resources_from_upload, NestedResource, nested_from_upload,
 )
 from shield_money import (  # noqa: E402  — money-flow logic pack (M4a/M4c)
     RaceOperation, MoneyResult, run_race_scan,
@@ -695,6 +695,7 @@ async def run_bola_scan_endpoint(
 
     # Resource precedence: explicit manual > uploaded spec/collection/HAR > auto-discovery.
     resources: Optional[List[ObjectResource]] = None
+    nested: Optional[List[NestedResource]] = None
     if payload.resources:
         resources = []
         for r in payload.resources:
@@ -712,6 +713,7 @@ async def run_bola_scan_endpoint(
                                 detail="Upload kind must be one of: openapi, postman, har.")
         try:
             resources = resources_from_upload(payload.spec.content, payload.spec.kind)
+            nested = nested_from_upload(payload.spec.content, payload.spec.kind)
         except Exception:
             raise HTTPException(status_code=400,
                                 detail="Could not parse the uploaded spec / collection / HAR.")
@@ -720,6 +722,7 @@ async def run_bola_scan_endpoint(
         return await run_bola_scan(
             origin, identities,
             resources=resources,
+            nested_resources=nested,
             max_resources=max(1, min(payload.max_resources, _BOLA_MAX_RESOURCES)),
             max_ids=max(1, min(payload.max_ids, _BOLA_MAX_IDS)),
             enumerate_ids=payload.enumerate_ids,
