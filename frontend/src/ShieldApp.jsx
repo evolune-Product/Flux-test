@@ -1132,13 +1132,15 @@ export default function ShieldApp({ user }) {
                   onChange={(e) => setMutationBodiesText(e.target.value)}
                   rows={4}
                   spellCheck={false}
-                  placeholder={'{\n  "/api/orders": { "item": "test", "amount": 1 }\n}'}
+                  placeholder={'{\n  "/api/orders": { "item": "test", "amount": 1 },\n  "/accounts/{accountId}/cards": { "pan": "4111111111111111" }\n}'}
                   className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
                   style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
                 />
                 <p className="mt-1 text-[11px] text-slate-500">
                   Needed to run write/delete BOLA: the sample body used to create
-                  the throwaway object. Without it, only read-side tests run.
+                  the throwaway object. Without it, only read-side tests run. For a
+                  nested resource, key the body by its templated collection path
+                  (e.g. <span className="font-mono">/accounts/{"{accountId}"}/cards</span>).
                 </p>
               </div>
             )}

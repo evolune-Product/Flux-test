@@ -718,6 +718,7 @@ class NestedResource(BaseModel):
     display_template: str                # original names, e.g. "/accounts/{accountId}/cards/{cardId}"
     params: List[str]                    # original param names, in path order
     collections: List[str]              # positional collection per level; collections[k] uses {p0..p(k-1)}
+    collection_display: str = ""        # terminal collection, original names (mutation_bodies key)
 
 
 def _fill_positional(template: str, values: Tuple[Any, ...]) -> str:
@@ -767,6 +768,7 @@ def classify_nested_resources(endpoints: List[Any]) -> List[NestedResource]:
             object_template=object_template,
             display_template="/" + "/".join(segs),
             params=params, collections=collections_pos,
+            collection_display=collections_orig[-1],
         ))
     return resources
 
@@ -973,6 +975,127 @@ async def run_nested_idor(
     return findings
 
 
+async def _harvest_parent_prefixes(client: httpx.AsyncClient, base_url: str,
+                                   resource: NestedResource, identity: Identity,
+                                   max_each: int = 3, max_prefixes: int = 5) -> List[Tuple[Any, ...]]:
+    """Walk the parent levels only (all but the terminal) to find parent id
+    prefixes the identity owns — so a throwaway child can be created under one."""
+    base = base_url.rstrip("/")
+    partials: List[Tuple[Any, ...]] = [()]
+    for level in range(len(resource.params) - 1):      # parent levels only
+        nxt: List[Tuple[Any, ...]] = []
+        for prefix in partials:
+            url = base + _fill_positional(resource.collections[level], prefix)
+            try:
+                r = await client.get(url, headers=auth_headers(identity))
+                payload = r.json() if 200 <= r.status_code < 300 else None
+            except Exception:
+                payload = None
+            ids = _extract_ids(payload, resource.params[level], max_each) if payload is not None else []
+            for v in ids:
+                nxt.append(prefix + (v,))
+                if len(nxt) >= max_prefixes:
+                    break
+            if len(nxt) >= max_prefixes:
+                break
+        partials = nxt
+        if not partials:
+            break
+    return [p for p in partials if len(p) == len(resource.params) - 1]
+
+
+async def run_nested_mutation_bola(
+    client: httpx.AsyncClient,
+    base_url: str,
+    resource: NestedResource,
+    identities: List[Identity],
+    create_body: Any,
+    *,
+    max_attackers: int = 2,
+) -> List[BolaFinding]:
+    """
+    Create-then-cross write BOLA for a nested resource. The first identity creates
+    a throwaway child under ITS OWN parent (harvested), each other identity tries
+    to modify/delete it at the full nested path; a 2xx is a nested write BOLA
+    (critical). Only objects the scan creates are touched, and every one is cleaned
+    up. DESTRUCTIVE — the caller enforces the gates (opt-in, non-prod, consent).
+    """
+    if not create_body:
+        return []
+    base = base_url.rstrip("/")
+    creator = identities[0]
+    attackers = [a for a in identities if a.label != creator.label][:max_attackers]
+
+    parents = await _harvest_parent_prefixes(client, base_url, resource, creator)
+    if not parents:
+        return []                                       # no owned parent → cannot create safely
+    parent = parents[0]
+    coll_url = base + _fill_positional(resource.collections[-1], parent)
+    endpoint_disp = resource.display_template
+    findings: List[BolaFinding] = []
+
+    for attacker in attackers:
+        for method in _MUTATION_METHODS:
+            created_id = None
+            obj_url = None
+            try:
+                try:
+                    cr = await client.post(coll_url, headers=auth_headers(creator), json=create_body)
+                except httpx.RequestError:
+                    continue
+                if not (200 <= cr.status_code < 300):
+                    continue
+                created_id = _created_id((cr.text or "")[:8192], cr.headers)
+                if created_id is None:
+                    continue                            # cannot determine id → cannot clean up → skip
+                full = parent + (created_id,)
+                obj_url = base + _fill_positional(resource.object_template, full)
+
+                kwargs: Dict[str, Any] = {"headers": auth_headers(attacker)}
+                if method == "PUT":
+                    kwargs["json"] = create_body
+                try:
+                    at = await client.request(method, obj_url, **kwargs)
+                    a_status = at.status_code
+                except httpx.RequestError:
+                    a_status = 0
+
+                if 200 <= a_status < 300:
+                    verb = "deleted" if method == "DELETE" else "modified"
+                    masked = base + _fill_positional(resource.object_template,
+                                                     parent + (_mask(created_id),))
+                    findings.append(BolaFinding(
+                        title=f"Nested write BOLA: {attacker.label} {verb} {creator.label}'s child object",
+                        severity="critical", verdict="confirmed_write_bola",
+                        owner_label=creator.label, actor_label=attacker.label,
+                        endpoint=f"{method} {endpoint_disp}",
+                        description=(f"{attacker.label} performed {method} on a nested object created by "
+                                     f"{creator.label} under {creator.label}'s own parent — the API does not "
+                                     f"enforce object-level authorization for writes on nested children."),
+                        remediation=("Enforce object-level authorization on write/delete for nested resources: "
+                                     "verify the caller owns the parent AND the child, not just that the path exists."),
+                        evidence=BolaEvidence(
+                            request=f"{method} {masked}", owner_status=cr.status_code,
+                            actor_status=a_status, object_match=True,
+                            note=f"{attacker.label}'s {method} on {creator.label}'s nested object returned {a_status}."),
+                    ))
+
+                # Cleanup: delete the throwaway child as the creator, unless the
+                # attacker's DELETE already removed it.
+                if not (method == "DELETE" and 200 <= a_status < 300):
+                    try:
+                        await client.request("DELETE", obj_url, headers=auth_headers(creator))
+                    except httpx.RequestError:
+                        pass
+            except Exception:
+                if obj_url is not None:
+                    try:
+                        await client.request("DELETE", obj_url, headers=auth_headers(creator))
+                    except Exception:
+                        pass
+    return findings
+
+
 async def run_bola_scan(
     base_url: str,
     identities: List[Identity],
@@ -1029,19 +1152,27 @@ async def run_bola_scan(
                     await run_mutation_bola(client, base_url, res, identities, mut_body)
                 )
 
-        # Nested resources (read-only): tuple cross-access + terminal-id IDOR.
+        # Nested resources: read tuple cross-access + terminal-id IDOR, plus
+        # create-then-cross write BOLA when a create body is supplied (destructive).
         for nres in nested_resources:
             owned_t = await harvest_nested_tuples(client, base_url, nres, identities, max_ids)
-            if not any(owned_t.get(i.label) for i in identities):
+            nmut_body = (mutation_bodies or {}).get(nres.collection_display) if allow_mutation else None
+            has_owned = any(owned_t.get(i.label) for i in identities)
+            if not has_owned and not nmut_body:
                 continue
             tested.append(f"GET {nres.display_template}")
-            r = await run_nested_bola_oracle(base_url, nres, identities, owned_t, timeout=timeout)
-            all_findings.extend(r.findings)
-            total += r.checks_total
-            passed += r.checks_passed
-            if enumerate_ids:
+            if has_owned:
+                r = await run_nested_bola_oracle(base_url, nres, identities, owned_t, timeout=timeout)
+                all_findings.extend(r.findings)
+                total += r.checks_total
+                passed += r.checks_passed
+                if enumerate_ids:
+                    all_findings.extend(
+                        await run_nested_idor(client, base_url, nres, identities, owned_t)
+                    )
+            if nmut_body:
                 all_findings.extend(
-                    await run_nested_idor(client, base_url, nres, identities, owned_t)
+                    await run_nested_mutation_bola(client, base_url, nres, identities, nmut_body)
                 )
 
     summary = {"critical": 0, "high": 0, "medium": 0, "low": 0}
