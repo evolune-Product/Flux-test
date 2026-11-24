@@ -14,6 +14,7 @@ itsdangerous
 streamlit
 anthropic>=2.12.0
 brotli>=1.1.0  # httpx2 (anthropic's HTTP stack) needs a modern brotli decoder
+cryptography>=42.0.0  # Shield credential vault (Fernet encryption at rest)
 openai
 jsonschema
 requests

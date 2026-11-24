@@ -589,6 +589,114 @@ async def run_idor_enumeration(
     return findings
 
 
+_MUTATION_METHODS = ("PUT", "DELETE")
+
+
+def _created_id(body_text: str, headers: Any) -> Optional[Any]:
+    """Pull the id of a just-created object from a POST response body or Location."""
+    try:
+        data = json.loads(body_text)
+        if isinstance(data, dict):
+            v = _pick_id(data, "id")
+            if v is not None:
+                return v
+        elif isinstance(data, (int, str)):
+            return data
+    except Exception:
+        pass
+    loc = headers.get("location") or headers.get("Location")
+    if loc:
+        seg = loc.rstrip("/").split("/")[-1]
+        if seg:
+            return seg
+    return None
+
+
+async def run_mutation_bola(
+    client: httpx.AsyncClient,
+    base_url: str,
+    resource: ObjectResource,
+    identities: List[Identity],
+    create_body: Any,
+    *,
+    max_attackers: int = 2,
+) -> List[BolaFinding]:
+    """
+    Create-then-cross write BOLA. The first identity CREATES a throwaway object;
+    each other identity then attempts to modify/delete it. A 2xx means writes are
+    not object-authorized (critical). Only objects the scan created are touched,
+    and every one is cleaned up. DESTRUCTIVE — the caller is responsible for the
+    gates (destructive opt-in, non-production, consent, ownership).
+    """
+    if not create_body:
+        return []
+    base = base_url.rstrip("/")
+    coll_url = base + resource.collection_path
+    obj_tmpl = resource.endpoint.path_template
+    creator = identities[0]
+    attackers = [a for a in identities if a.label != creator.label][:max_attackers]
+    findings: List[BolaFinding] = []
+
+    for attacker in attackers:
+        for method in _MUTATION_METHODS:
+            created_id = None
+            try:
+                try:
+                    cr = await client.post(coll_url, headers=auth_headers(creator), json=create_body)
+                except httpx.RequestError:
+                    continue
+                if not (200 <= cr.status_code < 300):
+                    continue  # cannot create → cannot test safely
+                created_id = _created_id((cr.text or "")[:8192], cr.headers)
+                if created_id is None:
+                    continue  # cannot determine id → cannot clean up → skip (avoid orphans)
+
+                obj_url = base + obj_tmpl.replace("{id}", str(created_id))
+                kwargs: Dict[str, Any] = {"headers": auth_headers(attacker)}
+                if method == "PUT":
+                    kwargs["json"] = create_body
+                try:
+                    at = await client.request(method, obj_url, **kwargs)
+                    a_status = at.status_code
+                except httpx.RequestError:
+                    a_status = 0
+
+                if 200 <= a_status < 300:
+                    verb = "deleted" if method == "DELETE" else "modified"
+                    masked = base + obj_tmpl.replace("{id}", _mask(created_id))
+                    findings.append(BolaFinding(
+                        title=f"Write BOLA: {attacker.label} {verb} {creator.label}'s object",
+                        severity="critical", verdict="confirmed_write_bola",
+                        owner_label=creator.label, actor_label=attacker.label,
+                        endpoint=f"{method} {obj_tmpl}",
+                        description=(f"{attacker.label} performed {method} on an object created by "
+                                     f"{creator.label} and it succeeded — the API does not enforce "
+                                     f"object-level authorization for writes."),
+                        remediation=("Enforce object-level authorization on write and delete "
+                                     "operations, not only on reads."),
+                        evidence=BolaEvidence(
+                            request=f"{method} {masked}", owner_status=cr.status_code,
+                            actor_status=a_status, object_match=True,
+                            note=f"{attacker.label}'s {method} on {creator.label}'s object returned {a_status}."),
+                    ))
+
+                # Cleanup: delete the throwaway object as the creator, unless the
+                # attacker's DELETE already removed it.
+                if not (method == "DELETE" and 200 <= a_status < 300):
+                    try:
+                        await client.request("DELETE", obj_url, headers=auth_headers(creator))
+                    except httpx.RequestError:
+                        pass
+            except Exception:
+                if created_id is not None:
+                    try:
+                        await client.request("DELETE", base + obj_tmpl.replace("{id}", str(created_id)),
+                                             headers=auth_headers(creator))
+                    except Exception:
+                        pass
+    return findings
+
+
 async def run_bola_scan(
     base_url: str,
     identities: List[Identity],
@@ -598,6 +706,8 @@ async def run_bola_scan(
     max_resources: int = 10,
     max_ids: int = 5,
     enumerate_ids: bool = True,
+    allow_mutation: bool = False,
+    mutation_bodies: Optional[Dict[str, Any]] = None,
 ) -> BolaResult:
     """
     Full pipeline: (discover →) classify → harvest owned ids → run the oracle per
@@ -616,16 +726,23 @@ async def run_bola_scan(
                                  headers={"User-Agent": "Flasqo-Shield/1.0 (+security-scan)"}) as client:
         for res in resources:
             owned = await harvest_owned_ids(client, base_url, res, identities, max_ids)
-            if not any(owned.get(i.label) for i in identities):
-                continue  # no ids to test for this resource
+            mut_body = (mutation_bodies or {}).get(res.collection_path) if allow_mutation else None
+            has_owned = any(owned.get(i.label) for i in identities)
+            if not has_owned and not mut_body:
+                continue  # nothing testable for this resource
             tested.append(f"{res.endpoint.method.upper()} {res.endpoint.path_template}")
-            r = await run_bola_oracle(base_url, [res.endpoint], identities, owned, timeout=timeout)
-            all_findings.extend(r.findings)
-            total += r.checks_total
-            passed += r.checks_passed
-            if enumerate_ids:
+            if has_owned:
+                r = await run_bola_oracle(base_url, [res.endpoint], identities, owned, timeout=timeout)
+                all_findings.extend(r.findings)
+                total += r.checks_total
+                passed += r.checks_passed
+                if enumerate_ids:
+                    all_findings.extend(
+                        await run_idor_enumeration(client, base_url, res.endpoint, identities, owned)
+                    )
+            if mut_body:
                 all_findings.extend(
-                    await run_idor_enumeration(client, base_url, res.endpoint, identities, owned)
+                    await run_mutation_bola(client, base_url, res, identities, mut_body)
                 )
 
     summary = {"critical": 0, "high": 0, "medium": 0, "low": 0}

@@ -39,7 +39,7 @@ import socket
 import time
 from collections import deque
 from threading import Lock
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse, urlunparse
 
 import httpx
@@ -647,6 +647,9 @@ class BolaScanRequest(BaseModel):
     max_resources: int = _BOLA_MAX_RESOURCES
     max_ids: int = _BOLA_MAX_IDS
     enumerate_ids: bool = True                          # IDOR: probe neighbouring ids
+    allow_destructive: bool = False                     # enable write/delete (mutation) BOLA
+    environment: str = "staging"                        # mutation never runs on "production"
+    mutation_bodies: Optional[Dict[str, Any]] = None    # collection_path -> sample create body
 
 
 @shield_router.post("/scan/bola", response_model=BolaResult)
@@ -713,6 +716,10 @@ async def run_bola_scan_endpoint(
             max_resources=max(1, min(payload.max_resources, _BOLA_MAX_RESOURCES)),
             max_ids=max(1, min(payload.max_ids, _BOLA_MAX_IDS)),
             enumerate_ids=payload.enumerate_ids,
+            # Mutation (write) BOLA is destructive: only when explicitly opted in
+            # AND the target is not production.
+            allow_mutation=(payload.allow_destructive and payload.environment.lower() != "production"),
+            mutation_bodies=payload.mutation_bodies,
         )
     except Exception:
         # Never leak internal detail (which could echo a credential) to the caller.

@@ -6846,6 +6846,13 @@ try:
 except ImportError:
     pass  # Feature disabled if module missing
 
+# Shield credential vault (encrypted saved scan configs — M3c, stateful)
+try:
+    from shield_vault import vault_router
+    app.include_router(vault_router, prefix="/shield/vault", tags=["Shield-Vault"])
+except ImportError:
+    pass  # Feature disabled if module missing
+
 # Create built-in local user for desktop mode
 ensure_local_user()
 

@@ -233,6 +233,7 @@ export default function ShieldApp({ user }) {
   // Scope & consent
   const [environment, setEnvironment] = useState("staging");
   const [allowDestructive, setAllowDestructive] = useState(false);
+  const [mutationBodiesText, setMutationBodiesText] = useState("");
   const [consent, setConsent] = useState(false);
 
   // Scan state. scanKind tracks which scan is running (config | bola).
@@ -241,6 +242,13 @@ export default function ShieldApp({ user }) {
   const [scanError, setScanError] = useState("");
   const [result, setResult] = useState(null);         // M2 — API8 misconfiguration
   const [bolaResult, setBolaResult] = useState(null); // M3a — BOLA/IDOR
+
+  // Vault — saved scan configs (M3c)
+  const [vaultEntries, setVaultEntries] = useState([]);
+  const [vaultLoading, setVaultLoading] = useState(false);
+  const [vaultError, setVaultError] = useState("");
+  const [vaultName, setVaultName] = useState("");
+  const [vaultRunningId, setVaultRunningId] = useState(null);
 
   const current = STEPS[stepIndex];
 
@@ -285,9 +293,24 @@ export default function ShieldApp({ user }) {
           auth_type: a.authType || "bearer",
           secret: a.secret.trim(),
         }));
-      const reqBody = { target, authorized: consent, identities };
+      const reqBody = {
+        target,
+        authorized: consent,
+        identities,
+        environment,
+        allow_destructive: allowDestructive,
+      };
       if (uploadedSpec) {
         reqBody.spec = { kind: uploadedSpec.kind, content: uploadedSpec.content };
+      }
+      if (allowDestructive && mutationBodiesText.trim()) {
+        try {
+          reqBody.mutation_bodies = JSON.parse(mutationBodiesText);
+        } catch {
+          throw new Error(
+            'Create bodies must be valid JSON, e.g. {"/api/orders": {"item": "test"}}'
+          );
+        }
       }
       const res = await apiFetch("/shield/scan/bola", {
         method: "POST",
@@ -309,7 +332,7 @@ export default function ShieldApp({ user }) {
       setScanning(false);
       setScanKind(null);
     }
-  }, [target, consent, accounts, uploadedSpec]);
+  }, [target, consent, accounts, uploadedSpec, environment, allowDestructive, mutationBodiesText]);
 
   // Read an uploaded OpenAPI / Postman / HAR file and detect its kind.
   const onSpecFile = useCallback(async (e) => {
@@ -335,6 +358,79 @@ export default function ShieldApp({ user }) {
       setUploadedSpec(null);
     }
   }, []);
+
+  // ── Vault (saved scans) ──────────────────────────────────────────────────
+  const loadVault = useCallback(async () => {
+    setVaultLoading(true);
+    setVaultError("");
+    try {
+      const res = await apiFetch("/shield/vault");
+      const data = await res.json().catch(() => []);
+      if (!res.ok) throw new Error((data && data.detail) || "Could not load saved scans.");
+      setVaultEntries(Array.isArray(data) ? data : []);
+    } catch (e) {
+      setVaultError(e.message || "Could not load saved scans.");
+    } finally {
+      setVaultLoading(false);
+    }
+  }, []);
+
+  const saveVault = useCallback(async () => {
+    setVaultError("");
+    try {
+      const identities = accounts
+        .filter((a) => a.secret.trim())
+        .map((a) => ({ label: a.label || a.role, auth_type: a.authType || "bearer", secret: a.secret.trim() }));
+      const res = await apiFetch("/shield/vault", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: vaultName.trim(),
+          target,
+          identities,
+          settings: { enumerate_ids: true, max_ids: 5 },
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data && data.detail) || "Could not save this config.");
+      setVaultName("");
+      loadVault();
+    } catch (e) {
+      setVaultError(e.message || "Could not save this config.");
+    }
+  }, [accounts, vaultName, target, loadVault]);
+
+  const deleteVaultEntry = useCallback(async (id) => {
+    try {
+      await apiFetch(`/shield/vault/${id}`, { method: "DELETE" });
+      loadVault();
+    } catch {
+      /* best-effort */
+    }
+  }, [loadVault]);
+
+  const runVaultScan = useCallback(async (id) => {
+    setVaultRunningId(id);
+    setScanError("");
+    setBolaResult(null);
+    try {
+      const res = await apiFetch(`/shield/vault/${id}/scan`, { method: "POST" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data && data.detail) || `Saved scan failed (HTTP ${res.status}).`);
+      setBolaResult(data);
+      setStepIndex(STEPS.length - 1);
+      setFurthest(STEPS.length - 1);
+    } catch (e) {
+      setScanError(e.message || "The saved scan could not be run.");
+    } finally {
+      setVaultRunningId(null);
+    }
+  }, []);
+
+  // Load saved scans when the Run step opens.
+  useEffect(() => {
+    if (current.id === "run") loadVault();
+  }, [current.id, loadVault]);
 
   // Ownership verification (M3a) — a changed target invalidates any prior proof.
   useEffect(() => {
@@ -794,13 +890,35 @@ export default function ShieldApp({ user }) {
                 className="mt-0.5 h-4 w-4 accent-red-500"
               />
               <span className="text-slate-300">
-                Allow destructive tests (race conditions, money-movement,
-                deletes).
+                Allow destructive tests (write/delete BOLA).
                 <span className="block text-[11px] text-slate-500">
-                  Off by default. Disabled entirely on production targets.
+                  Off by default. Disabled entirely on production targets. Write
+                  tests create a throwaway object, try to mutate it as another
+                  user, then delete it — only objects the scan creates are touched.
                 </span>
               </span>
             </label>
+
+            {allowDestructive && environment !== "production" && (
+              <div className="mb-4">
+                <label className="mb-1 block text-xs font-medium text-slate-400">
+                  Create bodies for write tests (JSON, keyed by collection path)
+                </label>
+                <textarea
+                  value={mutationBodiesText}
+                  onChange={(e) => setMutationBodiesText(e.target.value)}
+                  rows={4}
+                  spellCheck={false}
+                  placeholder={'{\n  "/api/orders": { "item": "test", "amount": 1 }\n}'}
+                  className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
+                  style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Needed to run write/delete BOLA: the sample body used to create
+                  the throwaway object. Without it, only read-side tests run.
+                </p>
+              </div>
+            )}
 
             <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-300">
               <input
@@ -819,6 +937,7 @@ export default function ShieldApp({ user }) {
         )}
 
         {current.id === "run" && (
+          <div className="space-y-6">
           <SectionCard className="text-center">
             <div
               className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl"
@@ -903,6 +1022,19 @@ export default function ShieldApp({ user }) {
               </div>
             )}
           </SectionCard>
+          <VaultPanel
+            entries={vaultEntries}
+            loading={vaultLoading}
+            error={vaultError}
+            name={vaultName}
+            setName={setVaultName}
+            onSave={saveVault}
+            canSave={vaultName.trim() !== "" && targetInfo.ok && accounts.filter((a) => a.secret.trim()).length >= 2}
+            onRun={runVaultScan}
+            onDelete={deleteVaultEntry}
+            runningId={vaultRunningId}
+          />
+          </div>
         )}
 
         {current.id === "report" && (
@@ -1234,5 +1366,98 @@ function BolaReport({ result, onRescan }) {
         </div>
       )}
     </div>
+  );
+}
+
+// ── Saved scans (vault) ──────────────────────────────────────────────────────
+
+function VaultPanel({ entries, loading, error, name, setName, onSave, canSave, onRun, onDelete, runningId }) {
+  return (
+    <SectionCard>
+      <div className="mb-1 flex items-center gap-2">
+        <Lock size={16} className="text-cyan-300" />
+        <h3 className="text-sm font-bold text-white">Saved scans</h3>
+      </div>
+      <p className="mb-4 text-xs text-slate-400">
+        Save this configuration — target and identities, with secrets encrypted on
+        the server — and re-run it later without re-entering credentials. Saved
+        re-runs are read-only (no destructive tests).
+      </p>
+
+      <div className="mb-4 flex gap-2">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name this config (e.g. Staging orders API)"
+          className="flex-1 rounded-lg px-3 py-2 text-sm text-slate-200"
+          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+        />
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={!canSave}
+          className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
+          style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+          title={!canSave ? "Enter a name, a valid target, and at least two accounts with credentials" : "Save this config (encrypted)"}
+        >
+          Save
+        </button>
+      </div>
+
+      {error && (
+        <div className="mb-3 flex items-start gap-2 rounded-lg p-3 text-xs text-red-300"
+             style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
+          <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {loading ? (
+        <p className="text-xs text-slate-500">Loading saved scans…</p>
+      ) : entries.length === 0 ? (
+        <p className="text-xs text-slate-500">No saved scans yet.</p>
+      ) : (
+        <div className="space-y-2">
+          {entries.map((e) => (
+            <div
+              key={e.entry_id}
+              className="flex items-center justify-between gap-3 rounded-lg p-3"
+              style={{ background: "rgba(2,6,16,0.5)", border: "1px solid rgba(255,255,255,0.06)" }}
+            >
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium text-white">{e.name}</div>
+                <div className="truncate text-[11px] text-slate-500">
+                  {e.target} · {(e.identity_labels || []).join(", ")}
+                </div>
+              </div>
+              <div className="flex flex-shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onRun(e.entry_id)}
+                  disabled={runningId === e.entry_id}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-950 disabled:opacity-50"
+                  style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+                >
+                  {runningId === e.entry_id ? (
+                    <>
+                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900" />
+                      Running…
+                    </>
+                  ) : (
+                    <>
+                      <PlayCircle size={13} /> Run
+                    </>
+                  )}
+                </button>
+                <button type="button" onClick={() => onDelete(e.entry_id)}
+                        className="text-slate-500 hover:text-red-400" aria-label="Delete saved scan">
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </SectionCard>
   );
 }
