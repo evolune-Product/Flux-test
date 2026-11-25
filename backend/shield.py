@@ -65,6 +65,10 @@ from shield_money import (  # noqa: E402  — money-flow logic pack (M4a/M4c)
     _MAX_CONCURRENCY as _MONEY_MAX_CONCURRENCY,
     _MAX_OPERATIONS as _MONEY_MAX_OPERATIONS,
 )
+from shield_massassign import (  # noqa: E402  — mass assignment (M7, API3)
+    MassAssignField, MassAssignOperation, MassAssignResult, run_mass_assignment_scan,
+    _MAX_OPERATIONS as _MASS_MAX_OPERATIONS,
+)
 
 FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
 
@@ -959,3 +963,88 @@ async def run_idempotency_scan_endpoint(
         raise HTTPException(status_code=403, detail=str(e))
     except Exception:
         raise HTTPException(status_code=502, detail="The idempotency scan could not be completed.")
+
+
+# ── Mass assignment endpoint (M7, OWASP API3) ──────────────────────────────────
+# Creates throwaway objects with injected sensitive fields, so it is destructive:
+# gated like mutation BOLA — auth → rate → authorized → destructive opt-in →
+# production refused → operations → SSRF → live ownership → run. Only scan-created
+# objects are ever touched, and each is deleted.
+
+class MassAssignFieldIn(BaseModel):
+    name: str = Field(..., max_length=120)
+    value: Optional[Any] = None
+
+
+class MassAssignOperationIn(BaseModel):
+    name: str = Field("", max_length=120)
+    collection_path: str
+    create_body: Dict[str, Any]
+    fields: Optional[List[MassAssignFieldIn]] = None     # EXTRA fields; merged with the curated set
+    object_template: Optional[str] = None                # "/users/{id}" for read-back + cleanup
+    id_param: str = "id"
+
+
+class MassAssignScanRequest(BaseModel):
+    target: str
+    authorized: bool = False
+    allow_destructive: bool = False                      # this test creates objects
+    environment: str = "staging"
+    identity: BolaIdentityIn
+    operations: List[MassAssignOperationIn]
+
+
+@shield_router.post("/scan/mass-assignment", response_model=MassAssignResult)
+async def run_mass_assignment_endpoint(
+    payload: MassAssignScanRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run a mass-assignment (API3) scan against a staging target the caller owns."""
+    if not payload.authorized:
+        raise HTTPException(status_code=403,
+                            detail="You must confirm you are authorized to scan this target.")
+    if not payload.allow_destructive:
+        raise HTTPException(
+            status_code=403,
+            detail="Mass-assignment tests create throwaway objects; enable destructive tests to run them.",
+        )
+    if (payload.environment or "").strip().lower() == "production":
+        raise HTTPException(
+            status_code=403,
+            detail="Mass-assignment tests are not permitted against production. Use a staging/sandbox target.",
+        )
+    if not payload.operations:
+        raise HTTPException(status_code=400, detail="At least one create operation is required.")
+
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    verified, _method = await verify_ownership(username, origin, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
+
+    identity = Identity(
+        label=payload.identity.label, auth_type=payload.identity.auth_type,
+        secret=payload.identity.secret, header_name=payload.identity.header_name,
+        username=payload.identity.username,
+    )
+    operations = [
+        MassAssignOperation(
+            name=o.name, collection_path=o.collection_path, create_body=o.create_body,
+            fields=[MassAssignField(name=f.name, value=f.value) for f in (o.fields or [])] or None,
+            object_template=o.object_template, id_param=o.id_param,
+        )
+        for o in payload.operations[:_MASS_MAX_OPERATIONS]
+    ]
+    try:
+        return await run_mass_assignment_scan(origin, identity, operations, environment=payload.environment)
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=502, detail="The mass-assignment scan could not be completed.")

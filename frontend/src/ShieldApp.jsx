@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from "react";
 import {
   ShieldCheck, ShieldAlert, Lock, Globe, Users, FileSearch,
   PlayCircle, FileText, CheckCircle2, AlertTriangle,
-  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins,
+  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins, KeyRound,
 } from "lucide-react";
 import BackButton from "./BackButton.jsx";
 // Every Shield backend call goes through apiFetch so the Bearer token is
@@ -142,9 +142,10 @@ function EngineNotice() {
       <Info size={18} className="mt-0.5 flex-shrink-0 text-cyan-400" />
       <div className="text-sm text-cyan-50/90">
         <strong className="font-semibold text-cyan-200">Early access.</strong>{" "}
-        The configuration scan (OWASP API8), the multi-identity authorization
-        scan (BOLA/IDOR, API1) and the money-flow race / double-spend scan
-        (API6) are live, with proof-backed findings.
+        Live scans: configuration (API8), multi-identity authorization
+        (BOLA/IDOR, incl. nested, API1), money-flow race / double-spend,
+        amount &amp; idempotency (API6), and mass assignment (API3) — all with
+        proof-backed findings.
       </div>
     </div>
   );
@@ -236,6 +237,11 @@ export default function ShieldApp({ user }) {
   const [mutationBodiesText, setMutationBodiesText] = useState("");
   const [consent, setConsent] = useState(false);
 
+  // Mass assignment (API3) — M7. Destructive (creates throwaway objects); staging only.
+  const [massOps, setMassOps] = useState([
+    { collectionPath: "", createBodyText: "", objectTemplate: "", extraFieldsText: "" },
+  ]);
+
   // Money-flow (race / double-spend) — M4a. Staging only; a distinct consent.
   const [moneyFlowConsent, setMoneyFlowConsent] = useState(false);
   const [operations, setOperations] = useState([
@@ -259,6 +265,7 @@ export default function ShieldApp({ user }) {
   const [moneyResult, setMoneyResult] = useState(null); // M4a — money-flow race
   const [amountResult, setAmountResult] = useState(null); // M4c — amount validation
   const [idemResult, setIdemResult] = useState(null);     // M4c — idempotency replay
+  const [massResult, setMassResult] = useState(null);     // M7 — mass assignment
 
   // Vault — saved scan configs (M3c)
   const [vaultEntries, setVaultEntries] = useState([]);
@@ -526,6 +533,69 @@ export default function ShieldApp({ user }) {
     }
   }, [runSecondaryScan, idemOps]);
 
+  const runMassAssignScan = useCallback(async () => {
+    setScanning(true);
+    setScanKind("mass");
+    setScanError("");
+    setMassResult(null);
+    try {
+      const spender = accounts.find((a) => a.secret.trim());
+      if (!spender) {
+        throw new Error("Provide at least one account with credentials to run this scan.");
+      }
+      const ops = [];
+      for (const o of massOps) {
+        if (!o.collectionPath.trim()) continue;
+        let createBody;
+        try {
+          createBody = JSON.parse(o.createBodyText || "");
+        } catch {
+          throw new Error(`Operation "${o.collectionPath.trim()}" needs a valid JSON create body.`);
+        }
+        const extras = (o.extraFieldsText || "")
+          .split(",").map((s) => s.trim()).filter(Boolean).map((name) => ({ name }));
+        ops.push({
+          name: "",
+          collection_path: o.collectionPath.trim(),
+          create_body: createBody,
+          object_template: (o.objectTemplate || "").trim() || null,
+          fields: extras.length ? extras : null,
+        });
+      }
+      if (ops.length === 0) {
+        throw new Error("Add at least one create operation (a collection path and a JSON body).");
+      }
+      const res = await apiFetch("/shield/scan/mass-assignment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target,
+          authorized: consent,
+          allow_destructive: allowDestructive,
+          environment,
+          identity: {
+            label: spender.label || spender.role || "tester",
+            auth_type: spender.authType || "bearer",
+            secret: spender.secret.trim(),
+          },
+          operations: ops,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error((data && data.detail) || `Mass-assignment scan failed (HTTP ${res.status}).`);
+      }
+      setMassResult(data);
+      setStepIndex(STEPS.length - 1);
+      setFurthest(STEPS.length - 1);
+    } catch (e) {
+      setScanError(e.message || "The mass-assignment scan could not be completed.");
+    } finally {
+      setScanning(false);
+      setScanKind(null);
+    }
+  }, [target, consent, allowDestructive, environment, accounts, massOps]);
+
   // Read an uploaded OpenAPI / Postman / HAR file and detect its kind.
   const onSpecFile = useCallback(async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -759,6 +829,13 @@ export default function ShieldApp({ user }) {
     setIdemOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
   const updateIdemOp = (idx, patch) =>
     setIdemOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
+
+  const addMassOp = () =>
+    setMassOps((o) => [...o, { collectionPath: "", createBodyText: "", objectTemplate: "", extraFieldsText: "" }]);
+  const removeMassOp = (idx) =>
+    setMassOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
+  const updateMassOp = (idx, patch) =>
+    setMassOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#04070f] via-[#061418] to-[#05070f] text-slate-200">
@@ -1142,6 +1219,39 @@ export default function ShieldApp({ user }) {
                   nested resource, key the body by its templated collection path
                   (e.g. <span className="font-mono">/accounts/{"{accountId}"}/cards</span>).
                 </p>
+
+                {/* Mass assignment (API3) — M7. Destructive (creates throwaway objects). */}
+                <div className="mt-4 rounded-lg p-3"
+                     style={{ background: "rgba(0,0,0,0.2)", border: "1px solid rgba(255,255,255,0.08)" }}>
+                  <div className="mb-2">
+                    <div className="text-[12px] font-bold text-slate-200">Mass assignment (API3)</div>
+                    <div className="text-[11px] text-slate-500">
+                      Creates a throwaway object with sensitive fields injected
+                      (isAdmin, role, balance…) and checks whether the server bound
+                      them. Each object is deleted after.
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {massOps.map((op, i) => (
+                      <MassAssignOpRow
+                        key={i}
+                        op={op}
+                        index={i}
+                        onChange={(patch) => updateMassOp(i, patch)}
+                        onRemove={() => removeMassOp(i)}
+                        canRemove={massOps.length > 1}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={addMassOp}
+                    className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
+                    style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                  >
+                    <Plus size={13} /> Add create endpoint
+                  </button>
+                </div>
               </div>
             )}
 
@@ -1426,6 +1536,38 @@ export default function ShieldApp({ user }) {
                 )}
               </button>
             </div>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={runMassAssignScan}
+                disabled={
+                  scanning || !consent || !allowDestructive || environment === "production" ||
+                  !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  massOps.filter((o) => o.collectionPath.trim()).length < 1
+                }
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
+                style={{ color: "#c4b5fd", background: "rgba(139,92,246,0.1)", border: "1px solid rgba(139,92,246,0.4)" }}
+                title={
+                  environment === "production" ? "Mass-assignment tests are not allowed on production"
+                  : !allowDestructive ? "Enable destructive tests in Scope & consent (this creates objects)"
+                  : !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : massOps.filter((o) => o.collectionPath.trim()).length < 1 ? "Add a create endpoint (Scope & consent)"
+                  : "Run the mass-assignment (API3) scan"
+                }
+              >
+                {scanning && scanKind === "mass" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-violet-300/40 border-t-violet-300" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <KeyRound size={17} /> Run mass-assignment scan
+                  </>
+                )}
+              </button>
+            </div>
             {scanError && (
               <div className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-lg p-3 text-left text-xs text-red-300"
                    style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
@@ -1450,7 +1592,7 @@ export default function ShieldApp({ user }) {
         )}
 
         {current.id === "report" && (
-          !result && !bolaResult && !moneyResult && !amountResult && !idemResult ? (
+          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult ? (
             <SectionCard className="text-center">
               <FileSearch size={30} className="mx-auto mb-3 text-slate-600" />
               <h2 className="mb-2 text-lg font-bold text-white">Findings & report</h2>
@@ -1470,6 +1612,9 @@ export default function ShieldApp({ user }) {
               )}
               {idemResult && (
                 <IdempotencyReport result={idemResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
+              {massResult && (
+                <MassAssignReport result={massResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
               )}
               {bolaResult && (
                 <BolaReport result={bolaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
@@ -2293,6 +2438,74 @@ function IdempotencyReport({ result, onRescan }) {
       filename="flasqo-shield-idempotency-report.json"
       emptyText="No double-charge on replay — the endpoint is idempotent."
       meta={meta} findingCard={IdempotencyFindingCard} onRescan={onRescan}
+    />
+  );
+}
+
+// ── Mass assignment (API3) ───────────────────────────────────────────────────
+
+function MassAssignOpRow({ op, index, onChange, onRemove, canRemove }) {
+  return (
+    <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
+      <label className="block">
+        <span className="mb-1 block text-[11px] text-slate-500">Create endpoint (POST collection path)</span>
+        <TextInput value={op.collectionPath} onChange={(e) => onChange({ collectionPath: e.target.value })}
+          placeholder="/users" autoComplete="off" spellCheck={false} />
+      </label>
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Read-back template (optional)</span>
+          <TextInput value={op.objectTemplate} onChange={(e) => onChange({ objectTemplate: e.target.value })}
+            placeholder={"/users/{id}"} autoComplete="off" spellCheck={false} />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Extra fields (optional, comma-separated)</span>
+          <TextInput value={op.extraFieldsText} onChange={(e) => onChange({ extraFieldsText: e.target.value })}
+            placeholder="internal_flag, tier" autoComplete="off" spellCheck={false} />
+        </label>
+      </div>
+      <div className="mt-2">
+        <span className="mb-1 block text-[11px] text-slate-500">Valid create body (JSON) — sensitive fields are injected on top</span>
+        <textarea value={op.createBodyText} onChange={(e) => onChange({ createBodyText: e.target.value })}
+          rows={2} spellCheck={false} placeholder={'{ "name": "test", "email": "t@example.com" }'}
+          className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
+          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }} />
+      </div>
+    </OpRowShell>
+  );
+}
+
+function MassAssignFindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  return (
+    <MoneyCardShell finding={finding}>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="rounded px-1.5 py-0.5 font-mono text-violet-200/90"
+              style={{ background: "rgba(139,92,246,0.14)" }}>{ev.field}</span>
+        <span className="text-slate-400">
+          {ev.detection === "persisted" ? "persisted (read-back confirmed)" : "reflected in response"}
+        </span>
+      </div>
+      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="break-all text-violet-200/90">{ev.request}</div>
+        <div className="text-slate-500">sent {ev.field}={ev.sent_value} · create HTTP {ev.create_status}</div>
+        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+      </div>
+    </MoneyCardShell>
+  );
+}
+
+function MassAssignReport({ result, onRescan }) {
+  const tested = (result.operations_tested || []).length;
+  const n = (result.findings || []).length;
+  const meta = `${tested} endpoint${tested === 1 ? "" : "s"} tested · ${result.checks_passed}/${result.checks_total} clean · ${n} finding${n === 1 ? "" : "s"} · ${String(result.environment || "").toUpperCase()}`;
+  return (
+    <MoneyScanReport
+      result={result} title="Mass assignment scan (API3)" icon={KeyRound}
+      filename="flasqo-shield-mass-assignment-report.json"
+      emptyText="No mass-assignment gaps — injected sensitive fields were not bound."
+      meta={meta} findingCard={MassAssignFindingCard} onRescan={onRescan}
     />
   );
 }
