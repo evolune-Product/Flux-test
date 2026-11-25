@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from "react";
 import {
   ShieldCheck, ShieldAlert, Lock, Globe, Users, FileSearch,
   PlayCircle, FileText, CheckCircle2, AlertTriangle,
-  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins, KeyRound,
+  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins, KeyRound, Gauge,
 } from "lucide-react";
 import BackButton from "./BackButton.jsx";
 // Every Shield backend call goes through apiFetch so the Bearer token is
@@ -144,8 +144,9 @@ function EngineNotice() {
         <strong className="font-semibold text-cyan-200">Early access.</strong>{" "}
         Live scans: configuration (API8), multi-identity authorization
         (BOLA/IDOR, incl. nested, API1), broken authentication (API2),
-        money-flow race / double-spend, amount &amp; idempotency (API6), and
-        mass assignment (API3) — all with proof-backed findings.
+        resource consumption (API4), money-flow race / double-spend, amount
+        &amp; idempotency (API6), and mass assignment (API3) — all with
+        proof-backed findings.
       </div>
     </div>
   );
@@ -259,6 +260,10 @@ export default function ShieldApp({ user }) {
   // Broken authentication (API2) — M8. Read-only (safe in any environment).
   const [authEps, setAuthEps] = useState([{ path: "", method: "GET" }]);
 
+  // Unrestricted resource consumption (API4) — M9. Staging only (bursts traffic).
+  const [rateOps, setRateOps] = useState([{ path: "", burst: 20 }]);
+  const [pageOps, setPageOps] = useState([{ collectionPath: "", limitParam: "limit", hugeValue: 100000 }]);
+
   // Scan state. scanKind tracks which scan is running (config | bola).
   const [scanning, setScanning] = useState(false);
   const [scanKind, setScanKind] = useState(null);
@@ -270,6 +275,7 @@ export default function ShieldApp({ user }) {
   const [idemResult, setIdemResult] = useState(null);     // M4c — idempotency replay
   const [massResult, setMassResult] = useState(null);     // M7 — mass assignment
   const [authResult, setAuthResult] = useState(null);     // M8 — broken authentication
+  const [resourceResult, setResourceResult] = useState(null); // M9 — resource consumption
 
   // Vault — saved scan configs (M3c)
   const [vaultEntries, setVaultEntries] = useState([]);
@@ -646,6 +652,60 @@ export default function ShieldApp({ user }) {
     }
   }, [target, consent, environment, accounts, authEps]);
 
+  const runResourceScan = useCallback(async () => {
+    setScanning(true);
+    setScanKind("resource");
+    setScanError("");
+    setResourceResult(null);
+    try {
+      const idn = accounts.find((a) => a.secret.trim());
+      if (!idn) {
+        throw new Error("Provide at least one account with credentials to run this scan.");
+      }
+      const rate = rateOps
+        .filter((o) => o.path.trim())
+        .map((o) => ({ name: "", method: "GET", path: o.path.trim(), burst: Number(o.burst) || 20 }));
+      const page = pageOps
+        .filter((o) => o.collectionPath.trim())
+        .map((o) => ({
+          name: "", method: "GET", collection_path: o.collectionPath.trim(),
+          limit_param: (o.limitParam || "limit").trim() || "limit",
+          huge_value: Number(o.hugeValue) || 100000,
+        }));
+      if (rate.length === 0 && page.length === 0) {
+        throw new Error("Add at least one rate-limit endpoint or pagination collection.");
+      }
+      const res = await apiFetch("/shield/scan/resource", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target,
+          authorized: consent,
+          environment,
+          identity: {
+            label: idn.label || idn.role || "tester",
+            auth_type: idn.authType || "bearer",
+            secret: idn.secret.trim(),
+          },
+          rate_operations: rate,
+          pagination_operations: page,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error((data && data.detail) || `Resource-consumption scan failed (HTTP ${res.status}).`);
+      }
+      setResourceResult(data);
+      setStepIndex(STEPS.length - 1);
+      setFurthest(STEPS.length - 1);
+    } catch (e) {
+      setScanError(e.message || "The resource-consumption scan could not be completed.");
+    } finally {
+      setScanning(false);
+      setScanKind(null);
+    }
+  }, [target, consent, environment, accounts, rateOps, pageOps]);
+
   // Read an uploaded OpenAPI / Postman / HAR file and detect its kind.
   const onSpecFile = useCallback(async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -892,6 +952,18 @@ export default function ShieldApp({ user }) {
     setAuthEps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
   const updateAuthEp = (idx, patch) =>
     setAuthEps((o) => o.map((ep, i) => (i === idx ? { ...ep, ...patch } : ep)));
+
+  const addRateOp = () => setRateOps((o) => [...o, { path: "", burst: 20 }]);
+  const removeRateOp = (idx) =>
+    setRateOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
+  const updateRateOp = (idx, patch) =>
+    setRateOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
+  const addPageOp = () =>
+    setPageOps((o) => [...o, { collectionPath: "", limitParam: "limit", hugeValue: 100000 }]);
+  const removePageOp = (idx) =>
+    setPageOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
+  const updatePageOp = (idx, patch) =>
+    setPageOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#04070f] via-[#061418] to-[#05070f] text-slate-200">
@@ -1350,6 +1422,74 @@ export default function ShieldApp({ user }) {
               </button>
             </div>
 
+            {/* Unrestricted resource consumption (API4) — M9. Staging only (bursts traffic). */}
+            {environment !== "production" && (
+              <div
+                className="mb-4 rounded-lg p-3"
+                style={{ background: "rgba(249,115,22,0.05)", border: "1px solid rgba(249,115,22,0.22)" }}
+              >
+                <div className="mb-2 flex items-center gap-2">
+                  <Gauge size={14} className="text-orange-300" />
+                  <div>
+                    <div className="text-[12px] font-bold text-slate-200">Resource consumption (API4)</div>
+                    <div className="text-[11px] text-slate-500">
+                      Staging only. Fires a small, capped burst to check for missing rate
+                      limiting, and requests a huge page size to check for a missing
+                      pagination cap. Read-only; disabled on production.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Rate-limit endpoints
+                </div>
+                <div className="space-y-3">
+                  {rateOps.map((op, i) => (
+                    <RateOpRow
+                      key={i}
+                      op={op}
+                      index={i}
+                      onChange={(patch) => updateRateOp(i, patch)}
+                      onRemove={() => removeRateOp(i)}
+                      canRemove={rateOps.length > 1}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={addRateOp}
+                  className="mt-2 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
+                  style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                >
+                  <Plus size={13} /> Add rate-limit endpoint
+                </button>
+
+                <div className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Pagination collections
+                </div>
+                <div className="space-y-3">
+                  {pageOps.map((op, i) => (
+                    <PageOpRow
+                      key={i}
+                      op={op}
+                      index={i}
+                      onChange={(patch) => updatePageOp(i, patch)}
+                      onRemove={() => removePageOp(i)}
+                      canRemove={pageOps.length > 1}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={addPageOp}
+                  className="mt-2 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
+                  style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                >
+                  <Plus size={13} /> Add pagination collection
+                </button>
+              </div>
+            )}
+
             {/* Money-flow (race / double-spend) — M4a. Staging only; a distinct consent. */}
             <div
               className="mb-4 rounded-lg p-3"
@@ -1693,6 +1833,40 @@ export default function ShieldApp({ user }) {
                 )}
               </button>
             </div>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={runResourceScan}
+                disabled={
+                  scanning || !consent || environment === "production" ||
+                  !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  (rateOps.filter((o) => o.path.trim()).length < 1 &&
+                   pageOps.filter((o) => o.collectionPath.trim()).length < 1)
+                }
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
+                style={{ color: "#fdba74", background: "rgba(249,115,22,0.1)", border: "1px solid rgba(249,115,22,0.4)" }}
+                title={
+                  environment === "production" ? "Resource-consumption tests are not allowed on production"
+                  : !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : accounts.filter((a) => a.secret.trim()).length < 1 ? "Add an account credential (Accounts step)"
+                  : (rateOps.filter((o) => o.path.trim()).length < 1 && pageOps.filter((o) => o.collectionPath.trim()).length < 1)
+                    ? "Add a rate-limit endpoint or pagination collection (Scope & consent)"
+                  : "Run the resource-consumption (API4) scan"
+                }
+              >
+                {scanning && scanKind === "resource" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-orange-300/40 border-t-orange-300" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Gauge size={17} /> Run resource-consumption scan
+                  </>
+                )}
+              </button>
+            </div>
             {scanError && (
               <div className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-lg p-3 text-left text-xs text-red-300"
                    style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
@@ -1717,7 +1891,7 @@ export default function ShieldApp({ user }) {
         )}
 
         {current.id === "report" && (
-          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult ? (
+          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult && !resourceResult ? (
             <SectionCard className="text-center">
               <FileSearch size={30} className="mx-auto mb-3 text-slate-600" />
               <h2 className="mb-2 text-lg font-bold text-white">Findings & report</h2>
@@ -1743,6 +1917,9 @@ export default function ShieldApp({ user }) {
               )}
               {authResult && (
                 <AuthReport result={authResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
+              {resourceResult && (
+                <ResourceReport result={resourceResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
               )}
               {bolaResult && (
                 <BolaReport result={bolaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
@@ -2701,6 +2878,95 @@ function AuthReport({ result, onRescan }) {
       filename="flasqo-shield-auth-report.json"
       emptyText="No broken-authentication gaps — every endpoint rejected missing and invalid credentials."
       meta={meta} findingCard={AuthFindingCard} onRescan={onRescan}
+    />
+  );
+}
+
+// ── Unrestricted resource consumption (API4) ─────────────────────────────────
+
+function RateOpRow({ op, index, onChange, onRemove, canRemove }) {
+  return (
+    <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Endpoint to burst (GET)</span>
+          <TextInput value={op.path} onChange={(e) => onChange({ path: e.target.value })}
+            placeholder="/api/items" autoComplete="off" spellCheck={false} />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Burst (max 50)</span>
+          <TextInput type="number" min={2} max={50} value={op.burst}
+            onChange={(e) => onChange({ burst: e.target.value })}
+            className="w-24" />
+        </label>
+      </div>
+    </OpRowShell>
+  );
+}
+
+function PageOpRow({ op, index, onChange, onRemove, canRemove }) {
+  return (
+    <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
+      <label className="block">
+        <span className="mb-1 block text-[11px] text-slate-500">Collection endpoint (GET list)</span>
+        <TextInput value={op.collectionPath} onChange={(e) => onChange({ collectionPath: e.target.value })}
+          placeholder="/api/items" autoComplete="off" spellCheck={false} />
+      </label>
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Page-size param</span>
+          <TextInput value={op.limitParam} onChange={(e) => onChange({ limitParam: e.target.value })}
+            placeholder="limit" autoComplete="off" spellCheck={false} />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Large value to request</span>
+          <TextInput type="number" min={1000} value={op.hugeValue}
+            onChange={(e) => onChange({ hugeValue: e.target.value })} />
+        </label>
+      </div>
+    </OpRowShell>
+  );
+}
+
+function ResourceFindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  const breakdown = ev.status_breakdown || {};
+  return (
+    <MoneyCardShell finding={finding}>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="rounded px-1.5 py-0.5 font-mono text-orange-200/90"
+              style={{ background: "rgba(249,115,22,0.14)" }}>
+          {finding.check === "pagination" ? "pagination" : "rate limit"}
+        </span>
+      </div>
+      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="break-all text-orange-200/90">{ev.request}</div>
+        {ev.detail && <div className="break-all text-slate-400">{ev.detail}</div>}
+        {Object.keys(breakdown).length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {Object.entries(breakdown).map(([code, n]) => (
+              <span key={code} className="rounded px-1.5 py-0.5 text-slate-300" style={{ background: "rgba(255,255,255,0.05)" }}>
+                {n}× {code}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </MoneyCardShell>
+  );
+}
+
+function ResourceReport({ result, onRescan }) {
+  const tested = (result.operations_tested || []).length;
+  const n = (result.findings || []).length;
+  const meta = `${tested} operation${tested === 1 ? "" : "s"} tested · ${result.checks_passed}/${result.checks_total} limited · ${n} finding${n === 1 ? "" : "s"} · ${String(result.environment || "").toUpperCase()}`;
+  return (
+    <MoneyScanReport
+      result={result} title="Resource consumption scan (API4)" icon={Gauge}
+      filename="flasqo-shield-resource-report.json"
+      emptyText="No resource-consumption gaps — endpoints were rate-limited and page sizes were capped."
+      meta={meta} findingCard={ResourceFindingCard} onRescan={onRescan}
     />
   );
 }

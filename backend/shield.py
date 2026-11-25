@@ -73,6 +73,11 @@ from shield_auth import (  # noqa: E402  — broken authentication (M8, API2)
     AuthEndpoint, AuthResult, run_auth_scan,
     _MAX_ENDPOINTS as _AUTH_MAX_ENDPOINTS,
 )
+from shield_resource import (  # noqa: E402  — unrestricted resource consumption (M9, API4)
+    RateOperation, PaginationOperation, ResourceResult, run_resource_scan,
+    _MAX_RATE_OPS as _RES_MAX_RATE_OPS, _MAX_PAGE_OPS as _RES_MAX_PAGE_OPS,
+    _MAX_BURST as _RES_MAX_BURST,
+)
 
 FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
 
@@ -1118,3 +1123,92 @@ async def run_auth_scan_endpoint(
         return await run_auth_scan(origin, identity, endpoints, environment=payload.environment)
     except Exception:
         raise HTTPException(status_code=502, detail="The authentication scan could not be completed.")
+
+
+# ── Unrestricted resource consumption endpoint (M9, API4) ──────────────────────
+# Two bounded, read-only checks (missing rate limiting + unbounded pagination).
+# It is the only check whose point is extra traffic, so — like the money-flow
+# scans — it is STAGING ONLY (production refused outright, no override). Gate:
+# auth → rate limit → explicit authorization → not production → at least one
+# operation → SSRF guard → LIVE ownership → run_resource_scan. The burst size,
+# operation counts and huge page value are all capped inside the engine.
+
+class RateOperationIn(BaseModel):
+    name: str = Field("", max_length=120)
+    method: str = "GET"                                # coerced to GET/HEAD server-side
+    path: str
+    burst: int = 20
+    success_contains: Optional[str] = None
+
+
+class PaginationOperationIn(BaseModel):
+    name: str = Field("", max_length=120)
+    method: str = "GET"
+    collection_path: str
+    limit_param: str = "limit"
+    huge_value: int = 100000
+
+
+class ResourceScanRequest(BaseModel):
+    target: str
+    authorized: bool = False
+    environment: str = "staging"
+    identity: BolaIdentityIn
+    rate_operations: Optional[List[RateOperationIn]] = None
+    pagination_operations: Optional[List[PaginationOperationIn]] = None
+
+
+@shield_router.post("/scan/resource", response_model=ResourceResult)
+async def run_resource_scan_endpoint(
+    payload: ResourceScanRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run an unrestricted-resource-consumption (API4) scan against a staging target the caller owns."""
+    if not payload.authorized:
+        raise HTTPException(status_code=403,
+                            detail="You must confirm you are authorized to scan this target.")
+    if (payload.environment or "").strip().lower() == "production":
+        raise HTTPException(
+            status_code=403,
+            detail="Resource-consumption tests generate bursts of traffic and are not permitted "
+                   "against production. Use a staging/sandbox target.",
+        )
+    rate_ops = payload.rate_operations or []
+    page_ops = payload.pagination_operations or []
+    if not rate_ops and not page_ops:
+        raise HTTPException(status_code=400, detail="At least one rate or pagination operation is required.")
+
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    verified, _method = await verify_ownership(username, origin, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
+
+    identity = Identity(
+        label=payload.identity.label, auth_type=payload.identity.auth_type,
+        secret=payload.identity.secret, header_name=payload.identity.header_name,
+        username=payload.identity.username,
+    )
+    rate = [
+        RateOperation(name=o.name, method=o.method, path=o.path,
+                      burst=max(2, min(o.burst, _RES_MAX_BURST)), success_contains=o.success_contains)
+        for o in rate_ops[:_RES_MAX_RATE_OPS]
+    ]
+    page = [
+        PaginationOperation(name=o.name, method=o.method, collection_path=o.collection_path,
+                            limit_param=o.limit_param, huge_value=o.huge_value)
+        for o in page_ops[:_RES_MAX_PAGE_OPS]
+    ]
+    try:
+        return await run_resource_scan(origin, identity, rate, page, environment=payload.environment)
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=502, detail="The resource-consumption scan could not be completed.")
