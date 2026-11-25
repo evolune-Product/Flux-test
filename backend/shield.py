@@ -82,6 +82,11 @@ from shield_bfla import (  # noqa: E402  — broken function level authorization
     PrivilegedOperation, BflaResult, run_bfla_scan,
     _MAX_OPERATIONS as _BFLA_MAX_OPERATIONS, _MAX_LESSERS as _BFLA_MAX_LESSERS,
 )
+from shield_ssrf import (  # noqa: E402  — server-side request forgery (M11, API7)
+    SsrfOperation, SsrfResult, run_ssrf_scan, DEFAULT_SINK as _SSRF_SINK,
+    _MAX_OPERATIONS as _SSRF_MAX_OPERATIONS, _WAIT_MS_DEFAULT as _SSRF_WAIT_DEFAULT,
+    _WAIT_MS_MAX as _SSRF_WAIT_MAX,
+)
 
 FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
 
@@ -1302,3 +1307,122 @@ async def run_bfla_scan_endpoint(
         )
     except Exception:
         raise HTTPException(status_code=502, detail="The BFLA scan could not be completed.")
+
+
+# ── Server-side request forgery endpoint (M11, API7) ───────────────────────────
+# SSRF needs an out-of-band signal: Flasqo publishes a public callback listener,
+# the scan injects a one-time callback URL into a URL-accepting field, and a hit
+# on the listener proves the target made the outbound request. A conservative
+# in-band differential (internal metadata vs the reachable external probe) is the
+# secondary signal. Staging-only (the target emits real outbound requests).
+#
+# The callback route below is intentionally PUBLIC and un-rate-limited: the party
+# that hits it is the *target server*, from an arbitrary IP, not the Flasqo user.
+# It records nothing but a token, a source and a method into an in-process sink.
+
+_SSRF_CALLBACK_PATH = "/ssrf/callback"          # resolves to /shield/ssrf/callback
+
+
+def _ssrf_callback_base(request: Request) -> str:
+    """Public base the target must be able to reach to call us back."""
+    configured = (os.getenv("SHIELD_PUBLIC_URL") or "").strip()
+    root = configured or str(request.base_url)
+    return root.rstrip("/") + "/shield" + _SSRF_CALLBACK_PATH
+
+
+@shield_router.api_route(
+    _SSRF_CALLBACK_PATH + "/{token}",
+    methods=["GET", "POST", "PUT", "HEAD", "OPTIONS"],
+    include_in_schema=False,
+)
+async def ssrf_callback(token: str, request: Request):
+    """Public out-of-band listener. A hit here means a target fetched our URL."""
+    source = request.client.host if request.client else ""
+    _SSRF_SINK.record((token or "")[:128], source=source, method=request.method)
+    return {"ok": True}
+
+
+class SsrfOperationIn(BaseModel):
+    name: str = Field("", max_length=120)
+    method: str = "POST"
+    path: str                                          # e.g. "/webhooks"
+    body: Optional[Any] = None                         # base JSON body (body injection)
+    content_type: str = "application/json"
+    url_location: str = "body"                         # body | query | header
+    url_field: str = "url"                             # dot-path / param name / header name
+
+
+class SsrfScanRequest(BaseModel):
+    target: str
+    authorized: bool = False
+    environment: str = "staging"
+    ssrf_consent: bool = False                         # distinct from the generic authorization flag
+    identity: Optional[BolaIdentityIn] = None          # optional auth for the URL-accepting feature
+    include_inband: bool = True                        # also try the internal-metadata differential
+    wait_ms: int = _SSRF_WAIT_DEFAULT                  # how long to wait for a callback
+    operations: List[SsrfOperationIn]
+
+
+@shield_router.post("/scan/ssrf", response_model=SsrfResult)
+async def run_ssrf_scan_endpoint(
+    payload: SsrfScanRequest,
+    request: Request,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run a server-side-request-forgery (API7) scan against a staging target the caller owns."""
+    if not payload.authorized:
+        raise HTTPException(status_code=403,
+                            detail="You must confirm you are authorized to scan this target.")
+    if not payload.ssrf_consent:
+        raise HTTPException(
+            status_code=403,
+            detail="SSRF testing makes the target emit outbound requests; enable the SSRF consent to proceed.",
+        )
+    if (payload.environment or "").strip().lower() == "production":
+        raise HTTPException(
+            status_code=403,
+            detail="SSRF tests are not permitted against production. Use a staging/sandbox target.",
+        )
+    if not payload.operations:
+        raise HTTPException(status_code=400, detail="At least one URL-accepting operation is required.")
+
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    verified, _method = await verify_ownership(username, origin, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
+
+    identity = (
+        Identity(label=payload.identity.label, auth_type=payload.identity.auth_type,
+                 secret=payload.identity.secret, header_name=payload.identity.header_name,
+                 username=payload.identity.username)
+        if payload.identity and (payload.identity.secret or "").strip() else None
+    )
+    operations = [
+        SsrfOperation(
+            name=o.name, method=o.method, path=o.path, body=o.body, content_type=o.content_type,
+            url_location=(o.url_location if o.url_location in ("body", "query", "header") else "body"),
+            url_field=o.url_field or "url",
+        )
+        for o in payload.operations[:_SSRF_MAX_OPERATIONS]
+    ]
+    callback_base = _ssrf_callback_base(request)
+    try:
+        return await run_ssrf_scan(
+            origin, identity, operations,
+            sink=_SSRF_SINK, callback_base=callback_base,
+            wait_ms=max(500, min(payload.wait_ms, _SSRF_WAIT_MAX)),
+            include_inband=payload.include_inband,
+            environment=payload.environment,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=502, detail="The SSRF scan could not be completed.")

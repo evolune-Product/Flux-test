@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from "react";
 import {
   ShieldCheck, ShieldAlert, Lock, Globe, Users, FileSearch,
   PlayCircle, FileText, CheckCircle2, AlertTriangle,
-  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins, KeyRound, Gauge, UserCog,
+  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins, KeyRound, Gauge, UserCog, Radio,
 } from "lucide-react";
 import BackButton from "./BackButton.jsx";
 // Every Shield backend call goes through apiFetch so the Bearer token is
@@ -144,9 +144,10 @@ function EngineNotice() {
         <strong className="font-semibold text-cyan-200">Early access.</strong>{" "}
         Live scans: configuration (API8), multi-identity authorization
         (BOLA/IDOR, incl. nested, API1), broken authentication (API2),
-        function-level authz (BFLA, API5), resource consumption (API4),
-        money-flow race / double-spend, amount &amp; idempotency (API6), and
-        mass assignment (API3) — all with proof-backed findings.
+        function-level authz (BFLA, API5), server-side request forgery (SSRF,
+        API7), resource consumption (API4), money-flow race / double-spend,
+        amount &amp; idempotency (API6), and mass assignment (API3) — all with
+        proof-backed findings.
       </div>
     </div>
   );
@@ -269,6 +270,13 @@ export default function ShieldApp({ user }) {
   const [bflaIncludeUnauth, setBflaIncludeUnauth] = useState(true);
   const [bflaOps, setBflaOps] = useState([{ method: "GET", path: "", bodyText: "" }]);
 
+  // Server-side request forgery (API7) — M11. Staging only (target emits outbound requests).
+  const [ssrfConsent, setSsrfConsent] = useState(false);
+  const [ssrfIncludeInband, setSsrfIncludeInband] = useState(true);
+  const [ssrfOps, setSsrfOps] = useState([
+    { method: "POST", path: "", urlLocation: "body", urlField: "url", bodyText: "" },
+  ]);
+
   // Scan state. scanKind tracks which scan is running (config | bola).
   const [scanning, setScanning] = useState(false);
   const [scanKind, setScanKind] = useState(null);
@@ -282,6 +290,7 @@ export default function ShieldApp({ user }) {
   const [authResult, setAuthResult] = useState(null);     // M8 — broken authentication
   const [resourceResult, setResourceResult] = useState(null); // M9 — resource consumption
   const [bflaResult, setBflaResult] = useState(null);     // M10 — function-level authz
+  const [ssrfResult, setSsrfResult] = useState(null);     // M11 — server-side request forgery
 
   // Vault — saved scan configs (M3c)
   const [vaultEntries, setVaultEntries] = useState([]);
@@ -778,6 +787,70 @@ export default function ShieldApp({ user }) {
     }
   }, [target, consent, environment, accounts, allowDestructive, bflaAdminLabel, bflaIncludeUnauth, bflaOps]);
 
+  const runSsrfScan = useCallback(async () => {
+    setScanning(true);
+    setScanKind("ssrf");
+    setScanError("");
+    setSsrfResult(null);
+    try {
+      if (environment === "production") {
+        throw new Error("SSRF tests are staging-only. Switch the environment to staging.");
+      }
+      const idn = accounts.find((a) => a.secret.trim());
+      const identity = idn
+        ? { label: idn.label || idn.role || "tester", auth_type: idn.authType || "bearer", secret: idn.secret.trim() }
+        : null;
+      const ops = [];
+      for (const o of ssrfOps) {
+        if (!o.path.trim()) continue;
+        const op = {
+          name: "",
+          method: (o.method || "POST").toUpperCase(),
+          path: o.path.trim(),
+          url_location: o.urlLocation || "body",
+          url_field: (o.urlField || "url").trim() || "url",
+          content_type: "application/json",
+        };
+        if (o.urlLocation === "body" && (o.bodyText || "").trim()) {
+          try {
+            op.body = JSON.parse(o.bodyText);
+          } catch {
+            throw new Error(`Operation "${o.path.trim()}" has an invalid JSON body.`);
+          }
+        }
+        ops.push(op);
+      }
+      if (ops.length === 0) {
+        throw new Error("Add at least one URL-accepting operation (a path).");
+      }
+      const res = await apiFetch("/shield/scan/ssrf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target,
+          authorized: consent,
+          ssrf_consent: ssrfConsent,
+          environment,
+          identity,
+          include_inband: ssrfIncludeInband,
+          operations: ops,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error((data && data.detail) || `SSRF scan failed (HTTP ${res.status}).`);
+      }
+      setSsrfResult(data);
+      setStepIndex(STEPS.length - 1);
+      setFurthest(STEPS.length - 1);
+    } catch (e) {
+      setScanError(e.message || "The SSRF scan could not be completed.");
+    } finally {
+      setScanning(false);
+      setScanKind(null);
+    }
+  }, [target, consent, environment, accounts, ssrfConsent, ssrfIncludeInband, ssrfOps]);
+
   // Read an uploaded OpenAPI / Postman / HAR file and detect its kind.
   const onSpecFile = useCallback(async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -1042,6 +1115,13 @@ export default function ShieldApp({ user }) {
     setBflaOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
   const updateBflaOp = (idx, patch) =>
     setBflaOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
+
+  const addSsrfOp = () =>
+    setSsrfOps((o) => [...o, { method: "POST", path: "", urlLocation: "body", urlField: "url", bodyText: "" }]);
+  const removeSsrfOp = (idx) =>
+    setSsrfOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
+  const updateSsrfOp = (idx, patch) =>
+    setSsrfOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#04070f] via-[#061418] to-[#05070f] text-slate-200">
@@ -1636,6 +1716,74 @@ export default function ShieldApp({ user }) {
               </div>
             )}
 
+            {/* Server-side request forgery (API7) — M11. Staging only; distinct consent. */}
+            {environment !== "production" && (
+              <div
+                className="mb-4 rounded-lg p-3"
+                style={{
+                  background: ssrfConsent ? "rgba(244,63,94,0.06)" : "rgba(255,255,255,0.02)",
+                  border: `1px solid ${ssrfConsent ? "rgba(244,63,94,0.3)" : "rgba(255,255,255,0.06)"}`,
+                }}
+              >
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={ssrfConsent}
+                    onChange={(e) => setSsrfConsent(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-rose-500"
+                  />
+                  <span className="text-slate-300">
+                    Enable SSRF tests (server-side request forgery).
+                    <span className="block text-[11px] text-slate-500">
+                      Injects a one-time, Flasqo-controlled callback URL into a
+                      URL-accepting feature (webhook, import-from-URL, avatar
+                      fetcher). A callback we receive proves the server made an
+                      outbound request to an attacker-chosen address. These make the
+                      target emit REAL outbound requests — staging only, never production.
+                    </span>
+                  </span>
+                </label>
+
+                {ssrfConsent && (
+                  <div className="mt-3">
+                    <div className="mb-1 flex items-center gap-2">
+                      <Radio size={14} className="text-rose-300" />
+                      <div className="text-[12px] font-bold text-slate-200">URL-accepting operations (API7)</div>
+                    </div>
+                    <label className="mb-3 flex items-center gap-2 text-xs text-slate-400">
+                      <input
+                        type="checkbox"
+                        checked={ssrfIncludeInband}
+                        onChange={(e) => setSsrfIncludeInband(e.target.checked)}
+                        className="h-4 w-4 accent-rose-500"
+                      />
+                      <span>Also try the in-band internal-metadata differential (when no callback fires)</span>
+                    </label>
+                    <div className="space-y-3">
+                      {ssrfOps.map((op, i) => (
+                        <SsrfOpRow
+                          key={i}
+                          op={op}
+                          index={i}
+                          onChange={(patch) => updateSsrfOp(i, patch)}
+                          onRemove={() => removeSsrfOp(i)}
+                          canRemove={ssrfOps.length > 1}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={addSsrfOp}
+                      className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
+                      style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                    >
+                      <Plus size={13} /> Add URL-accepting operation
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Money-flow (race / double-spend) — M4a. Staging only; a distinct consent. */}
             <div
               className="mb-4 rounded-lg p-3"
@@ -2045,6 +2193,37 @@ export default function ShieldApp({ user }) {
                 )}
               </button>
             </div>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={runSsrfScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  !ssrfConsent || environment === "production" ||
+                  ssrfOps.filter((o) => o.path.trim()).length < 1
+                }
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
+                style={{ color: "#fda4af", background: "rgba(244,63,94,0.1)", border: "1px solid rgba(244,63,94,0.4)" }}
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : environment === "production" ? "SSRF tests are staging-only"
+                  : !ssrfConsent ? "Enable SSRF tests (Scope & consent)"
+                  : ssrfOps.filter((o) => o.path.trim()).length < 1 ? "Add a URL-accepting operation (Scope & consent)"
+                  : "Run the server-side request forgery (API7) scan"
+                }
+              >
+                {scanning && scanKind === "ssrf" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-rose-300/40 border-t-rose-300" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Radio size={17} /> Run SSRF scan
+                  </>
+                )}
+              </button>
+            </div>
             {scanError && (
               <div className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-lg p-3 text-left text-xs text-red-300"
                    style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
@@ -2069,7 +2248,7 @@ export default function ShieldApp({ user }) {
         )}
 
         {current.id === "report" && (
-          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult && !resourceResult && !bflaResult ? (
+          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult && !resourceResult && !bflaResult && !ssrfResult ? (
             <SectionCard className="text-center">
               <FileSearch size={30} className="mx-auto mb-3 text-slate-600" />
               <h2 className="mb-2 text-lg font-bold text-white">Findings & report</h2>
@@ -2101,6 +2280,9 @@ export default function ShieldApp({ user }) {
               )}
               {bflaResult && (
                 <BflaReport result={bflaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
+              {ssrfResult && (
+                <SsrfReport result={ssrfResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
               )}
               {bolaResult && (
                 <BolaReport result={bolaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
@@ -3230,6 +3412,117 @@ function BflaReport({ result, onRescan }) {
       filename="flasqo-shield-bfla-report.json"
       emptyText="No function-level gaps — privileged operations rejected lesser and anonymous callers."
       meta={meta} findingCard={BflaFindingCard} onRescan={onRescan}
+    />
+  );
+}
+
+// ── Server-side request forgery (API7) ───────────────────────────────────────
+
+function SsrfOpRow({ op, index, onChange, onRemove, canRemove }) {
+  const loc = op.urlLocation || "body";
+  const fieldLabel = loc === "body" ? "Body field (dot-path)" : loc === "query" ? "Query parameter" : "Header name";
+  const fieldPlaceholder = loc === "body" ? "url  (or data.callbackUrl)" : loc === "query" ? "target" : "X-Callback-Url";
+  return (
+    <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
+      <div className="flex gap-2">
+        <select
+          value={op.method || "POST"}
+          onChange={(e) => onChange({ method: e.target.value })}
+          className="rounded-lg px-2 py-2 text-sm text-slate-200"
+          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          aria-label="Method"
+        >
+          {["POST", "PUT", "PATCH", "GET", "DELETE"].map((m) => (
+            <option key={m} value={m}>{m}</option>
+          ))}
+        </select>
+        <TextInput
+          value={op.path}
+          onChange={(e) => onChange({ path: e.target.value })}
+          placeholder="/webhooks"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </div>
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">Where the URL goes</span>
+          <select
+            value={loc}
+            onChange={(e) => onChange({ urlLocation: e.target.value })}
+            className="w-full rounded-lg px-2 py-2 text-sm text-slate-200"
+            style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          >
+            <option value="body">Request body</option>
+            <option value="query">Query string</option>
+            <option value="header">Header</option>
+          </select>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-slate-500">{fieldLabel}</span>
+          <TextInput
+            value={op.urlField}
+            onChange={(e) => onChange({ urlField: e.target.value })}
+            placeholder={fieldPlaceholder}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+      </div>
+      {loc === "body" && (
+        <div className="mt-2">
+          <span className="mb-1 block text-[11px] text-slate-500">Base body (JSON, optional — the URL is injected into it)</span>
+          <textarea value={op.bodyText} onChange={(e) => onChange({ bodyText: e.target.value })}
+            rows={2} spellCheck={false} placeholder={'{ "event": "ping" }'}
+            className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
+            style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }} />
+        </div>
+      )}
+    </OpRowShell>
+  );
+}
+
+function SsrfFindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  const oob = finding.verdict === "ssrf_oob";
+  return (
+    <MoneyCardShell finding={finding}>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="rounded px-1.5 py-0.5 font-mono text-rose-200/90"
+              style={{ background: "rgba(244,63,94,0.14)" }}>
+          {oob ? "out-of-band confirmed" : "in-band suspected"}
+        </span>
+        {ev.inject_location && <span className="font-mono text-slate-400">{ev.inject_location}</span>}
+      </div>
+      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="break-all text-rose-200/90">{ev.request}</div>
+        {oob ? (
+          <div className="text-slate-500">
+            callback received{ev.callback_source ? ` from ${ev.callback_source}` : ""}
+            {ev.callback_latency_ms ? ` in ${ev.callback_latency_ms} ms` : ""}
+          </div>
+        ) : (
+          <div className="text-slate-500">
+            external probe HTTP {ev.external_status} → internal probe HTTP {ev.internal_status}
+          </div>
+        )}
+        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+      </div>
+    </MoneyCardShell>
+  );
+}
+
+function SsrfReport({ result, onRescan }) {
+  const tested = (result.operations_tested || []).length;
+  const n = (result.findings || []).length;
+  const meta = `${tested} operation${tested === 1 ? "" : "s"} tested · ${result.checks_passed}/${result.checks_total} safe · ${n} finding${n === 1 ? "" : "s"} · ${String(result.environment || "").toUpperCase()}`;
+  return (
+    <MoneyScanReport
+      result={result} title="Server-side request forgery scan (API7)" icon={Radio}
+      filename="flasqo-shield-ssrf-report.json"
+      emptyText="No SSRF — URL-accepting operations did not call back and showed no internal-fetch differential."
+      meta={meta} findingCard={SsrfFindingCard} onRescan={onRescan}
     />
   );
 }
