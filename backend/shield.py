@@ -69,6 +69,10 @@ from shield_massassign import (  # noqa: E402  — mass assignment (M7, API3)
     MassAssignField, MassAssignOperation, MassAssignResult, run_mass_assignment_scan,
     _MAX_OPERATIONS as _MASS_MAX_OPERATIONS,
 )
+from shield_auth import (  # noqa: E402  — broken authentication (M8, API2)
+    AuthEndpoint, AuthResult, run_auth_scan,
+    _MAX_ENDPOINTS as _AUTH_MAX_ENDPOINTS,
+)
 
 FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
 
@@ -1048,3 +1052,69 @@ async def run_mass_assignment_endpoint(
         raise HTTPException(status_code=403, detail=str(e))
     except Exception:
         raise HTTPException(status_code=502, detail="The mass-assignment scan could not be completed.")
+
+
+# ── Broken authentication endpoint (M8, API2) ──────────────────────────────────
+# A fully read-only scan: it establishes an authenticated baseline on each
+# protected endpoint, then checks whether the server accepts no credential, an
+# invalid token, or (for JWTs) an alg:none / stripped / tampered signature.
+# Because every request is a GET/HEAD it is safe in any environment, so the gate
+# is the read-only chain (no destructive / money-flow consent, no production
+# refusal): auth → rate limit → explicit authorization → one identity → at least
+# one endpoint → SSRF guard → LIVE ownership → run_auth_scan.
+
+class AuthEndpointIn(BaseModel):
+    name: str = Field("", max_length=120)
+    method: str = "GET"                                # coerced to GET/HEAD server-side
+    path: str                                          # a protected endpoint, e.g. "/api/me"
+
+
+class AuthScanRequest(BaseModel):
+    target: str
+    authorized: bool = False
+    environment: str = "staging"
+    identity: BolaIdentityIn                           # one valid identity
+    endpoints: List[AuthEndpointIn]
+
+
+@shield_router.post("/scan/auth", response_model=AuthResult)
+async def run_auth_scan_endpoint(
+    payload: AuthScanRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run a broken-authentication (API2) scan against a target the caller owns."""
+    if not payload.authorized:
+        raise HTTPException(status_code=403,
+                            detail="You must confirm you are authorized to scan this target.")
+    if not payload.identity.secret:
+        raise HTTPException(status_code=400,
+                            detail="A valid identity with a credential is required to test authentication.")
+    if not payload.endpoints:
+        raise HTTPException(status_code=400, detail="At least one protected endpoint is required.")
+
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    verified, _method = await verify_ownership(username, origin, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
+
+    identity = Identity(
+        label=payload.identity.label, auth_type=payload.identity.auth_type,
+        secret=payload.identity.secret, header_name=payload.identity.header_name,
+        username=payload.identity.username,
+    )
+    endpoints = [
+        AuthEndpoint(name=e.name, method=e.method, path=e.path)
+        for e in payload.endpoints[:_AUTH_MAX_ENDPOINTS]
+    ]
+    try:
+        return await run_auth_scan(origin, identity, endpoints, environment=payload.environment)
+    except Exception:
+        raise HTTPException(status_code=502, detail="The authentication scan could not be completed.")

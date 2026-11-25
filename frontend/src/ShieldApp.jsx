@@ -143,9 +143,9 @@ function EngineNotice() {
       <div className="text-sm text-cyan-50/90">
         <strong className="font-semibold text-cyan-200">Early access.</strong>{" "}
         Live scans: configuration (API8), multi-identity authorization
-        (BOLA/IDOR, incl. nested, API1), money-flow race / double-spend,
-        amount &amp; idempotency (API6), and mass assignment (API3) — all with
-        proof-backed findings.
+        (BOLA/IDOR, incl. nested, API1), broken authentication (API2),
+        money-flow race / double-spend, amount &amp; idempotency (API6), and
+        mass assignment (API3) — all with proof-backed findings.
       </div>
     </div>
   );
@@ -256,6 +256,9 @@ export default function ShieldApp({ user }) {
     { name: "", method: "POST", path: "", bodyText: "", idempotencyHeader: "", idField: "", replays: 3 },
   ]);
 
+  // Broken authentication (API2) — M8. Read-only (safe in any environment).
+  const [authEps, setAuthEps] = useState([{ path: "", method: "GET" }]);
+
   // Scan state. scanKind tracks which scan is running (config | bola).
   const [scanning, setScanning] = useState(false);
   const [scanKind, setScanKind] = useState(null);
@@ -266,6 +269,7 @@ export default function ShieldApp({ user }) {
   const [amountResult, setAmountResult] = useState(null); // M4c — amount validation
   const [idemResult, setIdemResult] = useState(null);     // M4c — idempotency replay
   const [massResult, setMassResult] = useState(null);     // M7 — mass assignment
+  const [authResult, setAuthResult] = useState(null);     // M8 — broken authentication
 
   // Vault — saved scan configs (M3c)
   const [vaultEntries, setVaultEntries] = useState([]);
@@ -596,6 +600,52 @@ export default function ShieldApp({ user }) {
     }
   }, [target, consent, allowDestructive, environment, accounts, massOps]);
 
+  const runAuthScan = useCallback(async () => {
+    setScanning(true);
+    setScanKind("auth");
+    setScanError("");
+    setAuthResult(null);
+    try {
+      const idn = accounts.find((a) => a.secret.trim());
+      if (!idn) {
+        throw new Error("Provide at least one account with credentials to run this scan.");
+      }
+      const eps = authEps
+        .filter((e) => e.path.trim())
+        .map((e) => ({ name: "", method: e.method || "GET", path: e.path.trim() }));
+      if (eps.length === 0) {
+        throw new Error("Add at least one protected endpoint to test.");
+      }
+      const res = await apiFetch("/shield/scan/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target,
+          authorized: consent,
+          environment,
+          identity: {
+            label: idn.label || idn.role || "tester",
+            auth_type: idn.authType || "bearer",
+            secret: idn.secret.trim(),
+          },
+          endpoints: eps,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error((data && data.detail) || `Authentication scan failed (HTTP ${res.status}).`);
+      }
+      setAuthResult(data);
+      setStepIndex(STEPS.length - 1);
+      setFurthest(STEPS.length - 1);
+    } catch (e) {
+      setScanError(e.message || "The authentication scan could not be completed.");
+    } finally {
+      setScanning(false);
+      setScanKind(null);
+    }
+  }, [target, consent, environment, accounts, authEps]);
+
   // Read an uploaded OpenAPI / Postman / HAR file and detect its kind.
   const onSpecFile = useCallback(async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -836,6 +886,12 @@ export default function ShieldApp({ user }) {
     setMassOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
   const updateMassOp = (idx, patch) =>
     setMassOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
+
+  const addAuthEp = () => setAuthEps((o) => [...o, { path: "", method: "GET" }]);
+  const removeAuthEp = (idx) =>
+    setAuthEps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
+  const updateAuthEp = (idx, patch) =>
+    setAuthEps((o) => o.map((ep, i) => (i === idx ? { ...ep, ...patch } : ep)));
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#04070f] via-[#061418] to-[#05070f] text-slate-200">
@@ -1255,6 +1311,45 @@ export default function ShieldApp({ user }) {
               </div>
             )}
 
+            {/* Broken authentication (API2) — M8. Read-only; safe in any environment. */}
+            <div
+              className="mb-4 rounded-lg p-3"
+              style={{ background: "rgba(16,185,129,0.05)", border: "1px solid rgba(16,185,129,0.2)" }}
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <Lock size={14} className="text-emerald-300" />
+                <div>
+                  <div className="text-[12px] font-bold text-slate-200">Broken authentication (API2)</div>
+                  <div className="text-[11px] text-slate-500">
+                    Read-only. For each protected endpoint, establishes an authenticated
+                    baseline, then checks whether the server accepts no credential, an
+                    invalid token, or (for JWTs) an alg:none / stripped / tampered signature.
+                    Uses the first account's credentials.
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-3">
+                {authEps.map((ep, i) => (
+                  <AuthEpRow
+                    key={i}
+                    ep={ep}
+                    index={i}
+                    onChange={(patch) => updateAuthEp(i, patch)}
+                    onRemove={() => removeAuthEp(i)}
+                    canRemove={authEps.length > 1}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={addAuthEp}
+                className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
+                style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+              >
+                <Plus size={13} /> Add protected endpoint
+              </button>
+            </div>
+
             {/* Money-flow (race / double-spend) — M4a. Staging only; a distinct consent. */}
             <div
               className="mb-4 rounded-lg p-3"
@@ -1568,6 +1663,36 @@ export default function ShieldApp({ user }) {
                 )}
               </button>
             </div>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={runAuthScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  authEps.filter((e) => e.path.trim()).length < 1
+                }
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
+                style={{ color: "#6ee7b7", background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.4)" }}
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : accounts.filter((a) => a.secret.trim()).length < 1 ? "Add an account credential (Accounts step)"
+                  : authEps.filter((e) => e.path.trim()).length < 1 ? "Add a protected endpoint (Scope & consent)"
+                  : "Run the broken-authentication (API2) scan"
+                }
+              >
+                {scanning && scanKind === "auth" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-300/40 border-t-emerald-300" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Lock size={17} /> Run authentication scan
+                  </>
+                )}
+              </button>
+            </div>
             {scanError && (
               <div className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-lg p-3 text-left text-xs text-red-300"
                    style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
@@ -1592,7 +1717,7 @@ export default function ShieldApp({ user }) {
         )}
 
         {current.id === "report" && (
-          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult ? (
+          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult ? (
             <SectionCard className="text-center">
               <FileSearch size={30} className="mx-auto mb-3 text-slate-600" />
               <h2 className="mb-2 text-lg font-bold text-white">Findings & report</h2>
@@ -1615,6 +1740,9 @@ export default function ShieldApp({ user }) {
               )}
               {massResult && (
                 <MassAssignReport result={massResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
+              {authResult && (
+                <AuthReport result={authResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
               )}
               {bolaResult && (
                 <BolaReport result={bolaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
@@ -2506,6 +2634,73 @@ function MassAssignReport({ result, onRescan }) {
       filename="flasqo-shield-mass-assignment-report.json"
       emptyText="No mass-assignment gaps — injected sensitive fields were not bound."
       meta={meta} findingCard={MassAssignFindingCard} onRescan={onRescan}
+    />
+  );
+}
+
+// ── Broken authentication (API2) ─────────────────────────────────────────────
+
+function AuthEpRow({ ep, index, onChange, onRemove, canRemove }) {
+  return (
+    <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
+      <div className="flex gap-2">
+        <select
+          value={ep.method || "GET"}
+          onChange={(e) => onChange({ method: e.target.value })}
+          className="rounded-lg px-2 py-2 text-sm text-slate-200"
+          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          aria-label="Method"
+        >
+          {["GET", "HEAD"].map((m) => (
+            <option key={m} value={m}>{m}</option>
+          ))}
+        </select>
+        <TextInput
+          value={ep.path}
+          onChange={(e) => onChange({ path: e.target.value })}
+          placeholder="/api/me"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </div>
+      <p className="mt-1 text-[11px] text-slate-500">
+        A protected endpoint that should require authentication (read-only probe).
+      </p>
+    </OpRowShell>
+  );
+}
+
+function AuthFindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  return (
+    <MoneyCardShell finding={finding}>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="rounded px-1.5 py-0.5 font-mono text-emerald-200/90"
+              style={{ background: "rgba(16,185,129,0.14)" }}>{ev.variant}</span>
+        {ev.object_match && (
+          <span className="text-slate-400">same object as the authenticated baseline</span>
+        )}
+      </div>
+      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="break-all text-emerald-200/90">{ev.request}</div>
+        <div className="text-slate-500">authenticated HTTP {ev.baseline_status} → variant HTTP {ev.variant_status}</div>
+        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+      </div>
+    </MoneyCardShell>
+  );
+}
+
+function AuthReport({ result, onRescan }) {
+  const tested = (result.endpoints_tested || []).length;
+  const n = (result.findings || []).length;
+  const meta = `${tested} endpoint${tested === 1 ? "" : "s"} tested · ${result.checks_passed}/${result.checks_total} enforced · ${n} finding${n === 1 ? "" : "s"} · ${String(result.environment || "").toUpperCase()}`;
+  return (
+    <MoneyScanReport
+      result={result} title="Authentication scan (API2)" icon={Lock}
+      filename="flasqo-shield-auth-report.json"
+      emptyText="No broken-authentication gaps — every endpoint rejected missing and invalid credentials."
+      meta={meta} findingCard={AuthFindingCard} onRescan={onRescan}
     />
   );
 }
