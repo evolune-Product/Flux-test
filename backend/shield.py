@@ -87,6 +87,10 @@ from shield_ssrf import (  # noqa: E402  — server-side request forgery (M11, A
     _MAX_OPERATIONS as _SSRF_MAX_OPERATIONS, _WAIT_MS_DEFAULT as _SSRF_WAIT_DEFAULT,
     _WAIT_MS_MAX as _SSRF_WAIT_MAX,
 )
+from shield_inventory import (  # noqa: E402  — improper inventory management (M12, API9)
+    VersionInventory, EndpointInventory, InventoryResult, run_inventory_scan,
+    _MAX_VERSION_INVENTORIES as _INV_MAX_VERSION, _MAX_ENDPOINT_INVENTORIES as _INV_MAX_ENDPOINT,
+)
 
 FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
 
@@ -1426,3 +1430,82 @@ async def run_ssrf_scan_endpoint(
         raise HTTPException(status_code=403, detail=str(e))
     except Exception:
         raise HTTPException(status_code=502, detail="The SSRF scan could not be completed.")
+
+
+# ── Improper inventory management endpoint (M12, API9) ─────────────────────────
+# Measures inventory drift read-only: deprecated/undocumented API versions still
+# reachable, and shadow endpoints absent from the documented surface. Safe in any
+# environment (GET/HEAD only). Gate: auth → rate → authorized → at least one
+# inventory (version or endpoint) → SSRF → live ownership → run.
+
+class VersionInventoryIn(BaseModel):
+    name: str = Field("", max_length=120)
+    path_template: str                                 # contains "{v}", e.g. "/{v}/users"
+    current: str                                       # the current version token, e.g. "v3"
+    known: List[str] = []
+    probe: List[str] = []
+
+
+class EndpointInventoryIn(BaseModel):
+    name: str = Field("", max_length=120)
+    documented: List[str] = []
+    candidates: List[str] = []
+
+
+class InventoryScanRequest(BaseModel):
+    target: str
+    authorized: bool = False
+    environment: str = "staging"
+    identity: Optional[BolaIdentityIn] = None          # optional auth for the probes
+    version_inventories: List[VersionInventoryIn] = []
+    endpoint_inventories: List[EndpointInventoryIn] = []
+
+
+@shield_router.post("/scan/inventory", response_model=InventoryResult)
+async def run_inventory_scan_endpoint(
+    payload: InventoryScanRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run an improper-inventory-management (API9) scan against a target the caller owns."""
+    if not payload.authorized:
+        raise HTTPException(status_code=403,
+                            detail="You must confirm you are authorized to scan this target.")
+    version_invs = payload.version_inventories or []
+    endpoint_invs = payload.endpoint_inventories or []
+    if not version_invs and not endpoint_invs:
+        raise HTTPException(status_code=400,
+                            detail="At least one version or endpoint inventory is required.")
+
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    verified, _method = await verify_ownership(username, origin, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
+
+    identity = (
+        Identity(label=payload.identity.label, auth_type=payload.identity.auth_type,
+                 secret=payload.identity.secret, header_name=payload.identity.header_name,
+                 username=payload.identity.username)
+        if payload.identity and (payload.identity.secret or "").strip() else None
+    )
+    versions = [
+        VersionInventory(name=v.name, path_template=v.path_template, current=v.current,
+                         known=v.known, probe=v.probe)
+        for v in version_invs[:_INV_MAX_VERSION]
+    ]
+    endpoints = [
+        EndpointInventory(name=e.name, documented=e.documented, candidates=e.candidates)
+        for e in endpoint_invs[:_INV_MAX_ENDPOINT]
+    ]
+    try:
+        return await run_inventory_scan(origin, identity, versions, endpoints,
+                                        environment=payload.environment)
+    except Exception:
+        raise HTTPException(status_code=502, detail="The inventory scan could not be completed.")
