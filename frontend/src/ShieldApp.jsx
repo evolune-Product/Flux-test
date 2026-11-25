@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from "react";
 import {
   ShieldCheck, ShieldAlert, Lock, Globe, Users, FileSearch,
   PlayCircle, FileText, CheckCircle2, AlertTriangle,
-  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins, KeyRound, Gauge, UserCog, Radio, Boxes,
+  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins, KeyRound, Gauge, UserCog, Radio, Boxes, Network,
 } from "lucide-react";
 import BackButton from "./BackButton.jsx";
 // Every Shield backend call goes through apiFetch so the Bearer token is
@@ -145,9 +145,10 @@ function EngineNotice() {
         Live scans: configuration (API8), multi-identity authorization
         (BOLA/IDOR, incl. nested, API1), broken authentication (API2),
         function-level authz (BFLA, API5), server-side request forgery (SSRF,
-        API7), resource consumption (API4), API inventory drift (API9),
-        money-flow race / double-spend, amount &amp; idempotency (API6), and mass
-        assignment (API3) — all with proof-backed findings.
+        API7), resource consumption (API4), API inventory drift (API9), unsafe
+        third-party consumption (API10), money-flow race / double-spend, amount
+        &amp; idempotency (API6), and mass assignment (API3) — the full OWASP API
+        Top 10, all with proof-backed findings.
       </div>
     </div>
   );
@@ -281,6 +282,14 @@ export default function ShieldApp({ user }) {
   const [invVersions, setInvVersions] = useState([{ pathTemplate: "", current: "", known: "" }]);
   const [invEndpoints, setInvEndpoints] = useState([{ documented: "", candidates: "" }]);
 
+  // Unsafe consumption of third-party APIs (API10) — M13. Staging only (target makes outbound calls).
+  const [consumeConsent, setConsumeConsent] = useState(false);
+  const [consumeRedirect, setConsumeRedirect] = useState(true);
+  const [consumeReflection, setConsumeReflection] = useState(true);
+  const [consumeOps, setConsumeOps] = useState([
+    { method: "POST", path: "", urlLocation: "body", urlField: "url", bodyText: "" },
+  ]);
+
   // Scan state. scanKind tracks which scan is running (config | bola).
   const [scanning, setScanning] = useState(false);
   const [scanKind, setScanKind] = useState(null);
@@ -296,6 +305,7 @@ export default function ShieldApp({ user }) {
   const [bflaResult, setBflaResult] = useState(null);     // M10 — function-level authz
   const [ssrfResult, setSsrfResult] = useState(null);     // M11 — server-side request forgery
   const [inventoryResult, setInventoryResult] = useState(null); // M12 — inventory management
+  const [consumeResult, setConsumeResult] = useState(null);     // M13 — unsafe consumption (API10)
 
   // Vault — saved scan configs (M3c)
   const [vaultEntries, setVaultEntries] = useState([]);
@@ -907,6 +917,71 @@ export default function ShieldApp({ user }) {
     }
   }, [target, consent, environment, accounts, invVersions, invEndpoints]);
 
+  const runConsumeScan = useCallback(async () => {
+    setScanning(true);
+    setScanKind("consume");
+    setScanError("");
+    setConsumeResult(null);
+    try {
+      if (environment === "production") {
+        throw new Error("Unsafe-consumption tests are staging-only. Switch the environment to staging.");
+      }
+      const idn = accounts.find((a) => a.secret.trim());
+      const identity = idn
+        ? { label: idn.label || idn.role || "tester", auth_type: idn.authType || "bearer", secret: idn.secret.trim() }
+        : null;
+      const ops = [];
+      for (const o of consumeOps) {
+        if (!o.path.trim()) continue;
+        const op = {
+          name: "",
+          method: (o.method || "POST").toUpperCase(),
+          path: o.path.trim(),
+          url_location: o.urlLocation || "body",
+          url_field: (o.urlField || "url").trim() || "url",
+          content_type: "application/json",
+        };
+        if (o.urlLocation === "body" && (o.bodyText || "").trim()) {
+          try {
+            op.body = JSON.parse(o.bodyText);
+          } catch {
+            throw new Error(`Operation "${o.path.trim()}" has an invalid JSON body.`);
+          }
+        }
+        ops.push(op);
+      }
+      if (ops.length === 0) {
+        throw new Error("Add at least one URL-ingesting operation (a path).");
+      }
+      const res = await apiFetch("/shield/scan/consume", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target,
+          authorized: consent,
+          consume_consent: consumeConsent,
+          environment,
+          identity,
+          include_redirect: consumeRedirect,
+          include_reflection: consumeReflection,
+          operations: ops,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error((data && data.detail) || `Unsafe-consumption scan failed (HTTP ${res.status}).`);
+      }
+      setConsumeResult(data);
+      setStepIndex(STEPS.length - 1);
+      setFurthest(STEPS.length - 1);
+    } catch (e) {
+      setScanError(e.message || "The unsafe-consumption scan could not be completed.");
+    } finally {
+      setScanning(false);
+      setScanKind(null);
+    }
+  }, [target, consent, environment, accounts, consumeConsent, consumeRedirect, consumeReflection, consumeOps]);
+
   // Read an uploaded OpenAPI / Postman / HAR file and detect its kind.
   const onSpecFile = useCallback(async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -1189,6 +1264,13 @@ export default function ShieldApp({ user }) {
     setInvEndpoints((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
   const updateInvEndpoint = (idx, patch) =>
     setInvEndpoints((o) => o.map((e, i) => (i === idx ? { ...e, ...patch } : e)));
+
+  const addConsumeOp = () =>
+    setConsumeOps((o) => [...o, { method: "POST", path: "", urlLocation: "body", urlField: "url", bodyText: "" }]);
+  const removeConsumeOp = (idx) =>
+    setConsumeOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
+  const updateConsumeOp = (idx, patch) =>
+    setConsumeOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#04070f] via-[#061418] to-[#05070f] text-slate-200">
@@ -1918,6 +2000,80 @@ export default function ShieldApp({ user }) {
               </div>
             )}
 
+            {/* Unsafe consumption of third-party APIs (API10) — M13. Staging only; distinct consent. */}
+            {environment !== "production" && (
+              <div
+                className="mb-4 rounded-lg p-3"
+                style={{
+                  background: consumeConsent ? "rgba(251,191,36,0.06)" : "rgba(255,255,255,0.02)",
+                  border: `1px solid ${consumeConsent ? "rgba(251,191,36,0.3)" : "rgba(255,255,255,0.06)"}`,
+                }}
+              >
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={consumeConsent}
+                    onChange={(e) => setConsumeConsent(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-amber-500"
+                  />
+                  <span className="text-slate-300">
+                    Enable third-party consumption tests (API10).
+                    <span className="block text-[11px] text-slate-500">
+                      Flasqo plays a malicious upstream: for a feature that ingests
+                      data from a URL (import-from-URL, webhook result, avatar/preview
+                      fetcher), we serve a 302 and a canary and watch whether the
+                      target blindly follows the redirect or reflects the upstream
+                      body unvalidated. The target makes REAL outbound requests —
+                      staging only, never production.
+                    </span>
+                  </span>
+                </label>
+
+                {consumeConsent && (
+                  <div className="mt-3">
+                    <div className="mb-1 flex items-center gap-2">
+                      <Network size={14} className="text-amber-300" />
+                      <div className="text-[12px] font-bold text-slate-200">URL-ingesting operations (API10)</div>
+                    </div>
+                    <div className="mb-3 flex flex-wrap gap-4 text-xs text-slate-400">
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" checked={consumeRedirect}
+                          onChange={(e) => setConsumeRedirect(e.target.checked)}
+                          className="h-4 w-4 accent-amber-500" />
+                        <span>Blind redirect-following</span>
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" checked={consumeReflection}
+                          onChange={(e) => setConsumeReflection(e.target.checked)}
+                          className="h-4 w-4 accent-amber-500" />
+                        <span>Unvalidated reflection</span>
+                      </label>
+                    </div>
+                    <div className="space-y-3">
+                      {consumeOps.map((op, i) => (
+                        <SsrfOpRow
+                          key={i}
+                          op={op}
+                          index={i}
+                          onChange={(patch) => updateConsumeOp(i, patch)}
+                          onRemove={() => removeConsumeOp(i)}
+                          canRemove={consumeOps.length > 1}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={addConsumeOp}
+                      className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
+                      style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                    >
+                      <Plus size={13} /> Add URL-ingesting operation
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Money-flow (race / double-spend) — M4a. Staging only; a distinct consent. */}
             <div
               className="mb-4 rounded-lg p-3"
@@ -2389,6 +2545,37 @@ export default function ShieldApp({ user }) {
                 )}
               </button>
             </div>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={runConsumeScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  !consumeConsent || environment === "production" ||
+                  consumeOps.filter((o) => o.path.trim()).length < 1
+                }
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
+                style={{ color: "#fcd34d", background: "rgba(251,191,36,0.1)", border: "1px solid rgba(251,191,36,0.4)" }}
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : environment === "production" ? "Unsafe-consumption tests are staging-only"
+                  : !consumeConsent ? "Enable third-party consumption tests (Scope & consent)"
+                  : consumeOps.filter((o) => o.path.trim()).length < 1 ? "Add a URL-ingesting operation (Scope & consent)"
+                  : "Run the unsafe-consumption-of-third-party-APIs (API10) scan"
+                }
+              >
+                {scanning && scanKind === "consume" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-amber-300/40 border-t-amber-300" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Network size={17} /> Run third-party consumption scan
+                  </>
+                )}
+              </button>
+            </div>
             {scanError && (
               <div className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-lg p-3 text-left text-xs text-red-300"
                    style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
@@ -2413,7 +2600,7 @@ export default function ShieldApp({ user }) {
         )}
 
         {current.id === "report" && (
-          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult && !resourceResult && !bflaResult && !ssrfResult && !inventoryResult ? (
+          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult && !resourceResult && !bflaResult && !ssrfResult && !inventoryResult && !consumeResult ? (
             <SectionCard className="text-center">
               <FileSearch size={30} className="mx-auto mb-3 text-slate-600" />
               <h2 className="mb-2 text-lg font-bold text-white">Findings & report</h2>
@@ -2451,6 +2638,9 @@ export default function ShieldApp({ user }) {
               )}
               {inventoryResult && (
                 <InventoryReport result={inventoryResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
+              {consumeResult && (
+                <ConsumeReport result={consumeResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
               )}
               {bolaResult && (
                 <BolaReport result={bolaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
@@ -3779,6 +3969,47 @@ function InventoryReport({ result, onRescan }) {
       filename="flasqo-shield-inventory-report.json"
       emptyText="No inventory drift — no deprecated/undocumented versions and no shadow endpoints found."
       meta={meta} findingCard={InventoryFindingCard} onRescan={onRescan}
+    />
+  );
+}
+
+// ── Unsafe consumption of third-party APIs (API10) ───────────────────────────
+
+function ConsumeFindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  const redirect = finding.check === "redirect";
+  return (
+    <MoneyCardShell finding={finding}>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="rounded px-1.5 py-0.5 font-mono text-amber-200/90"
+              style={{ background: "rgba(251,191,36,0.14)" }}>
+          {redirect ? "redirect followed" : "upstream reflected"}
+        </span>
+        {ev.inject_location && <span className="font-mono text-slate-400">{ev.inject_location}</span>}
+      </div>
+      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="break-all text-amber-200/90">{ev.request}</div>
+        <div className="text-slate-500">
+          target HTTP {ev.target_status}
+          {redirect ? " · followed upstream 302" : " · echoed upstream marker"}
+        </div>
+        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+      </div>
+    </MoneyCardShell>
+  );
+}
+
+function ConsumeReport({ result, onRescan }) {
+  const tested = (result.operations_tested || []).length;
+  const n = (result.findings || []).length;
+  const meta = `${tested} operation${tested === 1 ? "" : "s"} tested · ${result.checks_passed}/${result.checks_total} safe · ${n} finding${n === 1 ? "" : "s"} · ${String(result.environment || "").toUpperCase()}`;
+  return (
+    <MoneyScanReport
+      result={result} title="Third-party consumption scan (API10)" icon={Network}
+      filename="flasqo-shield-consume-report.json"
+      emptyText="No unsafe consumption — upstream redirects were not followed and upstream content was not reflected."
+      meta={meta} findingCard={ConsumeFindingCard} onRescan={onRescan}
     />
   );
 }

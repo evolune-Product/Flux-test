@@ -43,7 +43,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse, urlunparse
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 # dnspython is used for the DNS-TXT ownership method; degrade gracefully if absent.
@@ -90,6 +90,12 @@ from shield_ssrf import (  # noqa: E402  — server-side request forgery (M11, A
 from shield_inventory import (  # noqa: E402  — improper inventory management (M12, API9)
     VersionInventory, EndpointInventory, InventoryResult, run_inventory_scan,
     _MAX_VERSION_INVENTORIES as _INV_MAX_VERSION, _MAX_ENDPOINT_INVENTORIES as _INV_MAX_ENDPOINT,
+)
+from shield_consume import (  # noqa: E402  — unsafe consumption of third-party APIs (M13, API10)
+    ConsumeOperation, ConsumeResult, run_consume_scan, UPSTREAM_SINK as _CONSUME_SINK,
+    canary_marker as _consume_canary, redirect_followed_token as _consume_redirect_token,
+    _MAX_OPERATIONS as _CONSUME_MAX_OPERATIONS, _WAIT_MS_DEFAULT as _CONSUME_WAIT_DEFAULT,
+    _WAIT_MS_MAX as _CONSUME_WAIT_MAX,
 )
 
 FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
@@ -1509,3 +1515,141 @@ async def run_inventory_scan_endpoint(
                                         environment=payload.environment)
     except Exception:
         raise HTTPException(status_code=502, detail="The inventory scan could not be completed.")
+
+
+# ── Unsafe consumption of third-party APIs endpoint (M13, API10) ───────────────
+# Flasqo becomes the malicious upstream the target consumes. We inject a
+# Flasqo-controlled upstream URL into a URL-ingesting op and serve a hostile
+# response: a 302 to a second token (detects blind redirect following) and a
+# unique canary (detects unvalidated reflection). Staging-only.
+#
+# The /upstream/* routes below are PUBLIC and un-rate-limited: the TARGET fetches
+# them, from an arbitrary IP. They record nothing but a token and serve a crafted
+# response.
+
+_CONSUME_UPSTREAM_PATH = "/upstream"             # resolves to /shield/upstream
+
+
+def _consume_upstream_base(request: Request) -> str:
+    configured = (os.getenv("SHIELD_PUBLIC_URL") or "").strip()
+    root = configured or str(request.base_url)
+    return root.rstrip("/") + "/shield" + _CONSUME_UPSTREAM_PATH
+
+
+@shield_router.api_route(_CONSUME_UPSTREAM_PATH + "/redirect/{token}",
+                         methods=["GET", "POST", "HEAD"], include_in_schema=False)
+async def consume_upstream_redirect(token: str, request: Request):
+    """Hostile upstream: record the fetch, then 302 the consumer at a second token."""
+    token = (token or "")[:128]
+    src = request.client.host if request.client else ""
+    _CONSUME_SINK.record(token, source=src, method=request.method)
+    base = _consume_upstream_base(request)
+    target = base + "/sink/" + _consume_redirect_token(token)
+    return Response(status_code=302, headers={"Location": target})
+
+
+@shield_router.api_route(_CONSUME_UPSTREAM_PATH + "/sink/{token}",
+                         methods=["GET", "POST", "HEAD"], include_in_schema=False)
+async def consume_upstream_sink(token: str, request: Request):
+    """Redirect destination — a hit here proves the consumer followed the 302."""
+    src = request.client.host if request.client else ""
+    _CONSUME_SINK.record((token or "")[:128], source=src, method=request.method)
+    return {"ok": True}
+
+
+@shield_router.api_route(_CONSUME_UPSTREAM_PATH + "/canary/{token}",
+                         methods=["GET", "POST", "HEAD"], include_in_schema=False)
+async def consume_upstream_canary(token: str, request: Request):
+    """Hostile upstream: return a unique marker to detect unvalidated reflection."""
+    token = (token or "")[:128]
+    _CONSUME_SINK.record(token, source=(request.client.host if request.client else ""),
+                         method=request.method)
+    return {"data": _consume_canary(token), "note": "flasqo upstream probe"}
+
+
+class ConsumeOperationIn(BaseModel):
+    name: str = Field("", max_length=120)
+    method: str = "POST"
+    path: str
+    body: Optional[Any] = None
+    content_type: str = "application/json"
+    url_location: str = "body"
+    url_field: str = "url"
+
+
+class ConsumeScanRequest(BaseModel):
+    target: str
+    authorized: bool = False
+    environment: str = "staging"
+    consume_consent: bool = False                      # distinct consent (target makes outbound calls)
+    identity: Optional[BolaIdentityIn] = None
+    include_redirect: bool = True
+    include_reflection: bool = True
+    wait_ms: int = _CONSUME_WAIT_DEFAULT
+    operations: List[ConsumeOperationIn]
+
+
+@shield_router.post("/scan/consume", response_model=ConsumeResult)
+async def run_consume_scan_endpoint(
+    payload: ConsumeScanRequest,
+    request: Request,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run an unsafe-consumption-of-third-party-APIs (API10) scan against a staging target the caller owns."""
+    if not payload.authorized:
+        raise HTTPException(status_code=403,
+                            detail="You must confirm you are authorized to scan this target.")
+    if not payload.consume_consent:
+        raise HTTPException(
+            status_code=403,
+            detail="These tests make the target fetch a Flasqo-controlled upstream; enable the consent to proceed.",
+        )
+    if (payload.environment or "").strip().lower() == "production":
+        raise HTTPException(
+            status_code=403,
+            detail="Unsafe-consumption tests are not permitted against production. Use a staging/sandbox target.",
+        )
+    if not payload.operations:
+        raise HTTPException(status_code=400, detail="At least one URL-ingesting operation is required.")
+
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    verified, _method = await verify_ownership(username, origin, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
+
+    identity = (
+        Identity(label=payload.identity.label, auth_type=payload.identity.auth_type,
+                 secret=payload.identity.secret, header_name=payload.identity.header_name,
+                 username=payload.identity.username)
+        if payload.identity and (payload.identity.secret or "").strip() else None
+    )
+    operations = [
+        ConsumeOperation(
+            name=o.name, method=o.method, path=o.path, body=o.body, content_type=o.content_type,
+            url_location=(o.url_location if o.url_location in ("body", "query", "header") else "body"),
+            url_field=o.url_field or "url",
+        )
+        for o in payload.operations[:_CONSUME_MAX_OPERATIONS]
+    ]
+    upstream_base = _consume_upstream_base(request)
+    try:
+        return await run_consume_scan(
+            origin, identity, operations,
+            sink=_CONSUME_SINK, upstream_base=upstream_base,
+            wait_ms=max(500, min(payload.wait_ms, _CONSUME_WAIT_MAX)),
+            include_redirect=payload.include_redirect,
+            include_reflection=payload.include_reflection,
+            environment=payload.environment,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=502, detail="The unsafe-consumption scan could not be completed.")
