@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from "react";
 import {
   ShieldCheck, ShieldAlert, Lock, Globe, Users, FileSearch,
   PlayCircle, FileText, CheckCircle2, AlertTriangle,
-  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins, KeyRound, Gauge,
+  Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins, KeyRound, Gauge, UserCog,
 } from "lucide-react";
 import BackButton from "./BackButton.jsx";
 // Every Shield backend call goes through apiFetch so the Bearer token is
@@ -144,9 +144,9 @@ function EngineNotice() {
         <strong className="font-semibold text-cyan-200">Early access.</strong>{" "}
         Live scans: configuration (API8), multi-identity authorization
         (BOLA/IDOR, incl. nested, API1), broken authentication (API2),
-        resource consumption (API4), money-flow race / double-spend, amount
-        &amp; idempotency (API6), and mass assignment (API3) — all with
-        proof-backed findings.
+        function-level authz (BFLA, API5), resource consumption (API4),
+        money-flow race / double-spend, amount &amp; idempotency (API6), and
+        mass assignment (API3) — all with proof-backed findings.
       </div>
     </div>
   );
@@ -264,6 +264,11 @@ export default function ShieldApp({ user }) {
   const [rateOps, setRateOps] = useState([{ path: "", burst: 20 }]);
   const [pageOps, setPageOps] = useState([{ collectionPath: "", limitParam: "limit", hugeValue: 100000 }]);
 
+  // Broken function level authorization (API5) — M10. Read-only safe; write ops gated.
+  const [bflaAdminLabel, setBflaAdminLabel] = useState("");   // which account is the admin baseline
+  const [bflaIncludeUnauth, setBflaIncludeUnauth] = useState(true);
+  const [bflaOps, setBflaOps] = useState([{ method: "GET", path: "", bodyText: "" }]);
+
   // Scan state. scanKind tracks which scan is running (config | bola).
   const [scanning, setScanning] = useState(false);
   const [scanKind, setScanKind] = useState(null);
@@ -276,6 +281,7 @@ export default function ShieldApp({ user }) {
   const [massResult, setMassResult] = useState(null);     // M7 — mass assignment
   const [authResult, setAuthResult] = useState(null);     // M8 — broken authentication
   const [resourceResult, setResourceResult] = useState(null); // M9 — resource consumption
+  const [bflaResult, setBflaResult] = useState(null);     // M10 — function-level authz
 
   // Vault — saved scan configs (M3c)
   const [vaultEntries, setVaultEntries] = useState([]);
@@ -706,6 +712,72 @@ export default function ShieldApp({ user }) {
     }
   }, [target, consent, environment, accounts, rateOps, pageOps]);
 
+  const runBflaScan = useCallback(async () => {
+    setScanning(true);
+    setScanKind("bfla");
+    setScanError("");
+    setBflaResult(null);
+    try {
+      const withSecret = accounts.filter((a) => a.secret.trim());
+      const toIdentity = (a) => ({
+        label: a.label || a.role || "identity",
+        auth_type: a.authType || "bearer",
+        secret: a.secret.trim(),
+      });
+      const adminAcc = withSecret.find((a) => (a.label || a.role) === bflaAdminLabel);
+      const admin = adminAcc ? toIdentity(adminAcc) : null;
+      const lessers = withSecret
+        .filter((a) => (a.label || a.role) !== bflaAdminLabel)
+        .map(toIdentity);
+      if (lessers.length < 1 && !bflaIncludeUnauth) {
+        throw new Error("Add a lesser identity, or enable the unauthenticated probe.");
+      }
+      const ops = [];
+      for (const o of bflaOps) {
+        if (!o.path.trim()) continue;
+        const method = (o.method || "GET").toUpperCase();
+        const op = { name: "", method, path: o.path.trim(), content_type: "application/json" };
+        if (!["GET", "HEAD"].includes(method) && (o.bodyText || "").trim()) {
+          try {
+            op.body = JSON.parse(o.bodyText);
+          } catch {
+            throw new Error(`Operation "${o.path.trim()}" has an invalid JSON body.`);
+          }
+        }
+        ops.push(op);
+      }
+      if (ops.length === 0) {
+        throw new Error("Add at least one privileged operation (a path).");
+      }
+      const res = await apiFetch("/shield/scan/bfla", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target,
+          authorized: consent,
+          environment,
+          admin,
+          lessers,
+          include_unauth: bflaIncludeUnauth,
+          allow_destructive: allowDestructive,
+          operations: ops,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error((data && data.detail) || `BFLA scan failed (HTTP ${res.status}).`);
+      }
+      setBflaResult(data);
+      setStepIndex(STEPS.length - 1);
+      setFurthest(STEPS.length - 1);
+    } catch (e) {
+      setScanError(e.message || "The BFLA scan could not be completed.");
+    } finally {
+      setScanning(false);
+      setScanKind(null);
+    }
+  }, [target, consent, environment, accounts, allowDestructive, bflaAdminLabel, bflaIncludeUnauth, bflaOps]);
+
   // Read an uploaded OpenAPI / Postman / HAR file and detect its kind.
   const onSpecFile = useCallback(async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -964,6 +1036,12 @@ export default function ShieldApp({ user }) {
     setPageOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
   const updatePageOp = (idx, patch) =>
     setPageOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
+
+  const addBflaOp = () => setBflaOps((o) => [...o, { method: "GET", path: "", bodyText: "" }]);
+  const removeBflaOp = (idx) =>
+    setBflaOps((o) => (o.length <= 1 ? o : o.filter((_, i) => i !== idx)));
+  const updateBflaOp = (idx, patch) =>
+    setBflaOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#04070f] via-[#061418] to-[#05070f] text-slate-200">
@@ -1422,6 +1500,74 @@ export default function ShieldApp({ user }) {
               </button>
             </div>
 
+            {/* Broken function level authorization (API5) — M10. Read-only safe; write ops gated. */}
+            <div
+              className="mb-4 rounded-lg p-3"
+              style={{ background: "rgba(99,102,241,0.05)", border: "1px solid rgba(99,102,241,0.22)" }}
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <UserCog size={14} className="text-indigo-300" />
+                <div>
+                  <div className="text-[12px] font-bold text-slate-200">Function-level authz (API5)</div>
+                  <div className="text-[11px] text-slate-500">
+                    Checks whether a lesser identity (and, optionally, an anonymous caller)
+                    can invoke admin-only functions. Pick which account is the admin
+                    baseline; every other account with a secret is treated as a lesser
+                    identity. GET/HEAD ops are read-only; write methods run only with
+                    destructive tests enabled on a non-production target.
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] text-slate-500">Admin baseline account (optional)</span>
+                  <select
+                    value={bflaAdminLabel}
+                    onChange={(e) => setBflaAdminLabel(e.target.value)}
+                    className="w-full rounded-lg px-2 py-2 text-sm text-slate-200"
+                    style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+                  >
+                    <option value="">None</option>
+                    {accounts.filter((a) => a.secret.trim()).map((a, i) => (
+                      <option key={i} value={a.label || a.role}>{a.label || a.role}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-end gap-2 pb-2 text-sm text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={bflaIncludeUnauth}
+                    onChange={(e) => setBflaIncludeUnauth(e.target.checked)}
+                    className="h-4 w-4 accent-indigo-500"
+                  />
+                  <span>Also probe unauthenticated</span>
+                </label>
+              </div>
+
+              <div className="space-y-3">
+                {bflaOps.map((op, i) => (
+                  <BflaOpRow
+                    key={i}
+                    op={op}
+                    index={i}
+                    allowDestructive={allowDestructive && environment !== "production"}
+                    onChange={(patch) => updateBflaOp(i, patch)}
+                    onRemove={() => removeBflaOp(i)}
+                    canRemove={bflaOps.length > 1}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={addBflaOp}
+                className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
+                style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+              >
+                <Plus size={13} /> Add privileged operation
+              </button>
+            </div>
+
             {/* Unrestricted resource consumption (API4) — M9. Staging only (bursts traffic). */}
             {environment !== "production" && (
               <div
@@ -1867,6 +2013,38 @@ export default function ShieldApp({ user }) {
                 )}
               </button>
             </div>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={runBflaScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  bflaOps.filter((o) => o.path.trim()).length < 1 ||
+                  (accounts.filter((a) => a.secret.trim() && (a.label || a.role) !== bflaAdminLabel).length < 1 &&
+                   !bflaIncludeUnauth)
+                }
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
+                style={{ color: "#a5b4fc", background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.4)" }}
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : bflaOps.filter((o) => o.path.trim()).length < 1 ? "Add a privileged operation (Scope & consent)"
+                  : (accounts.filter((a) => a.secret.trim() && (a.label || a.role) !== bflaAdminLabel).length < 1 && !bflaIncludeUnauth)
+                    ? "Add a lesser identity or enable the unauthenticated probe"
+                  : "Run the function-level authorization (API5) scan"
+                }
+              >
+                {scanning && scanKind === "bfla" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-300/40 border-t-indigo-300" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <UserCog size={17} /> Run function-level authz scan
+                  </>
+                )}
+              </button>
+            </div>
             {scanError && (
               <div className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-lg p-3 text-left text-xs text-red-300"
                    style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
@@ -1891,7 +2069,7 @@ export default function ShieldApp({ user }) {
         )}
 
         {current.id === "report" && (
-          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult && !resourceResult ? (
+          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult && !resourceResult && !bflaResult ? (
             <SectionCard className="text-center">
               <FileSearch size={30} className="mx-auto mb-3 text-slate-600" />
               <h2 className="mb-2 text-lg font-bold text-white">Findings & report</h2>
@@ -1920,6 +2098,9 @@ export default function ShieldApp({ user }) {
               )}
               {resourceResult && (
                 <ResourceReport result={resourceResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
+              )}
+              {bflaResult && (
+                <BflaReport result={bflaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
               )}
               {bolaResult && (
                 <BolaReport result={bolaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
@@ -2967,6 +3148,88 @@ function ResourceReport({ result, onRescan }) {
       filename="flasqo-shield-resource-report.json"
       emptyText="No resource-consumption gaps — endpoints were rate-limited and page sizes were capped."
       meta={meta} findingCard={ResourceFindingCard} onRescan={onRescan}
+    />
+  );
+}
+
+// ── Broken function level authorization (API5) ───────────────────────────────
+
+function BflaOpRow({ op, index, allowDestructive, onChange, onRemove, canRemove }) {
+  const isWrite = !["GET", "HEAD"].includes((op.method || "GET").toUpperCase());
+  return (
+    <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
+      <div className="flex gap-2">
+        <select
+          value={op.method || "GET"}
+          onChange={(e) => onChange({ method: e.target.value })}
+          className="rounded-lg px-2 py-2 text-sm text-slate-200"
+          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          aria-label="Method"
+        >
+          {["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].map((m) => (
+            <option key={m} value={m}>{m}</option>
+          ))}
+        </select>
+        <TextInput
+          value={op.path}
+          onChange={(e) => onChange({ path: e.target.value })}
+          placeholder="/admin/users"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </div>
+      {isWrite && (
+        <>
+          <div className="mt-2">
+            <span className="mb-1 block text-[11px] text-slate-500">Body for the write op (JSON, optional)</span>
+            <textarea value={op.bodyText} onChange={(e) => onChange({ bodyText: e.target.value })}
+              rows={2} spellCheck={false} placeholder={'{ "user_id": 1, "role": "admin" }'}
+              className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
+              style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }} />
+          </div>
+          {!allowDestructive && (
+            <p className="mt-1 text-[11px] text-amber-400/80">
+              Write method — runs only with destructive tests enabled on a staging target;
+              it executes a real admin action and is not undone.
+            </p>
+          )}
+        </>
+      )}
+    </OpRowShell>
+  );
+}
+
+function BflaFindingCard({ finding }) {
+  const ev = finding.evidence || {};
+  return (
+    <MoneyCardShell finding={finding}>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="rounded px-1.5 py-0.5 font-mono text-indigo-200/90"
+              style={{ background: "rgba(99,102,241,0.14)" }}>{ev.actor_label}</span>
+        {ev.object_match && <span className="text-slate-400">same data as the admin baseline</span>}
+      </div>
+      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
+           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="break-all text-indigo-200/90">{ev.request}</div>
+        <div className="text-slate-500">
+          {ev.admin_status ? `admin HTTP ${ev.admin_status} → ` : ""}actor ({ev.actor_label}) HTTP {ev.actor_status}
+        </div>
+        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+      </div>
+    </MoneyCardShell>
+  );
+}
+
+function BflaReport({ result, onRescan }) {
+  const tested = (result.operations_tested || []).length;
+  const n = (result.findings || []).length;
+  const meta = `${tested} operation${tested === 1 ? "" : "s"} tested · ${result.checks_passed}/${result.checks_total} gated · ${n} finding${n === 1 ? "" : "s"} · ${String(result.environment || "").toUpperCase()}`;
+  return (
+    <MoneyScanReport
+      result={result} title="Function-level authz scan (API5)" icon={UserCog}
+      filename="flasqo-shield-bfla-report.json"
+      emptyText="No function-level gaps — privileged operations rejected lesser and anonymous callers."
+      meta={meta} findingCard={BflaFindingCard} onRescan={onRescan}
     />
   );
 }

@@ -78,6 +78,10 @@ from shield_resource import (  # noqa: E402  — unrestricted resource consumpti
     _MAX_RATE_OPS as _RES_MAX_RATE_OPS, _MAX_PAGE_OPS as _RES_MAX_PAGE_OPS,
     _MAX_BURST as _RES_MAX_BURST,
 )
+from shield_bfla import (  # noqa: E402  — broken function level authorization (M10, API5)
+    PrivilegedOperation, BflaResult, run_bfla_scan,
+    _MAX_OPERATIONS as _BFLA_MAX_OPERATIONS, _MAX_LESSERS as _BFLA_MAX_LESSERS,
+)
 
 FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
 
@@ -1212,3 +1216,89 @@ async def run_resource_scan_endpoint(
         raise HTTPException(status_code=403, detail=str(e))
     except Exception:
         raise HTTPException(status_code=502, detail="The resource-consumption scan could not be completed.")
+
+
+# ── Broken function level authorization endpoint (M10, API5) ───────────────────
+# BFLA: a lesser identity invoking an admin-only function. Read-only privileged
+# operations (GET/HEAD) are safe and run in any environment; mutating privileged
+# operations EXECUTE a real admin action that cannot be cleaned up, so they run
+# only under allow_destructive AND non-production (the destructive BOLA gate).
+# Gate: auth → rate → authorized → at least one op + one actor (lesser/unauth) →
+# SSRF → live ownership → run_bfla_scan.
+
+class BflaOperationIn(BaseModel):
+    name: str = Field("", max_length=120)
+    method: str = "GET"
+    path: str                                          # e.g. "/admin/users"
+    body: Optional[Any] = None                         # JSON body for a mutating op
+    content_type: str = "application/json"
+
+
+class BflaScanRequest(BaseModel):
+    target: str
+    authorized: bool = False
+    environment: str = "staging"
+    admin: Optional[BolaIdentityIn] = None             # optional privileged baseline
+    lessers: List[BolaIdentityIn] = []                 # low-privilege identities
+    include_unauth: bool = True
+    allow_destructive: bool = False                    # enable mutating privileged ops
+    operations: List[BflaOperationIn]
+
+
+@shield_router.post("/scan/bfla", response_model=BflaResult)
+async def run_bfla_scan_endpoint(
+    payload: BflaScanRequest,
+    username: str = Depends(verify_token),
+    _rl: None = Depends(_rate_limit),
+):
+    """Run a broken-function-level-authorization (API5) scan against a target the caller owns."""
+    if not payload.authorized:
+        raise HTTPException(status_code=403,
+                            detail="You must confirm you are authorized to scan this target.")
+    if not payload.operations:
+        raise HTTPException(status_code=400, detail="At least one privileged operation is required.")
+    has_lesser = any((l.secret or "").strip() for l in payload.lessers)
+    if not has_lesser and not payload.include_unauth:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide at least one lesser identity, or enable the unauthenticated probe.",
+        )
+
+    try:
+        origin, host = validate_target_host(payload.target)
+    except TargetRejected as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    verified, _method = await verify_ownership(username, origin, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
+
+    admin = (
+        Identity(label=payload.admin.label, auth_type=payload.admin.auth_type,
+                 secret=payload.admin.secret, header_name=payload.admin.header_name,
+                 username=payload.admin.username)
+        if payload.admin and (payload.admin.secret or "").strip() else None
+    )
+    lessers = [
+        Identity(label=l.label, auth_type=l.auth_type, secret=l.secret,
+                 header_name=l.header_name, username=l.username)
+        for l in payload.lessers[:_BFLA_MAX_LESSERS] if (l.secret or "").strip()
+    ]
+    operations = [
+        PrivilegedOperation(name=o.name, method=o.method, path=o.path,
+                            body=o.body, content_type=o.content_type)
+        for o in payload.operations[:_BFLA_MAX_OPERATIONS]
+    ]
+    try:
+        return await run_bfla_scan(
+            origin, admin, lessers, operations,
+            include_unauth=payload.include_unauth,
+            # Mutating privileged ops execute real admin actions: opt-in, non-production only.
+            allow_mutation=(payload.allow_destructive and payload.environment.lower() != "production"),
+            environment=payload.environment,
+        )
+    except Exception:
+        raise HTTPException(status_code=502, detail="The BFLA scan could not be completed.")
