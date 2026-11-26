@@ -1098,7 +1098,7 @@ function VibeTestingApp({ user, onLogout }) {
               <Loader2 size={32} className="animate-spin text-fuchsia-400" />
               <p className="text-gray-400 text-sm">
                 {activeMode === 'crawl' && (jsRendering ? 'Crawling with Playwright (headless)...' : 'Crawling web app...')}
-                {activeMode === 'screenshot' && 'Analyzing screenshot with GPT-4o...'}
+                {activeMode === 'screenshot' && 'Analyzing screenshot with AI...'}
                 {activeMode === 'code' && 'Analyzing codebase...'}
                 {activeMode === 'apk' && 'Parsing APK manifest...'}
                 {activeMode === 'visual' && (visualSubMode === 'baseline'

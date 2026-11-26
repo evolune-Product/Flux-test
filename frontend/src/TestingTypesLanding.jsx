@@ -41,14 +41,14 @@ function TestingTypesLanding({ user, onLogout }) {
       id: "fullsend",
       title: "FullSend — URL Scan",
       description:
-        "Drop any URL. Get a full app health report in under 60 seconds. Playwright crawls every page, then smoke, AI functional, visual, security, and performance tests run in parallel. GPT-4 writes the report. No config.",
+        "Drop any URL. Get a full app health report in under 60 seconds. Playwright crawls every page, then smoke, AI functional, visual, security, and performance tests run in parallel. AI writes the report. No config.",
       icon: Globe,
       gradient: "from-violet-600 via-fuchsia-600 to-pink-600",
       features: [
         "Zero Config — Just a URL",
         "Playwright Headless Crawl",
         "5 Test Suites in Parallel",
-        "GPT-4 Unified Report",
+        "AI Unified Report",
         "Public Shareable Link",
       ],
       route: "/fullsend",
@@ -236,7 +236,7 @@ function TestingTypesLanding({ user, onLogout }) {
       icon: Sparkles,
       gradient: "from-fuchsia-600 via-violet-600 to-indigo-600",
       features: [
-        "Web App Crawler + GPT-4o",
+        "Web App Crawler + AI",
         "Screenshot UI Analysis",
         "ZIP/Source Code Upload",
         "APK Manifest Analysis",

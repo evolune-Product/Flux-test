@@ -168,7 +168,7 @@ ${analysis.next_steps?.map((s, i) => `${i + 1}. ${s}`).join('\n') || 'None'}
                 </span>
               </div>
               <p className="text-sm text-gray-600 mt-1">
-                Professional engineering analysis powered by GPT-4
+                Professional engineering analysis powered by AI
               </p>
             </div>
           </div>

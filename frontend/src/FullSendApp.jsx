@@ -36,7 +36,7 @@ const PHASES = [
     label: "Functional",
     color: "#6366f1",
     glow: "#6366f140",
-    desc: "GPT-4 test cases",
+    desc: "AI test cases",
   },
   {
     key: "visual",
@@ -72,7 +72,7 @@ const ALL_CARDS = [
     label: "AI Report",
     color: "#a855f7",
     glow: "#a855f740",
-    desc: "GPT-4 synthesis",
+    desc: "AI synthesis",
   },
 ];
 
@@ -866,7 +866,7 @@ export default function FullSendApp({ user, onLogout }) {
                 }}
               >
                 <Sparkles size={11} style={{ color: "#a78bfa" }} />
-                Zero Config · 5 Parallel Suites · GPT-4 Report
+                Zero Config · 5 Parallel Suites · AI Report
               </div>
 
               {/* Title */}

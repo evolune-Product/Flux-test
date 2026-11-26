@@ -372,7 +372,7 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                 <span className="text-sm font-bold text-slate-200">AI Generate from Description</span>
                 <span className="text-xs font-mono px-2 py-0.5 rounded-full ml-auto"
                   style={{ background: 'rgba(168,85,247,0.12)', color: '#c084fc', border: '1px solid rgba(168,85,247,0.25)' }}>
-                  GPT-4
+                  AI
                 </span>
               </div>
               <div className="p-4 flex gap-2">

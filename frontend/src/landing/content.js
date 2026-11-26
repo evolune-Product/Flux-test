@@ -276,7 +276,7 @@ export const PIPELINE_STAGES = [
     color: "#06b6d4",
     dim: "rgba(6,182,212,0.10)",
     items: [
-      { text: "Root Cause Analysis", sub: "GPT-4 failure diagnosis" },
+      { text: "Root Cause Analysis", sub: "AI failure diagnosis" },
       { text: "Natural Language", sub: "describe → test cases" },
       { text: "Predictive AI", sub: "pattern-based forecasting" },
       { text: "Auto Assertions", sub: "AI-generated validations" },

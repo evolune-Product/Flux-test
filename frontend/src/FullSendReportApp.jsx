@@ -467,7 +467,7 @@ export default function FullSendReportApp({ token }) {
             style={{ background: 'rgba(124,58,237,0.06)' }}>
             <div className="flex items-center gap-2 mb-3">
               <Sparkles size={15} className="text-purple-400" />
-              <span className="text-purple-300/80 text-xs font-semibold uppercase tracking-wide">GPT-4 Executive Summary</span>
+              <span className="text-purple-300/80 text-xs font-semibold uppercase tracking-wide">AI Executive Summary</span>
             </div>
             <p className="text-white/80 text-sm leading-relaxed">{executive_summary}</p>
           </div>
