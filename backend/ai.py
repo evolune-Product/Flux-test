@@ -157,6 +157,43 @@ def _extract_json(text: str) -> Any:
 
 # ── Provider calls ─────────────────────────────────────────────────────────────
 
+_DATA_URL_RE = re.compile(r"^data:([^;]+);base64,(.*)$", re.DOTALL)
+
+
+def _to_anthropic_content(content: Any) -> Any:
+    """Convert OpenAI-style message content to Anthropic blocks.
+
+    A plain string is returned unchanged. A list of OpenAI parts
+    ({"type":"text",...} / {"type":"image_url","image_url":{"url":...}}) is
+    converted to Anthropic content blocks, so multimodal (vision) calls written
+    for the OpenAI client work on Claude too. Base64 `data:` URLs become base64
+    image blocks; http(s) URLs become url image blocks.
+    """
+    if not isinstance(content, list):
+        return content
+    blocks: List[Dict[str, Any]] = []
+    for part in content:
+        if not isinstance(part, dict):
+            blocks.append({"type": "text", "text": str(part)})
+            continue
+        ptype = part.get("type")
+        if ptype == "text":
+            blocks.append({"type": "text", "text": part.get("text", "")})
+        elif ptype == "image_url":
+            url = (part.get("image_url") or {}).get("url", "")
+            m = _DATA_URL_RE.match(url or "")
+            if m:
+                blocks.append({"type": "image", "source": {
+                    "type": "base64", "media_type": m.group(1), "data": m.group(2)}})
+            elif url:
+                blocks.append({"type": "image", "source": {"type": "url", "url": url}})
+        elif ptype == "image":
+            blocks.append(part)  # already an Anthropic image block
+        else:
+            blocks.append({"type": "text", "text": str(part.get("text", part))})
+    return blocks
+
+
 def _anthropic_chat(model: str, system: Optional[str], convo: List[Dict[str, str]],
                     max_tokens: int, as_json: bool) -> str:
     client = _get_anthropic()
@@ -165,6 +202,8 @@ def _anthropic_chat(model: str, system: Optional[str], convo: List[Dict[str, str
     sys_text = system or ""
     if as_json:
         sys_text = (sys_text + "\n\nRespond with ONLY valid JSON — no prose, no code fences.").strip()
+    convo = [{"role": m.get("role", "user"),
+              "content": _to_anthropic_content(m.get("content", ""))} for m in convo]
     kwargs: Dict[str, Any] = {"model": model, "max_tokens": max_tokens, "messages": convo}
     if sys_text:
         kwargs["system"] = sys_text

@@ -26,13 +26,14 @@ try:
 except ImportError:
     HAS_HTTPX = False
 
+# AI provider — routed through the central ai.py layer (Anthropic Claude primary,
+# OpenAI fallback). Every vibe call is a scenario-generation task (text or vision),
+# so all use the bulk tier — a drop-in for the old
+# `openai_client.chat.completions.create(...)` call shape, vision included.
 try:
-    import openai
-    HAS_OPENAI = bool(os.environ.get("OPENAI_API_KEY"))
-    if HAS_OPENAI:
-        openai_client = openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    else:
-        openai_client = None
+    import ai
+    HAS_OPENAI = ai.has_provider()
+    openai_client = ai.openai_compat(tier="bulk") if HAS_OPENAI else None
 except ImportError:
     HAS_OPENAI = False
     openai_client = None
@@ -715,7 +716,7 @@ class ScreenshotAnalyzer:
         if not HAS_OPENAI or not openai_client:
             raise HTTPException(
                 status_code=503,
-                detail="Screenshot analysis requires an OpenAI API key. Set OPENAI_API_KEY environment variable."
+                detail="Screenshot analysis requires an AI provider to be configured."
             )
 
         b64 = base64.b64encode(image_bytes).decode()
@@ -879,7 +880,7 @@ class CodeAnalyzer:
         if not HAS_OPENAI or not openai_client:
             raise HTTPException(
                 status_code=503,
-                detail="Code analysis requires an OpenAI API key. Set OPENAI_API_KEY environment variable."
+                detail="Code analysis requires an AI provider to be configured."
             )
 
         codebase_summary, routes, components, file_count = self.read_zip(zip_bytes)
@@ -1267,7 +1268,7 @@ class VisualRegressionTester:
                                current_b64: str) -> Tuple[str, str, List[VisualChange], bool]:
         """GPT-4o vision comparison."""
         if not HAS_OPENAI or not openai_client:
-            return "warning", "AI comparison unavailable (no OpenAI key)", [], True
+            return "warning", "AI comparison unavailable (no AI provider configured)", [], True
 
         prompt = """You are a visual regression testing expert. Compare these two UI screenshots:
 - Image 1: BASELINE (before deployment)
