@@ -1,5 +1,3 @@
-import { Search, Brain, Eye, Shield, Users, FileText } from "lucide-react";
-
 export const METHOD_STYLES = {
   GET: {
     badge: "bg-blue-500/20 text-blue-300 border-blue-500/40",
@@ -335,47 +333,49 @@ export const FAQ_ITEMS = [
   },
 ];
 
+// "Why Flasqo" bento cards. Each card's product preview is rendered by
+// landing/WhyFlasqo.jsx, keyed on `id`. `size: "large"` spans half the row.
 export const DIFFERENTIATORS = [
   {
-    title: "Zero-Config Setup",
+    id: "discovery",
+    size: "large",
+    title: "Paste a URL. Get a test suite.",
     description:
-      "Just paste your API URL - auto-discovery finds all endpoints, detects auth, and generates tests automatically",
-    icon: Search,
-    gradient: "from-emerald-500 to-teal-600",
+      "Auto-discovery finds your endpoints, detects how they authenticate and generates the tests. No config files, no collection to build first.",
   },
   {
-    title: "90% Less Manual Work",
+    id: "shield",
+    size: "large",
+    title: "The full OWASP API Top 10, with proof.",
     description:
-      "AI generates comprehensive test suites in seconds - what took hours now takes minutes",
-    icon: Brain,
-    gradient: "from-blue-500 to-cyan-600",
+      "Flasqo Shield attacks your API as two real users, so it catches the broken-authorization and money-flow bugs that header scanners miss. Every finding comes with evidence.",
   },
   {
-    title: "Live Progress Streaming",
+    id: "ai",
+    size: "small",
+    title: "Tests written for you",
     description:
-      "Watch every request and response in real-time with SSE streaming - no more waiting blindly",
-    icon: Eye,
-    gradient: "from-cyan-500 to-blue-600",
+      "AI drafts the happy-path, negative and edge-case tests for each endpoint in seconds.",
   },
   {
-    title: "Enterprise Security",
+    id: "live",
+    size: "small",
+    title: "Watch runs as they happen",
     description:
-      "Google & GitHub OAuth, JWT sessions, encrypted storage - your tests and data are protected",
-    icon: Shield,
-    gradient: "from-blue-500 to-indigo-600",
+      "Every request and response streams to your screen while the run is still going.",
   },
   {
-    title: "Built-in Collaboration",
+    id: "teams",
+    size: "small",
+    title: "One suite, whole team",
     description:
-      "Create teams, invite members, share test suites - perfect for agile development teams",
-    icon: Users,
-    gradient: "from-orange-500 to-red-600",
+      "Create a team, invite members and work from the same test suites.",
   },
   {
-    title: "Stakeholder-Ready Reports",
+    id: "reports",
+    size: "small",
+    title: "Reports you can hand over",
     description:
-      "Export professional PDF reports with charts and metrics - impress clients and managers",
-    icon: FileText,
-    gradient: "from-green-500 to-emerald-600",
+      "Export a PDF with pass rates, timings and failures, or send a share link.",
   },
 ];

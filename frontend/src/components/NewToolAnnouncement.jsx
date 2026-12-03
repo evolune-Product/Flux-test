@@ -1,10 +1,10 @@
 import React from "react";
-import { ShieldCheck, ArrowUpRight, Sparkles } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
 /**
  * NewToolAnnouncement
  * ────────────────────────────────────────────────────────────────────────────
- * Reusable animated "new tool — check it out" banner.
+ * Reusable "new tool — check it out" banner.
  * Rendered on BOTH the public landing page and the authenticated tool hub,
  * so it is a single source of truth for the Shield launch announcement.
  *
@@ -17,8 +17,11 @@ import { ShieldCheck, ArrowUpRight, Sparkles } from "lucide-react";
  *    origin.
  *  - No dangerouslySetInnerHTML; every string is rendered as text.
  *
- * All animation is self-contained (scoped <style>) so the component looks
- * identical wherever it is dropped in, with no dependency on parent CSS.
+ * Deliberately flat: one accent colour, no icon tile, no looping animation.
+ * Styling is Tailwind-only so the component looks identical wherever it is
+ * dropped in, with no dependency on parent CSS.
+ *
+ * @param {string}  [props.meta]       Small monospace facts line under the tagline.
  *
  * @param {object}   props
  * @param {string}   props.href        Same-origin path to open (e.g. "/shield").
@@ -37,7 +40,8 @@ export default function NewToolAnnouncement({
   eyebrow = "NEW · CYBER SECURITY",
   title = "Flasqo Shield",
   tagline =
-    "AI-driven API security testing that finds the authorization and money-flow bugs scanners miss — every finding proven.",
+    "AI-driven API security testing that finds the authorization and money-flow bugs scanners miss. Every finding proven.",
+  meta = "OWASP API1–API10 · multi-identity · proof-backed findings",
   ctaLabel = "Check it out",
   onLaunch,
   onActivate,
@@ -73,120 +77,34 @@ export default function NewToolAnnouncement({
         type="button"
         onClick={open}
         aria-label={`${title} — ${ctaLabel}`}
-        className="group relative block w-full overflow-hidden rounded-2xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
-        style={{
-          border: "1px solid rgba(45,212,191,0.28)",
-          background:
-            "linear-gradient(110deg, rgba(8,15,25,0.95) 0%, rgba(7,20,22,0.92) 45%, rgba(10,12,24,0.95) 100%)",
-          boxShadow: "0 10px 40px rgba(0,0,0,0.45)",
-        }}
+        className="group block w-full rounded-2xl border border-white/10 bg-slate-900/60 text-left transition-colors duration-200 hover:border-blue-400/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70"
       >
-        {/* Animated sweep */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-70"
-          style={{
-            background:
-              "linear-gradient(90deg, transparent, rgba(34,211,238,0.10), transparent)",
-            backgroundSize: "200% 100%",
-            animation: "shieldSweep 3.2s linear infinite",
-          }}
-        />
-        {/* Scanline grid */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.12]"
-          style={{
-            backgroundImage:
-              "linear-gradient(rgba(45,212,191,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(45,212,191,0.5) 1px, transparent 1px)",
-            backgroundSize: "34px 34px",
-          }}
-        />
-        {/* Top accent */}
-        <span
-          aria-hidden="true"
-          className="absolute left-0 right-0 top-0 h-[2px]"
-          style={{
-            background:
-              "linear-gradient(90deg,#06b6d4,#22d3ee,#10b981,#06b6d4)",
-            backgroundSize: "300% 100%",
-            animation: "shieldAccent 3s linear infinite",
-          }}
-        />
-
-        <div className="relative flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-start gap-4">
-            {/* Pulsing shield mark */}
-            <div className="relative flex-shrink-0">
-              <span
-                aria-hidden="true"
-                className="absolute -inset-2 rounded-xl blur-md"
-                style={{
-                  background:
-                    "linear-gradient(135deg, rgba(6,182,212,0.6), rgba(16,185,129,0.4))",
-                  animation: "shieldPulse 2.6s ease-in-out infinite",
-                }}
-              />
-              <div
-                className="relative flex h-12 w-12 items-center justify-center rounded-xl"
-                style={{
-                  background:
-                    "linear-gradient(135deg,#0e7490,#0f766e)",
-                  border: "1px solid rgba(45,212,191,0.4)",
-                }}
-              >
-                <ShieldCheck size={24} className="text-cyan-200" />
-              </div>
-            </div>
-
-            <div className="min-w-0">
-              <div className="mb-1 flex items-center gap-2">
-                <Sparkles size={12} className="text-cyan-300" />
-                <span className="text-[11px] font-black uppercase tracking-[0.18em] text-cyan-300">
-                  {eyebrow}
-                </span>
-              </div>
-              <h3 className="text-lg font-bold leading-tight text-white sm:text-xl">
+        <div className="flex flex-col items-start gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="rounded-md border border-blue-400/30 bg-blue-500/10 px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-blue-300">
+                {eyebrow}
+              </span>
+              <h3 className="text-lg font-semibold leading-tight text-white">
                 {title}
               </h3>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-300/90">
-                {tagline}
-              </p>
             </div>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-gray-400">
+              {tagline}
+            </p>
+            {meta && (
+              <p className="mt-1.5 font-mono text-[11px] text-slate-500">
+                {meta}
+              </p>
+            )}
           </div>
 
-          {/* CTA */}
-          <div className="flex-shrink-0">
-            <span
-              className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-slate-950 transition-transform duration-200 group-hover:scale-[1.03]"
-              style={{
-                background: "linear-gradient(90deg,#22d3ee,#2dd4bf)",
-                boxShadow: "0 0 20px rgba(34,211,238,0.35)",
-              }}
-            >
-              {ctaLabel}
-              <ArrowUpRight
-                size={16}
-                className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              />
-            </span>
-          </div>
+          {/* CTA — outlined, so it does not compete with the nav's primary button */}
+          <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 group-hover:border-blue-400/60 group-hover:text-blue-200">
+            {ctaLabel}
+            <ArrowUpRight size={15} />
+          </span>
         </div>
-
-        <style>{`
-          @keyframes shieldSweep {
-            0%   { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
-          }
-          @keyframes shieldAccent {
-            0%   { background-position: 0% 50%; }
-            100% { background-position: 300% 50%; }
-          }
-          @keyframes shieldPulse {
-            0%, 100% { opacity: 0.45; transform: scale(1); }
-            50%      { opacity: 0.8;  transform: scale(1.08); }
-          }
-        `}</style>
       </button>
     </div>
   );

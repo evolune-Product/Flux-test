@@ -31,7 +31,7 @@ import {
   FaqSection,
   TypewriterSnippet,
 } from "./landing/LandingSections";
-import { DIFFERENTIATORS } from "./landing/content";
+import { WhyFlasqo } from "./landing/WhyFlasqo";
 
 const LandingPage = ({ onLoginSuccess, authError }) => {
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -108,7 +108,6 @@ const LandingPage = ({ onLoginSuccess, authError }) => {
     return () => clearInterval(timer);
   }, []);
 
-  const differentiators = DIFFERENTIATORS;
 
   const handleGetStarted = (mode = "signup") => {
     setAuthMode(mode);
@@ -212,136 +211,75 @@ const LandingPage = ({ onLoginSuccess, authError }) => {
         <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl animate-pulse delay-500"></div>
       </div>
 
-      {/* ── Dynamic Island Navigation ── */}
-      <nav
-  className="fixed top-0 left-0 right-0 z-50 w-full bg-slate-950/70 backdrop-blur-xl border-b border-white/[0.06] px-6 py-4 flex justify-center"
->
-  {/* Outer ambient glow — matches your custom branding atmosphere */}
-  <div
-    className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[60px] bg-blue-600/10 blur-3xl rounded-full pointer-events-none"
-  />
+      {/* ── Navigation — flat bar, single accent ── */}
+      <nav className="fixed top-0 left-0 right-0 z-50 w-full bg-slate-950/80 backdrop-blur-xl border-b border-white/10 px-4 sm:px-6 py-3 flex justify-center">
+        <div className="w-full max-w-7xl flex items-center justify-between gap-4">
+          {/* Logo */}
+          <div className="flex items-center gap-2.5 flex-shrink-0">
+            <img
+              src="/flasqo-logo.png"
+              alt="Flasqo"
+              className="mix-blend-screen"
+              style={{
+                height: "56px",
+                width: "auto",
+                objectFit: "contain",
+                transform: "scale(1.5)",
+                transformOrigin: "center center",
+              }}
+            />
+            {/* The logo already spells the name; drop the wordmark on phones so the buttons fit */}
+            <div className="hidden sm:block">
+              <div className="text-[17px] font-bold leading-none text-white">
+                Flasqo
+              </div>
+              <div className="mt-1 text-[10px] font-medium tracking-wide text-gray-500">
+                by EvoluneEdgeTech
+              </div>
+            </div>
+          </div>
 
-  {/* Standard full-width header block layout */}
-  <div className="w-full max-w-7xl flex items-center justify-between gap-4 relative z-10">
-    
-    {/* ── Logo & Meta Row (Permanently Configured Layout) ── */}
-    <div
-      className="flex items-center gap-2.5 flex-shrink-0 cursor-pointer group"
-    >
-      <div className="relative">
-        <div
-          className="absolute -inset-[6px] rounded-full border border-blue-500/20"
-          style={{ animation: "logoOrbit 12s linear infinite" }}
-        >
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-gradient-to-r from-blue-400 to-cyan-400 rounded-full" />
+          {/* Links */}
+          <div className="hidden md:flex items-center gap-7 flex-shrink-0">
+            {[
+              { href: "#features", label: "Features" },
+              { href: "#why-us", label: "Why Us" },
+              { href: "#testimonials", label: "Testimonials" },
+              { href: "#pricing", label: "Pricing" },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="text-sm font-medium text-slate-400 whitespace-nowrap transition-colors duration-200 hover:text-white"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+
+          {/* Actions */}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              onClick={() => handleGetStarted("login")}
+              className="whitespace-nowrap px-4 py-2 rounded-lg text-sm font-semibold text-slate-300 transition-colors duration-200 hover:text-white"
+            >
+              Login
+            </button>
+            <button
+              onClick={() => handleGetStarted("signup")}
+              className="whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-500 text-sm font-semibold text-white transition-colors duration-200 hover:bg-blue-400"
+            >
+              Get Started
+              <ArrowRight size={14} />
+            </button>
+          </div>
         </div>
-        <img
-          src="/flasqo-logo.png"
-          alt="Flasqo"
-          className="mix-blend-screen"
-          style={{
-            height: "56px",
-            width: "auto",
-            objectFit: "contain",
-            transform: "scale(1.5)",
-            transformOrigin: "center center",
-          }}
-        />
-      </div>
-
-      <div>
-        <div
-          className="font-bold bg-gradient-to-r from-blue-300 via-cyan-300 to-blue-200 bg-clip-text text-transparent leading-none"
-          style={{
-            fontSize: "17px",
-            backgroundSize: "200% 200%",
-            animation: "navGradientShift 4s ease-in-out infinite",
-          }}
-        >
-          Flasqo
-        </div>
-        <div
-          className="text-[10px] text-gray-500 flex items-center gap-1 mt-1 font-medium tracking-wide"
-        >
-          by EvoluneEdgeTech
-          <span
-            className="inline-block w-1 h-1 bg-green-400 rounded-full flex-shrink-0"
-            style={{ animation: "navPulse 2s ease-in-out infinite" }}
-          />
-        </div>
-      </div>
-    </div>
-
-    {/* ── Navigation Links (Always Visible on Desktop Layouts) ── */}
-    <div className="hidden md:flex items-center gap-2 flex-shrink-0">
-      {[
-        { href: "#features", label: "Features" },
-        { href: "#why-us", label: "Why Us" },
-        { href: "#testimonials", label: "Testimonials" },
-        { href: "#pricing", label: "Pricing" },
-      ].map((item) => (
-        <a
-          key={item.href}
-          href={item.href}
-          className="relative px-4 py-2 rounded-full text-slate-400 hover:text-white text-sm font-semibold whitespace-nowrap transition-all duration-200 hover:bg-white/5"
-        >
-          {item.label}
-        </a>
-      ))}
-    </div>
-
-    {/* ── Action Buttons Container Cluster ── */}
-    <div className="flex items-center gap-3 flex-shrink-0">
-      {/* Login */}
-      <button
-        onClick={() => handleGetStarted("login")}
-        className="whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 border border-white/10 hover:border-white/20 hover:bg-white/5 transition-all duration-200"
-      >
-        Login
-      </button>
-      
-      {/* Get Started */}
-      <button
-        onClick={() => handleGetStarted("signup")}
-        className="group relative whitespace-nowrap px-5 py-2 rounded-xl text-sm font-bold text-white overflow-hidden hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
-        style={{
-          background: "linear-gradient(135deg, #2563eb, #0891b2)",
-          boxShadow: "0 4px 14px rgba(37,99,235,0.25)",
-        }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
-        <span className="relative flex items-center gap-1.5">
-          Get Started
-          <ArrowRight
-            size={14}
-            className="group-hover:translate-x-0.5 transition-transform"
-          />
-        </span>
-      </button>
-    </div>
-
-  </div>
-
-  <style>{`
-    @keyframes logoOrbit {
-      from { transform: rotate(0deg);   }
-      to   { transform: rotate(360deg); }
-    }
-    @keyframes navGradientShift {
-      0%, 100% { background-position: 0% 50%;   }
-      50%      { background-position: 100% 50%; }
-    }
-    @keyframes navPulse {
-      0%, 100% { opacity: 1; transform: scale(1);   }
-      50%      { opacity: 0.5; transform: scale(1.3); }
-    }
-  `}</style>
-</nav>
+      </nav>
 
       {/* New tool announcement — Flasqo Shield (above the hero).
           Logged-out visitors can't reach the auth-gated /shield route, so the
           CTA opens the signup modal as a conversion funnel instead. */}
-      <section className="relative z-20 pt-28 pb-0">
+      <section className="relative z-20 pt-24 pb-0">
         <NewToolAnnouncement
           href="/shield"
           ctaLabel="Get started"
@@ -1185,103 +1123,8 @@ const LandingPage = ({ onLoginSuccess, authError }) => {
         <PipelineDiagram />
       </div>
 
-      {/* Why Choose Us - Creative Hexagon Design */}
-      <section
-        id="why-us"
-        className="relative z-10 max-w-6xl mx-auto px-6 py-10 overflow-hidden"
-      >
-        {/* Background decoration */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] border border-white/5 rounded-full" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] border border-white/5 rounded-full" />
-          <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[200px] h-[200px] border border-blue-500/10 rounded-full"
-            style={{ animation: "spin 30s linear infinite" }}
-          />
-        </div>
-
-        {/* Header */}
-        <div className="relative text-center mb-8">
-          <h2 className="text-4xl md:text-5xl font-bold mb-3">
-            <span className="text-white">Why Choose </span>
-            <span className="bg-gradient-to-r from-green-400 via-cyan-400 to-blue-400 bg-clip-text text-transparent">
-              Flasqo?
-            </span>
-          </h2>
-          <p className="text-gray-400 max-w-xl mx-auto text-sm">
-            What makes us different from other API testing platforms
-          </p>
-        </div>
-
-        {/* Creative Grid - 3 columns with staggered layout */}
-        <div className="relative grid grid-cols-2 md:grid-cols-3 gap-4">
-          {differentiators.map((item, index) => {
-            const Icon = item.icon;
-            const isMiddle = index % 3 === 1;
-            return (
-              <div
-                key={index}
-                className={`group relative ${isMiddle ? "md:translate-y-8" : ""}`}
-                style={{
-                  animation: `fadeSlideUp 0.5s ease-out ${index * 0.1}s both`,
-                }}
-              >
-                {/* Card */}
-                <div className="relative bg-slate-900/60 backdrop-blur-xl rounded-2xl p-5 border border-white/10 group-hover:border-white/30 transition-all duration-300 group-hover:scale-105 overflow-hidden">
-                  {/* Glow on hover */}
-                  <div
-                    className={`absolute -inset-1 bg-gradient-to-r ${item.gradient} rounded-2xl opacity-0 group-hover:opacity-20 blur-xl transition-all duration-500`}
-                  />
-
-                  {/* Top accent line */}
-                  <div
-                    className={`absolute top-0 left-4 right-4 h-0.5 bg-gradient-to-r ${item.gradient} rounded-full transform scale-x-0 group-hover:scale-x-100 transition-transform duration-500`}
-                  />
-
-                  {/* Content */}
-                  <div className="relative">
-                    {/* Icon orb */}
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="relative">
-                        <div
-                          className={`absolute inset-0 bg-gradient-to-r ${item.gradient} rounded-xl blur-md opacity-40 group-hover:opacity-60 transition-opacity`}
-                        />
-                        <div
-                          className={`relative w-11 h-11 bg-gradient-to-br ${item.gradient} rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}
-                        >
-                          <Icon size={22} className="text-white" />
-                        </div>
-                      </div>
-                      <h3
-                        className={`text-sm font-bold bg-gradient-to-r ${item.gradient} bg-clip-text text-transparent`}
-                      >
-                        {item.title}
-                      </h3>
-                    </div>
-
-                    {/* Description */}
-                    <p className="text-xs text-gray-500 group-hover:text-gray-400 transition-colors leading-relaxed line-clamp-2">
-                      {item.description}
-                    </p>
-                  </div>
-
-                  {/* Corner decoration */}
-                  <div
-                    className={`absolute bottom-2 right-2 w-8 h-8 border-r border-b ${item.gradient.includes("green") ? "border-green-500/20" : "border-blue-500/20"} rounded-br-xl opacity-0 group-hover:opacity-100 transition-opacity`}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <style>{`
-          @keyframes fadeSlideUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-        `}</style>
-      </section>
+      {/* Why Choose Us - bento grid with product previews */}
+      <WhyFlasqo />
 
       {/* ── Comparison Matrix ── */}
       <ComparisonMatrix />
