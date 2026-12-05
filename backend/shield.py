@@ -514,7 +514,11 @@ class MisconfigScanner:
 
 # ── Router ─────────────────────────────────────────────────────────────────────
 
-shield_router = APIRouter()
+# Scan results are recorded for consolidated reports by the router's route class
+# (see shield_report.py); the scan endpoints themselves stay unaware of it.
+from shield_report import ScanRecordingRoute  # noqa: E402
+
+shield_router = APIRouter(route_class=ScanRecordingRoute)
 
 # ── Per-IP rate limit (in-memory sliding window) ───────────────────────────────
 # Implemented as a FastAPI dependency rather than a slowapi decorator: the

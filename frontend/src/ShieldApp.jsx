@@ -8,6 +8,7 @@ import {
 // attached automatically and never hardcoded.
 import { apiFetch } from "./lib/api.js";
 import ModuleLayout from "./components/ModuleLayout.jsx";
+import ShieldFullReportPanel from "./components/ShieldFullReportPanel.jsx";
 
 /*
  * ShieldApp — Flasqo Shield (M1 shell + M2 engine)
@@ -2616,6 +2617,23 @@ export default function ShieldApp({ user, onLogout }) {
             </SectionCard>
           ) : (
             <div className="space-y-6">
+              {/* One consolidated, shareable report built from the scans below */}
+              <ShieldFullReportPanel
+                scans={[
+                  { label: "API1 BOLA / IDOR", result: bolaResult },
+                  { label: "API2 Broken authentication", result: authResult },
+                  { label: "API3 Mass assignment", result: massResult },
+                  { label: "API4 Resource consumption", result: resourceResult },
+                  { label: "API5 Function-level authorization", result: bflaResult },
+                  { label: "API6 Race / double-spend", result: moneyResult },
+                  { label: "API6 Amount tampering", result: amountResult },
+                  { label: "API6 Idempotency replay", result: idemResult },
+                  { label: "API7 SSRF", result: ssrfResult },
+                  { label: "API8 Security misconfiguration", result: result },
+                  { label: "API9 Inventory management", result: inventoryResult },
+                  { label: "API10 Unsafe consumption", result: consumeResult },
+                ]}
+              />
               {moneyResult && (
                 <MoneyReport result={moneyResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
               )}

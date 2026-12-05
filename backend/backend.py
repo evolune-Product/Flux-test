@@ -7040,6 +7040,13 @@ try:
 except ImportError:
     pass  # Feature disabled if module missing
 
+# Shield consolidated reports (share link + PDF/CSV/JSON export, stateful)
+try:
+    from shield_report import report_router
+    app.include_router(report_router, prefix="/shield/reports", tags=["Shield-Reports"])
+except ImportError:
+    pass  # Feature disabled if module missing
+
 # Create built-in local user for desktop mode
 ensure_local_user()
 

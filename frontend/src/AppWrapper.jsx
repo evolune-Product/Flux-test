@@ -38,6 +38,9 @@ const ProductionGateApp    = lazy(() => import("./ProductionGateApp.jsx"));
 const CITriggerApp         = lazy(() => import("./CITriggerApp.jsx"));
 // SHIELD: API security tester (new tab, lazy-loaded like every other module)
 const ShieldApp            = lazy(() => import("./ShieldApp.jsx"));
+// SHIELD: consolidated report (owner page) and its public share-link page
+const ShieldReportApp      = lazy(() => import("./ShieldReportApp.jsx"));
+const SharedShieldReportApp = lazy(() => import("./SharedShieldReportApp.jsx"));
 
 // ── Static infrastructure (tiny, always needed) ─────────────────────────────
 import ErrorBoundary from "./ErrorBoundary.jsx";
@@ -701,6 +704,21 @@ function AppWrapper() {
     );
   }
 
+  // Shield shared security report — no authentication required
+  // IMPORTANT: also checked BEFORE the generic /report/ route.
+  const shieldReportMatch = window.location.pathname.match(
+    /^\/report\/shield\/([a-zA-Z0-9_-]+)/,
+  );
+  if (shieldReportMatch) {
+    return (
+      <Suspense fallback={<PageSkeleton />}>
+        <NoIndex>
+          <SharedShieldReportApp token={shieldReportMatch[1]} />
+        </NoIndex>
+      </Suspense>
+    );
+  }
+
   // FullSend public report — no authentication required
   // IMPORTANT: Check this BEFORE the generic /report/ route to avoid false matches
   const fullSendReportMatch = window.location.pathname.match(
@@ -967,6 +985,17 @@ function AppWrapper() {
               <ErrorBoundary>
                 <AppPageShell>
                   <ShieldApp user={user} onLogout={handleLogout} />
+                </AppPageShell>
+              </ErrorBoundary>
+            }
+          />
+          {/* SHIELD: consolidated report — share link + exports */}
+          <Route
+            path="/shield/report/:reportId"
+            element={
+              <ErrorBoundary>
+                <AppPageShell>
+                  <ShieldReportApp user={user} onLogout={handleLogout} />
                 </AppPageShell>
               </ErrorBoundary>
             }
