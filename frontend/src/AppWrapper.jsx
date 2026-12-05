@@ -45,6 +45,18 @@ import { setPageMeta, NOINDEX_META } from "./seo.js";
 import { API_BASE_URL } from './lib/api.js';
 import { consumePostLoginRedirect, clearPostLoginRedirect } from './lib/postLoginRedirect.js';
 import { clearHubScroll } from './hooks/useHubScrollRestore.js';
+import useSingleSession from './hooks/useSingleSession.js';
+import SessionDialog from './components/SessionDialog.jsx';
+
+// Everything a login leaves in localStorage; removed whenever the session ends.
+const SESSION_STORAGE_KEYS = [
+  "user", "token",
+  "performanceTestingState", "smokeTestingState", "chaosTestingState",
+  "fuzzTestingState", "regressionTestingState", "contractTestingState",
+  "graphqlTestingState", "autoDiscoveryState", "discoveryData",
+  "github_redirect_path",
+  "pending_action",
+];
 
 // ── Page skeleton fallback ───────────────────────────────────────────────────
 // Shown by Suspense while a chunk is downloading (typically <200ms on first visit).
@@ -107,6 +119,34 @@ function AppWrapper() {
   // mount effects twice in development; a second pass would use up the
   // remembered post-login destination and send the user to the hub.
   const oauthHandled = useRef(false);
+  // One active session per account:
+  //  - takeover: an OAuth login found the account signed in elsewhere and is
+  //    waiting for "Use here" ({ ticket, username, busy, error }).
+  //  - sessionNotice: why this window was just signed out, if it was.
+  const [takeover, setTakeover] = useState(null);
+  const [sessionNotice, setSessionNotice] = useState(null);
+
+  useSingleSession({
+    user,
+    // Replaced by a login elsewhere, or logged out elsewhere.
+    onEnded: (message) => {
+      SESSION_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
+      clearPostLoginRedirect();
+      clearHubScroll();
+      setUser(null);
+      setSessionNotice(message || "You were signed out.");
+    },
+    // Another tab of this browser logged out / logged in.
+    onExternalLogout: () => {
+      clearHubScroll();
+      setUser(null);
+    },
+    onExternalLogin: (userData) => {
+      setSessionNotice(null);
+      setTakeover(null);
+      setUser(userData);
+    },
+  });
 
   /**
    * Token → user session handler.
@@ -201,6 +241,7 @@ function AppWrapper() {
       const username = urlParams.get("username");
       const email = urlParams.get("email");
       const errorParam = urlParams.get("error");
+      const conflictTicket = urlParams.get("session_conflict");
       const githubConnected = urlParams.get("github_connected");
 
       // Handle GitHub repo connection callback - redirect to saved path
@@ -224,6 +265,17 @@ function AppWrapper() {
           errorMessage = "GitHub authentication failed. Please try again.";
         }
         setAuthError(errorMessage);
+        window.history.replaceState({}, document.title, "/");
+        setLoading(false);
+        return;
+      }
+
+      // OAuth login for an account that is already signed in elsewhere: the
+      // backend sent a ticket instead of a token. Ask before taking over.
+      if (conflictTicket) {
+        if (oauthHandled.current) return;
+        oauthHandled.current = true;
+        setTakeover({ ticket: conflictTicket, username: username || "" });
         window.history.replaceState({}, document.title, "/");
         setLoading(false);
         return;
@@ -277,30 +329,54 @@ function AppWrapper() {
     // there instead of on the hub.
     const redirectTo = consumePostLoginRedirect();
     if (redirectTo) window.history.replaceState({}, document.title, redirectTo);
+    setSessionNotice(null);
     setUser(userData);
     setTimeout(() => {
       executePendingAction();
     }, 500);
   };
 
+  // "Use here" after an OAuth login found the account signed in elsewhere.
+  const confirmTakeover = async () => {
+    setTakeover((t) => ({ ...t, busy: true, error: "" }));
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/session/takeover`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticket: takeover.ticket }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof data.detail === "string" ? data.detail : "Could not sign in. Please log in again.");
+      }
+      // Set the destination before the Router mounts (it mounts on setUser).
+      const redirectTo = consumePostLoginRedirect();
+      if (redirectTo) window.history.replaceState({}, document.title, redirectTo);
+      await applyOAuthToken({
+        token: data.token,
+        userId: data.user_id,
+        username: data.username,
+        email: data.email,
+      });
+      setTakeover(null);
+      executePendingAction();
+    } catch (err) {
+      setTakeover((t) => (t ? { ...t, busy: false, error: err.message } : t));
+    }
+  };
+
   // Handle logout
   const handleLogout = () => {
     clearHubScroll();
-    // Fire-and-forget — backend endpoint is a no-op
+    // Fire-and-forget — ends the session server-side, which also signs out
+    // any other window or device still using it.
     fetch(`${API_BASE_URL}/auth/logout`, {
       method: "POST",
       headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
     }).catch(() => {});
 
     // Clear session immediately (security — token gone before animation ends)
-    [
-      "user", "token",
-      "performanceTestingState", "smokeTestingState", "chaosTestingState",
-      "fuzzTestingState", "regressionTestingState", "contractTestingState",
-      "graphqlTestingState", "autoDiscoveryState", "discoveryData",
-      "github_redirect_path",
-      "pending_action",
-    ].forEach((k) => localStorage.removeItem(k));
+    SESSION_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
     clearPostLoginRedirect();
     setUser(null);
 
@@ -676,6 +752,33 @@ function AppWrapper() {
     return (
       <AppPageShell>
         <LandingPage onLoginSuccess={handleLogin} authError={authError} />
+        {takeover && (
+          <SessionDialog
+            title="This account is already signed in"
+            message={
+              <>
+                {takeover.username ? <><span className="text-slate-200">{takeover.username}</span> is </> : "This account is "}
+                signed in in another window or on another device. Flasqo allows
+                one active session per account. Use it here and the other one
+                will be signed out.
+              </>
+            }
+            primaryLabel="Use here"
+            onPrimary={confirmTakeover}
+            secondaryLabel="Cancel"
+            onSecondary={() => setTakeover(null)}
+            busy={Boolean(takeover.busy)}
+            error={takeover.error}
+          />
+        )}
+        {sessionNotice && !takeover && (
+          <SessionDialog
+            title="You were signed out"
+            message={sessionNotice}
+            primaryLabel="OK"
+            onPrimary={() => setSessionNotice(null)}
+          />
+        )}
       </AppPageShell>
     );
   }

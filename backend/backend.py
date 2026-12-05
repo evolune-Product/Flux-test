@@ -8,6 +8,7 @@ from passlib.context import CryptContext
 import jwt
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timedelta
+from urllib.parse import urlencode
 import json
 import io
 from io import BytesIO
@@ -207,6 +208,17 @@ class UserDB(Base):
     github_username = Column(String, nullable=True)  # GitHub username
     github_repo = Column(String, nullable=True)  # Default GitHub repo name
     created_at = Column(DateTime, default=datetime.utcnow)
+
+# Single active session per account. One row per user: the session id that is
+# allowed to use the API right now. Every token carries a session id ("sid");
+# a token whose sid is not the one stored here is rejected by verify_token.
+class UserSessionDB(Base):
+    __tablename__ = "user_sessions"
+
+    username = Column(String, primary_key=True)
+    session_id = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    last_seen = Column(DateTime, default=datetime.utcnow)
 
 # Team model
 class TeamDB(Base):
@@ -675,9 +687,101 @@ def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
         username: str = payload.get("sub")
         if username is None:
             raise HTTPException(status_code=401, detail="Invalid authentication credentials")
-        return username
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid authentication credentials")
+    state = check_session(username, payload.get("sid"))
+    if state != "ok":
+        raise HTTPException(status_code=401, detail=SESSION_MESSAGES[state])
+    return username
+
+# ============================================
+# SINGLE ACTIVE SESSION PER ACCOUNT
+# ============================================
+# An account can be signed in from one place at a time. Logging in elsewhere
+# asks "use here?" and, if confirmed, replaces the previous session; logging
+# out ends the session for every copy of its token. Tabs of the same browser
+# share one token, so they are the same session.
+
+# A session that has not been heard from for this long (browser closed, laptop
+# asleep) no longer blocks a new login. Open pages check in every ~20 seconds.
+SESSION_IDLE_SECONDS = int(os.getenv("SESSION_IDLE_SECONDS", "180"))
+_SESSION_TOUCH_SECONDS = 30
+_TAKEOVER_TICKET_MINUTES = 5
+
+SESSION_MESSAGES = {
+    "superseded": "You were signed out because this account signed in somewhere else.",
+    "ended": "You were signed out because this account was logged out.",
+    "expired": "Your session has expired. Please log in again.",
+}
+
+def start_session(db: Session, username: str, force: bool = False) -> Optional[str]:
+    """Make a new session the account's only active one and return its id.
+
+    Returns None, changing nothing, when another session is still active and
+    `force` is not set: the caller must ask the user to confirm the takeover.
+    """
+    now = datetime.utcnow()
+    row = db.query(UserSessionDB).filter(UserSessionDB.username == username).first()
+    if row and not force and row.last_seen and \
+            (now - row.last_seen).total_seconds() < SESSION_IDLE_SECONDS:
+        return None
+    sid = secrets.token_urlsafe(16)
+    if row:
+        row.session_id, row.created_at, row.last_seen = sid, now, now
+    else:
+        db.add(UserSessionDB(username=username, session_id=sid, created_at=now, last_seen=now))
+    db.commit()
+    return sid
+
+def check_session(username: str, sid: Optional[str]) -> str:
+    """'ok' if `sid` is the account's active session, else why it is not:
+    'superseded' (another login took over), 'ended' (logged out) or 'expired'
+    (a token issued before sessions existed). Uses its own short-lived DB
+    session so verify_token keeps its signature for every caller."""
+    if not sid:
+        return "expired"
+    db = SessionLocal()
+    try:
+        row = db.query(UserSessionDB).filter(UserSessionDB.username == username).first()
+        if row is None:
+            return "ended"
+        if not secrets.compare_digest(row.session_id, sid):
+            return "superseded"
+        now = datetime.utcnow()
+        if not row.last_seen or (now - row.last_seen).total_seconds() > _SESSION_TOUCH_SECONDS:
+            row.last_seen = now
+            db.commit()
+        return "ok"
+    finally:
+        db.close()
+
+def end_session(db: Session, username: str, sid: Optional[str]) -> bool:
+    """Log out: end the account's session if `sid` is the active one."""
+    row = db.query(UserSessionDB).filter(UserSessionDB.username == username).first()
+    if not row or not sid or not secrets.compare_digest(row.session_id, sid):
+        return False
+    db.delete(row)
+    db.commit()
+    return True
+
+def create_takeover_ticket(username: str) -> str:
+    """Short-lived proof that `username` just authenticated (via OAuth) while
+    another session was active. It is not an access token: it has no sid."""
+    return create_access_token(
+        data={"sub": username, "purpose": "takeover"},
+        expires_delta=timedelta(minutes=_TAKEOVER_TICKET_MINUTES),
+    )
+
+def _decode_optional(credentials) -> Optional[dict]:
+    """Decode a bearer token if one was sent and is valid; never raises."""
+    if not credentials or not credentials.credentials:
+        return None
+    try:
+        return jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+
+_optional_bearer = HTTPBearer(auto_error=False)
 
 def ensure_local_user():
     """Create the built-in local user for desktop mode (no login)."""
@@ -941,6 +1045,12 @@ class SignupRequest(BaseModel):
 class LoginRequest(BaseModel):
     username: str
     password: str
+    # True once the user has confirmed "use here" for an account that is
+    # already signed in elsewhere: replaces that session.
+    force: bool = False
+
+class SessionTakeoverRequest(BaseModel):
+    ticket: str
 
 class UserResponse(BaseModel):
     user_id: str
@@ -1182,7 +1292,8 @@ async def signup(request: SignupRequest, db: Session = Depends(get_db)):
         # Send welcome email asynchronously (don't block response)
         asyncio.create_task(send_welcome_email(new_user.email, new_user.username))
 
-        access_token = create_access_token(data={"sub": request.username})
+        sid = start_session(db, new_user.username, force=True)
+        access_token = create_access_token(data={"sub": request.username, "sid": sid})
 
         return UserResponse(
             user_id=new_user.user_id,
@@ -1212,9 +1323,18 @@ async def login(request: Request, credentials: LoginRequest, db: Session = Depen
 
     if not verify_password(credentials.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid username or password")
-    
-    access_token = create_access_token(data={"sub": user.username})
-    
+
+    # One active session per account. Only reached with a correct password, so
+    # this never tells a stranger whether an account is in use.
+    sid = start_session(db, user.username, force=credentials.force)
+    if sid is None:
+        raise HTTPException(status_code=409, detail={
+            "code": "session_active",
+            "message": "This account is already signed in somewhere else.",
+        })
+
+    access_token = create_access_token(data={"sub": user.username, "sid": sid})
+
     return UserResponse(
         user_id=user.user_id,
         username=user.username,
@@ -1249,6 +1369,12 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         target = f"flasqo://auth/callback?error={reason}" if is_desktop else f"{FRONTEND_URL}?error={reason}"
         return RedirectResponse(url=target)
 
+    def _redirect_conflict(user):
+        # Already signed in elsewhere: hand the browser a short-lived ticket
+        # instead of a token; it becomes a session only if the user confirms.
+        params = urlencode({"session_conflict": create_takeover_ticket(user.username), "username": user.username})
+        return RedirectResponse(url=f"{FRONTEND_URL}?{params}")
+
     try:
         token = await oauth.google.authorize_access_token(request)
         user_info = token.get('userinfo')
@@ -1272,7 +1398,12 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         if is_new_user:
             asyncio.create_task(send_welcome_email(user.email, user.username))
 
-        access_token = create_access_token(data={"sub": user.username})
+        # One active session per account. The desktop app cannot show the
+        # "use here?" prompt, so it always takes the session over.
+        sid = start_session(db, user.username, force=is_desktop or is_new_user)
+        if sid is None:
+            return _redirect_conflict(user)
+        access_token = create_access_token(data={"sub": user.username, "sid": sid})
         return _redirect_success(access_token, user)
 
     except Exception as e:
@@ -1305,6 +1436,12 @@ async def github_callback(request: Request, db: Session = Depends(get_db)):
     def _redirect_error(reason: str):
         target = f"flasqo://auth/callback?error={reason}" if is_desktop else f"{FRONTEND_URL}?error={reason}"
         return RedirectResponse(url=target)
+
+    def _redirect_conflict(user):
+        # Already signed in elsewhere: hand the browser a short-lived ticket
+        # instead of a token; it becomes a session only if the user confirms.
+        params = urlencode({"session_conflict": create_takeover_ticket(user.username), "username": user.username})
+        return RedirectResponse(url=f"{FRONTEND_URL}?{params}")
 
     try:
         token = await oauth.github.authorize_access_token(request)
@@ -1340,7 +1477,12 @@ async def github_callback(request: Request, db: Session = Depends(get_db)):
         if is_new_user:
             asyncio.create_task(send_welcome_email(user.email, user.username))
 
-        access_token = create_access_token(data={"sub": user.username})
+        # One active session per account. The desktop app cannot show the
+        # "use here?" prompt, so it always takes the session over.
+        sid = start_session(db, user.username, force=is_desktop or is_new_user)
+        if sid is None:
+            return _redirect_conflict(user)
+        access_token = create_access_token(data={"sub": user.username, "sid": sid})
         return _redirect_success(access_token, user)
 
     except Exception as e:
@@ -1454,9 +1596,54 @@ async def change_password(
     return {"message": "Password changed successfully"}
 
 @app.post("/auth/logout")
-async def logout():
-    """Logout endpoint"""
+async def logout(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_optional_bearer),
+    db: Session = Depends(get_db),
+):
+    """Log out. Ends the account's session server-side, so every window or
+    device still holding this session's token is signed out too."""
+    payload = _decode_optional(credentials)
+    if payload and payload.get("sub") and not FLASQO_LOCAL:
+        end_session(db, payload["sub"], payload.get("sid"))
     return {"message": "Logged out successfully"}
+
+@app.get("/auth/session")
+async def session_status(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_optional_bearer),
+):
+    """Is this token's session still the account's active one?
+
+    Open pages poll this (it also counts as the session's heartbeat). Always
+    answers 200: {"active": true} or {"active": false, "reason": "superseded" |
+    "ended" | "expired", "message": ...}.
+    """
+    if FLASQO_LOCAL:
+        return {"active": True}
+    payload = _decode_optional(credentials)
+    if not payload or not payload.get("sub"):
+        return {"active": False, "reason": "expired", "message": SESSION_MESSAGES["expired"]}
+    state = check_session(payload["sub"], payload.get("sid"))
+    if state == "ok":
+        return {"active": True}
+    return {"active": False, "reason": state, "message": SESSION_MESSAGES[state]}
+
+@app.post("/auth/session/takeover", response_model=UserResponse)
+@limiter.limit(os.getenv("RATE_LIMIT_AUTH_PER_MINUTE", "5") + "/minute")
+async def session_takeover(request: Request, body: SessionTakeoverRequest, db: Session = Depends(get_db)):
+    """"Use here": swap the ticket from an OAuth login that found the account
+    already signed in for a real session, ending the other one."""
+    try:
+        payload = jwt.decode(body.ticket, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="This sign-in request has expired. Please log in again.")
+    if payload.get("purpose") != "takeover" or not payload.get("sub"):
+        raise HTTPException(status_code=401, detail="Invalid sign-in request.")
+    user = db.query(UserDB).filter(UserDB.username == payload["sub"]).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid sign-in request.")
+    sid = start_session(db, user.username, force=True)
+    access_token = create_access_token(data={"sub": user.username, "sid": sid})
+    return UserResponse(user_id=user.user_id, username=user.username, email=user.email, token=access_token)
 
 # ============================================
 # API TESTING ENDPOINTS (keep your existing ones)

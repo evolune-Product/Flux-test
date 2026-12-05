@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Zap, Github, Loader, AlertCircle, ArrowRight } from 'lucide-react';
 
 import { API_BASE_URL } from './lib/api.js';
+import SessionDialog from './components/SessionDialog.jsx';
 
 function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode }) {
   const [isLogin, setIsLogin] = useState(initialMode === 'login');
@@ -14,13 +15,21 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
   const [oauthLoading, setOauthLoading] = useState(null); // 'google' or 'github'
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  // True when the account is already signed in elsewhere and we are asking
+  // whether to use it here instead (one active session per account).
+  const [sessionConflict, setSessionConflict] = useState(false);
 
   useEffect(() => {
     setIsLogin(initialMode === 'login');
   }, [initialMode]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
+    submit(false);
+  };
+
+  // `force` is set only after the user chose "Use here" in the conflict prompt.
+  const submit = async (force) => {
     setLoading(true);
     setError('');
     setSuccess('');
@@ -28,7 +37,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
     try {
       const endpoint = isLogin ? '/auth/login' : '/auth/signup';
       const payload = isLogin
-        ? { username: formData.username, password: formData.password }
+        ? { username: formData.username, password: formData.password, force }
         : { username: formData.username, email: formData.email, password: formData.password };
 
       const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -41,9 +50,19 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
 
       const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.detail || 'Authentication failed');
+      // Already signed in elsewhere: ask before replacing that session.
+      if (response.status === 409 && data.detail?.code === 'session_active') {
+        setSessionConflict(true);
+        return;
       }
+
+      if (!response.ok) {
+        throw new Error(
+          (typeof data.detail === 'string' ? data.detail : data.detail?.message) ||
+            'Authentication failed'
+        );
+      }
+      setSessionConflict(false);
 
       localStorage.setItem('token', data.token);
 
@@ -81,6 +100,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
       }
 
     } catch (err) {
+      setSessionConflict(false);
       setError(err.message || 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
@@ -126,6 +146,17 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-modalBackdrop">
+      {sessionConflict && (
+        <SessionDialog
+          title="This account is already signed in"
+          message="Flasqo allows one active session per account. Use it here and the other window or device will be signed out."
+          primaryLabel="Use here"
+          onPrimary={() => submit(true)}
+          secondaryLabel="Cancel"
+          onSecondary={() => setSessionConflict(false)}
+          busy={loading}
+        />
+      )}
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto animate-modalSlide">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-cyan-600 p-6 relative">
