@@ -28,6 +28,7 @@ const VisualBuilderApp     = lazy(() => import("./VisualBuilderApp.jsx"));
 const IntegrationTestingApp = lazy(() => import("./IntegrationTestingApp.jsx"));
 const SharedFlowApp        = lazy(() => import("./SharedFlowApp.jsx"));
 const TestingTypesLanding  = lazy(() => import("./TestingTypesLanding.jsx"));
+const ModuleDocsApp        = lazy(() => import("./ModuleDocsApp.jsx"));
 // LandingPage is eagerly imported (not lazy) — it is the first thing every
 // unauthenticated visitor sees, so lazy-loading it just adds a Suspense flash
 // on logout. Eager import keeps the post-logout render instant.
@@ -43,8 +44,8 @@ import ErrorBoundary from "./ErrorBoundary.jsx";
 import { setPageMeta, NOINDEX_META } from "./seo.js";
 import { API_BASE_URL } from './lib/api.js';
 import { consumePostLoginRedirect, clearPostLoginRedirect } from './lib/postLoginRedirect.js';
-
 import { clearHubScroll } from './hooks/useHubScrollRestore.js';
+
 // ── Page skeleton fallback ───────────────────────────────────────────────────
 // Shown by Suspense while a chunk is downloading (typically <200ms on first visit).
 // Intentionally minimal — no imports, no animation library needed.
@@ -284,8 +285,8 @@ function AppWrapper() {
 
   // Handle logout
   const handleLogout = () => {
-    // Fire-and-forget — backend endpoint is a no-op
     clearHubScroll();
+    // Fire-and-forget — backend endpoint is a no-op
     fetch(`${API_BASE_URL}/auth/logout`, {
       method: "POST",
       headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
@@ -863,6 +864,17 @@ function AppWrapper() {
               <ErrorBoundary>
                 <AppPageShell>
                   <ShieldApp user={user} onLogout={handleLogout} />
+                </AppPageShell>
+              </ErrorBoundary>
+            }
+          />
+          {/* Per-module usage docs — the hub's "Docs" buttons */}
+          <Route
+            path="/help/:moduleId"
+            element={
+              <ErrorBoundary>
+                <AppPageShell>
+                  <ModuleDocsApp user={user} onLogout={handleLogout} />
                 </AppPageShell>
               </ErrorBoundary>
             }
