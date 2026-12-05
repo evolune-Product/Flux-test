@@ -130,27 +130,61 @@ function SecretInput({ value, onChange, placeholder, name }) {
   );
 }
 
+// The ten live checks, in OWASP API Security Top 10 order.
+const SHIELD_COVERAGE = [
+  { code: "API1", name: "Broken object level authorization", note: "BOLA / IDOR, incl. nested" },
+  { code: "API2", name: "Broken authentication", note: "No-auth, invalid and forged tokens" },
+  { code: "API3", name: "Mass assignment", note: "Injected privileged fields" },
+  { code: "API4", name: "Resource consumption", note: "Rate limits and pagination" },
+  { code: "API5", name: "Broken function level authorization", note: "BFLA on admin-only functions" },
+  { code: "API6", name: "Money-flow logic", note: "Race / double-spend, amount, idempotency" },
+  { code: "API7", name: "Server-side request forgery", note: "Out-of-band and in-band SSRF" },
+  { code: "API8", name: "Security misconfiguration", note: "Headers, CORS, debug paths" },
+  { code: "API9", name: "Inventory management", note: "Version sprawl and doc drift" },
+  { code: "API10", name: "Unsafe third-party consumption", note: "Redirect-follow and reflection" },
+];
+
 function EngineNotice() {
   return (
-    <div
-      className="flex items-start gap-3 rounded-xl p-4"
+    <section
+      aria-label="Scan coverage"
+      className="rounded-xl p-4 sm:p-5"
       style={{
         background: "rgba(34,211,238,0.07)",
         border: "1px solid rgba(34,211,238,0.22)",
       }}
     >
-      <Info size={18} className="mt-0.5 flex-shrink-0 text-cyan-400" />
-      <div className="text-sm text-cyan-50/90">
-        <strong className="font-semibold text-cyan-200">Early access.</strong>{" "}
-        Live scans: configuration (API8), multi-identity authorization
-        (BOLA/IDOR, incl. nested, API1), broken authentication (API2),
-        function-level authz (BFLA, API5), server-side request forgery (SSRF,
-        API7), resource consumption (API4), API inventory drift (API9), unsafe
-        third-party consumption (API10), money-flow race / double-spend, amount
-        &amp; idempotency (API6), and mass assignment (API3) — the full OWASP API
-        Top 10, all with proof-backed findings.
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-0.5 text-xs font-semibold text-cyan-200">
+          <Info size={13} />
+          Early access
+        </span>
+        <h2 className="text-sm font-semibold text-white">
+          Full OWASP API Security Top 10 coverage
+        </h2>
+        <span className="text-sm text-cyan-50/70">
+          10 live scans, every finding backed by proof.
+        </span>
       </div>
-    </div>
+
+      <ul className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        {SHIELD_COVERAGE.map((item) => (
+          <li key={item.code} className="flex items-start gap-2.5">
+            <span className="mt-0.5 w-12 flex-shrink-0 rounded-md border border-cyan-400/25 bg-cyan-400/10 py-0.5 text-center font-mono text-[11px] font-semibold text-cyan-200">
+              {item.code}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium leading-snug text-white">
+                {item.name}
+              </span>
+              <span className="block text-xs leading-snug text-cyan-50/60">
+                {item.note}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
