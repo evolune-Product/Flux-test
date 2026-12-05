@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -42,6 +42,7 @@ const ShieldApp            = lazy(() => import("./ShieldApp.jsx"));
 import ErrorBoundary from "./ErrorBoundary.jsx";
 import { setPageMeta, NOINDEX_META } from "./seo.js";
 import { API_BASE_URL } from './lib/api.js';
+import { consumePostLoginRedirect, clearPostLoginRedirect } from './lib/postLoginRedirect.js';
 
 // ── Page skeleton fallback ───────────────────────────────────────────────────
 // Shown by Suspense while a chunk is downloading (typically <200ms on first visit).
@@ -100,6 +101,10 @@ function AppWrapper() {
   );
   const [authError, setAuthError] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  // The OAuth callback must be processed exactly once. React StrictMode runs
+  // mount effects twice in development; a second pass would use up the
+  // remembered post-login destination and send the user to the hub.
+  const oauthHandled = useRef(false);
 
   /**
    * Token → user session handler.
@@ -224,9 +229,18 @@ function AppWrapper() {
 
       // Handle OAuth success - callback from Google/GitHub (web flow)
       if (token && userId && username && email) {
+        if (oauthHandled.current) return;
+        oauthHandled.current = true;
         await applyOAuthToken({ token, userId, username, email });
         await executePendingAction();
-        window.history.replaceState({}, document.title, "/");
+        // Strip the token from the URL; land on the page the visitor asked
+        // for before logging in (e.g. /shield), else the hub. The Router
+        // mounts after this and reads the path.
+        window.history.replaceState(
+          {},
+          document.title,
+          consumePostLoginRedirect() || "/",
+        );
         setLoading(false);
         return;
       }
@@ -256,6 +270,11 @@ function AppWrapper() {
 
   // Handle successful login
   const handleLogin = (userData) => {
+    // If the visitor logged in from a specific entry point (e.g. the Shield
+    // banner), put that path in the URL before the Router mounts so they land
+    // there instead of on the hub.
+    const redirectTo = consumePostLoginRedirect();
+    if (redirectTo) window.history.replaceState({}, document.title, redirectTo);
     setUser(userData);
     setTimeout(() => {
       executePendingAction();
@@ -279,6 +298,7 @@ function AppWrapper() {
       "github_redirect_path",
       "pending_action",
     ].forEach((k) => localStorage.removeItem(k));
+    clearPostLoginRedirect();
     setUser(null);
 
     // Show "See you soon" for 2 s, then let AppWrapper render landing

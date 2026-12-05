@@ -32,6 +32,7 @@ import {
   TypewriterSnippet,
 } from "./landing/LandingSections";
 import { WhyFlasqo } from "./landing/WhyFlasqo";
+import { setPostLoginRedirect } from "./lib/postLoginRedirect";
 
 const LandingPage = ({ onLoginSuccess, authError }) => {
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -109,7 +110,11 @@ const LandingPage = ({ onLoginSuccess, authError }) => {
   }, []);
 
 
-  const handleGetStarted = (mode = "signup") => {
+  // `redirectTo` is where login should land (e.g. "/shield" from the Shield
+  // banner). Every call resets it, so a generic "Get Started" click after a
+  // dismissed Shield prompt goes to the hub as usual.
+  const handleGetStarted = (mode = "signup", redirectTo = null) => {
+    setPostLoginRedirect(redirectTo);
     setAuthMode(mode);
     setShowAuthModal(true);
   };
@@ -278,12 +283,12 @@ const LandingPage = ({ onLoginSuccess, authError }) => {
 
       {/* New tool announcement — Flasqo Shield (above the hero).
           Logged-out visitors can't reach the auth-gated /shield route, so the
-          CTA opens the signup modal as a conversion funnel instead. */}
+          CTA opens the signup modal, and login then lands them on /shield. */}
       <section className="relative z-20 pt-24 pb-0">
         <NewToolAnnouncement
           href="/shield"
           ctaLabel="Get started"
-          onActivate={() => handleGetStarted("signup")}
+          onActivate={() => handleGetStarted("signup", "/shield")}
         />
       </section>
 
