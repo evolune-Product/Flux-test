@@ -26,6 +26,7 @@ import {
 import { saveTestRun } from './testHistoryUtils.js';
 
 import { API_BASE_URL } from './lib/api.js';
+import ModuleLayout from './components/ModuleLayout';
 
 // Strip large base64 screenshots before storing in history to avoid DB bloat
 function stripScreenshots(data) {
@@ -733,53 +734,15 @@ function VibeTestingApp({ user, onLogout }) {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-fuchsia-950 to-slate-900 flex flex-col">
-
-      {/* ── Header ── */}
-      <header className="sticky top-0 z-50 backdrop-blur-xl border-b border-white/10 bg-slate-900/70">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          {/* Logo */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-fuchsia-600 via-violet-600 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg">
-              <Sparkles size={20} className="text-white" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-white">Vibe Testing</h1>
-              <p className="text-[10px] text-fuchsia-400/80 font-medium tracking-wider">AI-Powered Exploratory Testing</p>
-            </div>
-          </div>
-
-          {/* User / Logout */}
-          {user && (
-            <div className="flex items-center gap-3">
-              <div className="hidden md:flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-fuchsia-500 to-violet-600 flex items-center justify-center">
-                  <span className="text-sm font-bold text-white">{user.username?.charAt(0).toUpperCase()}</span>
-                </div>
-                <span className="text-sm text-gray-300">{user.username}</span>
-              </div>
-              <button
-                onClick={onLogout}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-red-500/30 text-red-400 hover:bg-red-500/20 transition-colors text-sm"
-              >
-                <LogOut size={14} />
-                <span className="hidden sm:inline">Logout</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
-
-      {/* ── Back + Mode Tabs ── */}
-      <div className="max-w-7xl mx-auto px-6 pt-6 w-full">
-        <button
-          onClick={() => navigate('/')}
-          className="flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors mb-6"
-        >
-          <ArrowLeft size={16} />
-          Back to Dashboard
-        </button>
-
+    <ModuleLayout
+      title="Vibe Testing"
+      subtitle="AI-powered exploratory testing"
+      user={user}
+      onLogout={onLogout}
+      className="flex flex-col"
+    >
+      {/* ── Mode Tabs ── */}
+      <div className="max-w-7xl mx-auto px-6 pt-4 w-full">
         {/* Mode tabs */}
         <div className="flex gap-2 flex-wrap">
           {MODES.map(({ id, label, icon: Icon }) => (
@@ -800,7 +763,7 @@ function VibeTestingApp({ user, onLogout }) {
       </div>
 
       {/* ── Main Two-Column Layout ── */}
-      <div className="flex-1 max-w-7xl mx-auto w-full px-6 py-6 flex flex-col lg:flex-row gap-6">
+      <div className="flex-1 max-w-7xl mx-auto w-full px-6 py-4 flex flex-col lg:flex-row gap-6">
 
         {/* Input Panel */}
         <div className="w-full lg:w-96 flex-shrink-0">
@@ -1074,7 +1037,7 @@ function VibeTestingApp({ user, onLogout }) {
         </div>
 
         {/* Results Panel */}
-        <div className="flex-1 min-h-[400px]">
+        <div className="flex-1 min-h-[max(260px,calc(100vh-228px))]">
           {status === 'idle' && (
             <div className="h-full flex flex-col items-center justify-center text-center gap-4 bg-slate-900/30 border border-white/5 rounded-2xl p-12">
               <div className="w-16 h-16 rounded-2xl bg-fuchsia-500/10 flex items-center justify-center">
@@ -1135,10 +1098,10 @@ function VibeTestingApp({ user, onLogout }) {
       </div>
 
       {/* Footer */}
-      <div className="text-center py-4 text-[11px] text-gray-600">
+      <div className="text-center py-2 text-[11px] text-gray-600">
         Vibe Testing • Flasqo by EvoluneEdgeTech
       </div>
-    </div>
+    </ModuleLayout>
   );
 }
 

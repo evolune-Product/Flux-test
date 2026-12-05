@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   Activity,
@@ -21,13 +20,12 @@ import {
   Shield,
   Loader
 } from 'lucide-react';
-import BackButton from './BackButton';
 import GitHubIntegration from './GitHubIntegration';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
+import ModuleLayout from './components/ModuleLayout';
 
-const ChaosTestingApp = () => {
-  const navigate = useNavigate();
+const ChaosTestingApp = ({ onLogout }) => {
 
   // Chaos configurations - different failure scenarios
   const chaosConfigs = {
@@ -528,75 +526,22 @@ const ChaosTestingApp = () => {
   const ORANGE_DIM = 'rgba(249,115,22,0.18)';
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg,#020408 0%,#060c18 50%,#020408 100%)',
-      color: '#e2e8f0',
-      fontFamily: '"Inter", "SF Pro Display", system-ui, sans-serif',
-      position: 'relative',
-    }}>
-      {/* Dot grid ambient */}
-      <div style={{
-        position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0,
-        backgroundImage: 'radial-gradient(circle, rgba(249,115,22,0.10) 1px, transparent 1px)',
-        backgroundSize: '28px 28px',
-      }} />
-
-      {/* ── Sticky Header ── */}
-      <div style={{
-        position: 'sticky', top: 0, zIndex: 50,
-        background: 'rgba(2,4,8,0.92)',
-        borderBottom: '1px solid rgba(255,255,255,0.06)',
-        backdropFilter: 'blur(20px)',
-        padding: '0 32px',
-        height: 60,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <BackButton />
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              width: 34, height: 34, borderRadius: 10,
-              background: 'linear-gradient(135deg,#ea580c,#dc2626)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 0 18px rgba(249,115,22,0.45)',
-            }}>
-              <AlertTriangle size={17} color="#fff" />
-            </div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 15, color: '#fff', letterSpacing: '-0.01em' }}>
-                Chaos Engineering
-              </div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: -1 }}>
-                Failure injection &amp; resilience analysis
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: user + logout */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {user?.username && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 7,
-              padding: '5px 12px',
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.07)',
-              borderRadius: 8, fontSize: 13, color: 'rgba(255,255,255,0.6)',
-            }}>
-              <User size={13} />
-              {user.username}
-            </div>
-          )}
-        </div>
-      </div>
-
+    <ModuleLayout
+      title="Chaos Testing"
+      subtitle="Failure injection & resilience analysis"
+      user={user}
+      onLogout={onLogout}
+      style={{
+        color: '#e2e8f0',
+        fontFamily: '"Inter", "SF Pro Display", system-ui, sans-serif',
+        position: 'relative',
+      }}
+    >
       {/* ── Page body ── */}
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1280, margin: '0 auto', padding: '36px 32px 60px' }}>
+      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1280, margin: '0 auto', padding: '20px 24px 28px' }}>
 
         {/* Hero */}
-        <div style={{ marginBottom: 36 }}>
+        <div style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
             <span style={{
               padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700,
@@ -925,7 +870,7 @@ const ChaosTestingApp = () => {
               {activeTab === 'results' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                   {!results ? (
-                    <div style={{ textAlign: 'center', padding: '60px 0', color: 'rgba(255,255,255,0.25)' }}>
+                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 7vh, 60px) 0', color: 'rgba(255,255,255,0.25)' }}>
                       <AlertTriangle size={44} style={{ margin: '0 auto 12px', display: 'block', opacity: 0.25 }} />
                       <p style={{ margin: 0, fontSize: 14 }}>Run a chaos test to see resilience results</p>
                     </div>
@@ -1229,7 +1174,7 @@ const ChaosTestingApp = () => {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </div>
+    </ModuleLayout>
   );
 };
 

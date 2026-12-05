@@ -4,10 +4,10 @@ import {
   PlayCircle, FileText, CheckCircle2, AlertTriangle,
   Eye, EyeOff, Plus, Trash2, ArrowRight, Info, Zap, Coins, KeyRound, Gauge, UserCog, Radio, Boxes, Network,
 } from "lucide-react";
-import BackButton from "./BackButton.jsx";
 // Every Shield backend call goes through apiFetch so the Bearer token is
 // attached automatically and never hardcoded.
 import { apiFetch } from "./lib/api.js";
+import ModuleLayout from "./components/ModuleLayout.jsx";
 
 /*
  * ShieldApp — Flasqo Shield (M1 shell + M2 engine)
@@ -212,7 +212,7 @@ function StepRail({ steps, currentIndex, furthestIndex, onJump }) {
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export default function ShieldApp({ user }) {
+export default function ShieldApp({ user, onLogout }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [furthest, setFurthest] = useState(0);
 
@@ -1273,56 +1273,26 @@ export default function ShieldApp({ user }) {
     setConsumeOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#04070f] via-[#061418] to-[#05070f] text-slate-200">
-      {/* Header */}
-      <div
-        className="sticky top-0 z-40 backdrop-blur-xl"
-        style={{
-          background: "rgba(4,7,15,0.8)",
-          borderBottom: "1px solid rgba(45,212,191,0.18)",
-        }}
-      >
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <BackButton />
-            <div className="flex items-center gap-2.5">
-              <div
-                className="flex h-9 w-9 items-center justify-center rounded-lg"
-                style={{
-                  background: "linear-gradient(135deg,#0e7490,#0f766e)",
-                  border: "1px solid rgba(45,212,191,0.4)",
-                }}
-              >
-                <ShieldCheck size={18} className="text-cyan-200" />
-              </div>
-              <div>
-                <div className="text-sm font-bold leading-tight text-white">
-                  Flasqo Shield
-                </div>
-                <div className="text-[10px] uppercase tracking-[0.16em] text-cyan-400/80">
-                  API Security Tester
-                </div>
-              </div>
-            </div>
-          </div>
-          <span
-            className="hidden rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider text-cyan-200 sm:inline"
-            style={{
-              background: "rgba(34,211,238,0.1)",
-              border: "1px solid rgba(34,211,238,0.3)",
-            }}
-          >
-            Preview
-          </span>
-        </div>
-      </div>
-
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        <div className="mb-5">
+    <ModuleLayout
+      title="Flasqo Shield"
+      subtitle="API security tester"
+      user={user}
+      onLogout={onLogout}
+      headerControls={
+        <>
+        <span className="hidden flex-shrink-0 rounded-md border border-blue-400/30 bg-blue-500/10 px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-blue-300 sm:inline">
+          Preview
+        </span>
+        </>
+      }
+      className="text-slate-200"
+    >
+      <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
+        <div className="mb-4">
           <EngineNotice />
         </div>
 
-        <div className="mb-6">
+        <div className="mb-4">
           <StepRail
             steps={STEPS}
             currentIndex={stepIndex}
@@ -2675,7 +2645,7 @@ export default function ShieldApp({ user }) {
           )}
         </div>
       </div>
-    </div>
+    </ModuleLayout>
   );
 }
 

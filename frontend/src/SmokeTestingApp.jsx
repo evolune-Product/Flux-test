@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle, XCircle, Zap, Clock, Activity, AlertTriangle,
   Home, ArrowLeft, Github, Play, Loader, Plus, Trash2, Edit3,
@@ -9,9 +8,9 @@ import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 import { API_BASE_URL } from './lib/api.js';
+import ModuleLayout from './components/ModuleLayout';
 
 const SmokeTestingApp = ({ user, onLogout }) => {
-  const navigate = useNavigate();
 
   // ─── State (unchanged) ────────────────────────────────────────────────────
   const [endpoints, setEndpoints] = useState([
@@ -260,56 +259,14 @@ const SmokeTestingApp = ({ user, onLogout }) => {
 
   // ─── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen" style={{ background: 'linear-gradient(135deg,#020408 0%,#060c18 50%,#020408 100%)' }}>
-
-      {/* Ambient dot grid */}
-      <div className="fixed inset-0 pointer-events-none opacity-[0.035]"
-        style={{ backgroundImage: 'radial-gradient(circle,#22c55e 1px,transparent 1px)', backgroundSize: '28px 28px' }} />
-
-      {/* ── Sticky Header ── */}
-      <div className="sticky top-0 z-40"
-        style={{ background: 'rgba(2,4,8,0.92)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-        <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button onClick={() => navigate('/')}
-              className="flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors text-sm font-mono">
-              <ArrowLeft size={15} /> modules
-            </button>
-            <div className="w-px h-4 bg-slate-800" />
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center"
-                style={{ background: 'linear-gradient(135deg,#16a34a,#059669)', boxShadow: '0 0 16px rgba(34,197,94,0.30)' }}>
-                <Zap size={16} className="text-white" />
-              </div>
-              <div>
-                <div className="text-sm font-black text-white leading-none">Smoke Testing</div>
-                <div className="text-xs font-mono mt-0.5 text-emerald-500/70">
-                  {validCount > 0 ? `${validCount} endpoint${validCount > 1 ? 's' : ''} configured` : 'no endpoints configured'}
-                </div>
-              </div>
-            </div>
-          </div>
-          {user && (
-            <div className="flex items-center gap-3">
-              <div className="hidden sm:flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
-                  style={{ background: 'linear-gradient(135deg,#16a34a,#059669)' }}>
-                  {user.username?.charAt(0).toUpperCase()}
-                </div>
-                <span className="text-sm text-slate-300">{user.username}</span>
-              </div>
-              <button onClick={onLogout}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-red-400 hover:text-red-300 transition-colors font-mono"
-                style={{ border: '1px solid rgba(239,68,68,0.25)' }}>
-                <ArrowLeft size={14} /> Logout
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
+    <ModuleLayout
+      title="Smoke Testing"
+      subtitle={validCount > 0 ? `${validCount} endpoint${validCount > 1 ? 's' : ''} configured` : 'no endpoints configured'}
+      user={user}
+      onLogout={onLogout}
+    >
       {/* ── Page Content ── */}
-      <div className="max-w-7xl mx-auto px-6 pt-7 pb-10">
+      <div className="max-w-7xl mx-auto px-6 pt-5 pb-6">
 
         {/* Hero row */}
         <div className="mb-6">
@@ -745,7 +702,7 @@ const SmokeTestingApp = ({ user, onLogout }) => {
       <style>{`
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
       `}</style>
-    </div>
+    </ModuleLayout>
   );
 };
 

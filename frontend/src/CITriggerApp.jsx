@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   Key, Plus, Trash2, Copy, CheckCircle, XCircle, Clock,
   Terminal, RefreshCw, AlertTriangle, Activity, Eye, EyeOff,
   ChevronDown, ExternalLink, ArrowLeft,
 } from 'lucide-react';
 import { API_BASE_URL, apiFetch } from './lib/api.js';
+import ModuleLayout from './components/ModuleLayout';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -150,8 +150,7 @@ const TABS = [
 
 // ── Main Component ─────────────────────────────────────────────────────────────
 
-export default function CITriggerApp() {
-  const navigate = useNavigate();
+export default function CITriggerApp({ user, onLogout }) {
   const [tab, setTab]         = useState('keys');
   const [apiKeys, setApiKeys] = useState([]);
   const [runs, setRuns]       = useState([]);
@@ -249,38 +248,24 @@ export default function CITriggerApp() {
   // ── Render ────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white">
-
-      {/* Header */}
-      <div className="border-b border-white/10 bg-slate-900/60 backdrop-blur-xl px-6 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => navigate('/')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 transition-all"
-            >
-              <ArrowLeft size={14} /> Back
-            </button>
-            <div>
-              <h1 className="text-xl font-bold text-white flex items-center gap-2">
-                <Terminal size={20} className="text-purple-400" />
-                CI/CD Trigger
-              </h1>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Trigger Flasqo test suites directly from your pipeline
-              </p>
-            </div>
-          </div>
-          <a
-            href="/docs#ci-trigger"
-            className="text-xs text-purple-400 hover:text-purple-300 flex items-center gap-1 transition-colors flex-shrink-0"
-          >
-            Docs <ExternalLink size={11} />
-          </a>
-        </div>
-      </div>
-
-      <div className="max-w-5xl mx-auto px-6 py-6 space-y-5">
+    <ModuleLayout
+      title="CI/CD Trigger"
+      subtitle="Trigger Flasqo test suites directly from your pipeline"
+      user={user}
+      onLogout={onLogout}
+      headerControls={
+        <>
+        <a
+          href="/docs#ci-trigger"
+          className="flex flex-shrink-0 items-center gap-1 text-xs text-slate-400 transition-colors hover:text-white"
+        >
+          Docs <ExternalLink size={11} />
+        </a>
+        </>
+      }
+      className="text-white"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4">
 
         {/* Error banner */}
         {error && (
@@ -586,7 +571,7 @@ export default function CITriggerApp() {
           </div>
         )}
       </div>
-    </div>
+    </ModuleLayout>
   );
 }
 

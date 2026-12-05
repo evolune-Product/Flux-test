@@ -32,6 +32,7 @@ import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 
 import { API_BASE_URL } from './lib/api.js';
+import ModuleLayout from './components/ModuleLayout';
 
 function AutoDiscoveryApp({ user, onLogout }) {
   const navigate = useNavigate();
@@ -497,55 +498,16 @@ function AutoDiscoveryApp({ user, onLogout }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-emerald-900/50 via-teal-900/50 to-cyan-900/50 backdrop-blur-lg border-b border-white/10 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => navigate('/')}
-                className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-              >
-                <ArrowLeft size={24} className="text-white" />
-              </button>
-              <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center shadow-lg">
-                <Search size={28} className="text-white" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-white">Auto-Discovery</h1>
-                <p className="text-xs text-emerald-300">Zero-config API Discovery</p>
-              </div>
-            </div>
-
-            {user && (
-              <div className="flex items-center gap-4">
-                <div className="hidden md:flex items-center gap-3 px-4 py-2 bg-white/10 rounded-lg border border-white/20">
-                  <div className="w-8 h-8 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-full flex items-center justify-center font-bold text-white">
-                    {user.username?.charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="text-sm font-semibold text-white">{user.username}</div>
-                    <div className="text-xs text-emerald-200">{user.email}</div>
-                  </div>
-                </div>
-                <button
-                  onClick={onLogout}
-                  className="flex items-center gap-2 px-4 py-2 bg-red-600/80 hover:bg-red-600 text-white rounded-lg transition-all shadow-lg hover:shadow-red-500/30"
-                >
-                  <LogOut size={18} />
-                  <span className="hidden sm:inline">Logout</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
+    <ModuleLayout
+      title="Auto-Discovery"
+      subtitle="Zero-config API discovery"
+      user={user}
+      onLogout={onLogout}
+    >
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-6 py-8">
+      <div className="max-w-7xl mx-auto px-6 py-5">
         {/* URL Input Section */}
-        <div className="bg-white/5 backdrop-blur-lg rounded-2xl border border-white/10 p-6 mb-8">
+        <div className="bg-white/5 backdrop-blur-lg rounded-2xl border border-white/10 p-6 mb-5">
           <div className="flex items-center gap-3 mb-4">
             <Globe className="text-emerald-400" size={24} />
             <h2 className="text-xl font-bold text-white">Target API</h2>
@@ -1177,12 +1139,12 @@ function AutoDiscoveryApp({ user, onLogout }) {
 
         {/* Empty State */}
         {discoveryState === 'idle' && (
-          <div className="text-center py-16">
+          <div className="text-center py-6">
             <div className="w-24 h-24 bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
               <Search className="text-emerald-400" size={48} />
             </div>
-            <h2 className="text-2xl font-bold text-white mb-4">Ready to Discover</h2>
-            <p className="text-gray-400 max-w-lg mx-auto mb-8">
+            <h2 className="text-2xl font-bold text-white mb-3">Ready to Discover</h2>
+            <p className="text-gray-400 max-w-lg mx-auto mb-5">
               Enter a URL above to automatically discover API endpoints, analyze security headers,
               and generate comprehensive test cases - all with zero configuration.
             </p>
@@ -1209,14 +1171,14 @@ function AutoDiscoveryApp({ user, onLogout }) {
       </div>
 
       {/* Footer */}
-      <div className="max-w-7xl mx-auto px-6 py-8 mt-12 border-t border-white/10">
+      <div className="max-w-7xl mx-auto px-6 py-4 mt-4 border-t border-white/10">
         <div className="text-center text-gray-400 text-sm">
           <p className="font-bold">Flasqo</p>
           <p className="text-xs text-gray-500">by EvoluneEdgeTech</p>
           <p className="mt-2">Professional API Testing Platform - Auto-Discovery Module</p>
         </div>
       </div>
-    </div>
+    </ModuleLayout>
   );
 }
 

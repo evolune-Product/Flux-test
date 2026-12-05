@@ -13,8 +13,15 @@ export default function UrlScannerInput({
   buttonLabel = "RUN FULLSEND",
   inputRef,
   containerClassName = "",
-  buttonClassName = ""
+  buttonClassName = "",
+  // Always-on white outline + soft glow, so the box reads as the page's main
+  // input even before it is focused.
+  highlight = false,
+  // "lg" gives the box more height and larger text, for pages where it is
+  // the main element on screen.
+  size = "md",
 }) {
+  const lg = size === "lg";
   const [focusActive, setFocusActive] = useState(false);
   const hasValue = !!value?.trim();
 
@@ -26,13 +33,15 @@ export default function UrlScannerInput({
         className={`relative rounded-2xl border transition-all duration-300 ease-out backdrop-blur-xl ${
           focusActive 
             ? "bg-white/[0.03] border-cyan-500/30 shadow-[0_0_40px_rgba(6,182,212,0.15)]" 
-            : "bg-white/[0.01] border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]"
+            : highlight
+              ? "bg-white/[0.04] border-white/70 shadow-[0_0_28px_rgba(255,255,255,0.22)]"
+              : "bg-white/[0.01] border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]"
         }`}
       >
         <form onSubmit={onSubmit}>
           
           {/* Input Section */}
-          <div className="flex items-center gap-4 px-5 py-4">
+          <div className={`flex items-center gap-4 px-5 ${lg ? "py-[2.6vh]" : "py-4"}`}>
             
             {/* Blended Globe Icon Container */}
             <div
@@ -60,7 +69,7 @@ export default function UrlScannerInput({
               onBlur={() => setFocusActive(false)}
               placeholder={placeholder}
               disabled={disabled}
-              className="flex-1 bg-transparent text-white placeholder-slate-500 focus:outline-none text-base md:text-lg font-medium selection:bg-cyan-500/30"
+              className={`flex-1 bg-transparent text-white placeholder-slate-500 focus:outline-none font-medium selection:bg-cyan-500/30 ${lg ? "text-lg md:text-xl" : "text-base md:text-lg"}`}
             />
 
             {/* Clear Input Action */}
@@ -84,12 +93,12 @@ export default function UrlScannerInput({
           )}
 
           {/* Action Row */}
-          <div className="px-5 pb-5 pt-1">
+          <div className={`px-5 pt-1 ${lg ? "pb-[2.6vh]" : "pb-5"}`}>
             <button
               type="submit"
               disabled={disabled || !hasValue}
               className={`
-                w-full flex items-center justify-center gap-2.5 py-3.5 rounded-xl 
+                w-full flex items-center justify-center gap-2.5 ${lg ? "py-[2.2vh]" : "py-3.5"} rounded-xl 
                 font-bold text-[13px] uppercase tracking-[0.18em]
                 transition-all duration-300 group active:scale-[0.99]
                 disabled:cursor-not-allowed

@@ -1,19 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { FileText, Play, Download, AlertCircle, CheckCircle, XCircle, Zap, Code, Database, TrendingUp, ChevronDown, ChevronRight, Search, Plus, List, LogOut, RefreshCw, Github } from 'lucide-react';
-import BackButton from './BackButton';
 import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 import { apiFetch } from './lib/api.js';
 import { useToast } from './hooks/useToast.js';
+import ModuleLayout from './components/ModuleLayout';
 
 const FUCHSIA = '#e879f9';
 const FUCHSIA_DIM = 'rgba(232,121,249,0.12)';
 const FUCHSIA_BORDER = 'rgba(232,121,249,0.25)';
 
 const GraphQLTestingApp = ({ user, onLogout }) => {
-  const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [graphqlEndpoint, setGraphqlEndpoint] = useState('');
   const [authConfig, setAuthConfig] = useState({ type: 'none' });
@@ -388,12 +386,30 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
   const testTypeBadgeColor = { query: '#60a5fa', mutation: '#34d399', performance: '#a78bfa', custom: '#fbbf24' };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg,#020408 0%,#060c18 50%,#020408 100%)',
-      fontFamily: 'Inter, system-ui, sans-serif',
-      position: 'relative',
-    }}>
+    <ModuleLayout
+      title="GraphQL API Testing"
+      subtitle="Schema introspection · N+1 detection · AI validation"
+      user={user}
+      onLogout={onLogout}
+      headerControls={
+        <>
+        {step > 1 && (
+          <button
+            onClick={resetSession}
+            style={{ ...btnSecondary, width: 'auto', padding: '7px 14px', fontSize: 12, gap: 6 }}
+            className="gql-btn-secondary"
+            title="Clear session and start over"
+          >
+            <RefreshCw size={13} /> New Test
+          </button>
+        )}
+        </>
+      }
+      style={{
+        fontFamily: 'Inter, system-ui, sans-serif',
+        position: 'relative',
+      }}
+    >
       <style>{`
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .gql-input:focus { border-color: ${FUCHSIA_BORDER} !important; box-shadow: 0 0 0 3px ${FUCHSIA_DIM}; }
@@ -404,101 +420,14 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
         .gql-explorer-row:hover .gql-add-btn { opacity: 1 !important; }
       `}</style>
 
-      {/* Dot grid */}
-      <div style={{
-        position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0,
-        backgroundImage: 'radial-gradient(circle, rgba(232,121,249,0.08) 1px, transparent 1px)',
-        backgroundSize: '28px 28px',
-      }} />
 
       {ToastEl}
 
-      {/* ── Sticky Header */}
-      <div style={{
-        position: 'sticky', top: 0, zIndex: 50,
-        background: 'rgba(2,4,8,0.92)',
-        backdropFilter: 'blur(20px)',
-        borderBottom: '1px solid rgba(255,255,255,0.07)',
-        height: 60,
-        display: 'flex', alignItems: 'center',
-      }}>
-        <div style={{
-          maxWidth: 1200, margin: '0 auto', width: '100%',
-          padding: '0 28px',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        }}>
-          {/* Left */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <BackButton />
-            <div style={{
-              width: 36, height: 36, borderRadius: 10,
-              background: 'linear-gradient(135deg,#a21caf,#7c3aed)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: `0 0 16px rgba(232,121,249,0.35)`,
-            }}>
-              <Database size={18} color="#fff" />
-            </div>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>GraphQL API Testing</div>
-              <div style={{ fontSize: 11, color: 'rgba(232,121,249,0.7)' }}>Schema introspection · N+1 detection · AI validation</div>
-            </div>
-          </div>
-
-          {/* Right */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {step > 1 && (
-              <button
-                onClick={resetSession}
-                style={{ ...btnSecondary, width: 'auto', padding: '7px 14px', fontSize: 12, gap: 6 }}
-                className="gql-btn-secondary"
-                title="Clear session and start over"
-              >
-                <RefreshCw size={13} /> New Test
-              </button>
-            )}
-            {user && (
-              <>
-                <div style={{
-                  display: 'flex', alignItems: 'center', gap: 8,
-                  padding: '6px 12px',
-                  background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.10)',
-                  borderRadius: 8,
-                }}>
-                  <div style={{
-                    width: 26, height: 26, borderRadius: '50%',
-                    background: 'linear-gradient(135deg,#a21caf,#7c3aed)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 11, fontWeight: 700, color: '#fff',
-                  }}>
-                    {user.username?.charAt(0).toUpperCase()}
-                  </div>
-                  <span style={{ fontSize: 13, color: '#fff' }}>{user.username}</span>
-                </div>
-                <button
-                  onClick={onLogout}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 6,
-                    padding: '7px 12px',
-                    background: 'rgba(220,38,38,0.15)',
-                    border: '1px solid rgba(220,38,38,0.30)',
-                    borderRadius: 8, color: '#f87171',
-                    fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                  }}
-                >
-                  <LogOut size={13} /> Logout
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* ── Page body */}
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '36px 28px', position: 'relative', zIndex: 1 }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '14px 24px', position: 'relative', zIndex: 1 }}>
 
         {/* ── Step Progress Indicator */}
-        <div style={{ marginBottom: 36, display: 'flex', alignItems: 'center' }}>
+        <div style={{ marginBottom: 14, display: 'flex', alignItems: 'center' }}>
           {[
             { num: 1, label: 'Configure', Icon: Code },
             { num: 2, label: 'Generate Tests', Icon: Zap },
@@ -1426,7 +1355,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </div>
+    </ModuleLayout>
   );
 };
 

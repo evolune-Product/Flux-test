@@ -16,7 +16,7 @@ import {
   Play,
 } from "lucide-react";
 import UrlScannerInput from "./components/UrlScannerInput";
-import BackButton from "./BackButton";
+import ModuleLayout from "./components/ModuleLayout";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
@@ -82,61 +82,6 @@ function getPhaseStatuses(progress) {
   if (progress < 75) return ["done", "active", "active", "active", "active"];
   return ["done", "done", "done", "done", "done"];
 }
-
-// ─── Ambient background ───────────────────────────────────────────────────────
-function AmbientBg() {
-  return (
-    <div className="fixed inset-0 pointer-events-none overflow-hidden">
-      {/* Deep orbs */}
-      <div
-        className="absolute -top-32 left-1/4 w-[600px] h-[600px] rounded-full opacity-[0.06] blur-3xl"
-        style={{
-          background: "radial-gradient(circle, #7c3aed, transparent)",
-          animation: "slowDrift 18s ease-in-out infinite",
-        }}
-      />
-      <div
-        className="absolute top-1/3 -right-32 w-[500px] h-[500px] rounded-full opacity-[0.05] blur-3xl"
-        style={{
-          background: "radial-gradient(circle, #db2777, transparent)",
-          animation: "slowDrift 22s ease-in-out 4s infinite reverse",
-        }}
-      />
-      <div
-        className="absolute -bottom-24 left-1/4 w-[450px] h-[450px] rounded-full opacity-[0.04] blur-3xl"
-        style={{
-          background: "radial-gradient(circle, #06b6d4, transparent)",
-          animation: "slowDrift 25s ease-in-out 8s infinite",
-        }}
-      />
-      {/* Subtle grid */}
-      <div
-        className="absolute inset-0 opacity-[0.018]"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(139,92,246,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(139,92,246,0.6) 1px, transparent 1px)",
-          backgroundSize: "72px 72px",
-        }}
-      />
-      {/* Floating micro dots */}
-      {Array.from({ length: 18 }, (_, i) => (
-        <div
-          key={i}
-          className="absolute rounded-full"
-          style={{
-            left: `${(i * 37 + 11) % 100}%`,
-            top: `${(i * 53 + 7) % 100}%`,
-            width: i % 3 === 0 ? 2 : 1.5,
-            height: i % 3 === 0 ? 2 : 1.5,
-            background: ["#8b5cf680", "#ec489980", "#06b6d480"][i % 3],
-            animation: `floatParticle ${7 + (i % 5)}s ease-in-out ${i * 0.4}s infinite`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
 
 // ─── Phase status cards (during / after scan) ────────────────────────────────
 function PhaseStatusRow({ statuses, done }) {
@@ -479,12 +424,13 @@ export default function FullSendApp({ user, onLogout }) {
   };
 
   return (
-    <div className="min-h-screen text-white" style={{ background: "#05050e" }}>
-      <AmbientBg />
-      <div className="fixed top-4 left-6 z-50">
-        <BackButton />
-      </div>
-
+    <ModuleLayout
+      title="FullSend"
+      subtitle="Zero-config URL scan"
+      user={user}
+      onLogout={onLogout}
+      className="text-white"
+    >
       {/* Subtle BETA corner tag — bottom-right, static, unobtrusive */}
       <div
         style={{
@@ -522,7 +468,7 @@ export default function FullSendApp({ user, onLogout }) {
       {/* ── Scanning state ── */}
       {scanning && (
         <div
-          className="relative flex flex-col items-center justify-center min-h-screen px-6 pt-20"
+          className="relative flex flex-col items-center justify-center min-h-[calc(100vh-60px)] px-6 pt-8"
           style={{ animation: "fadeIn 0.4s ease-out" }}
         >
           <div className="w-full max-w-xl">
@@ -537,7 +483,7 @@ export default function FullSendApp({ user, onLogout }) {
       {/* ── Done state ── */}
       {done && !scanning && (
         <div
-          className="relative px-6 pt-20 pb-24 min-h-screen"
+          className="relative px-6 pt-8 pb-24 min-h-[calc(100vh-60px)]"
           style={{ animation: "fadeInDown 0.5s ease-out" }}
         >
           <div className="w-full max-w-4xl mx-auto">
@@ -851,14 +797,14 @@ export default function FullSendApp({ user, onLogout }) {
 
       {/* ── Idle / Input state ── */}
       {!scanning && !done && (
-        <div className="relative pt-20 min-h-screen flex flex-col">
-          {/* Split layout */}
-          <div className="flex-1 max-w-6xl mx-auto w-full px-6 grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-10 xl:gap-16 items-center py-12 lg:py-0 min-h-[calc(100vh-80px)]">
+        <div className="relative min-h-[calc(100vh-60px)] flex flex-col">
+          {/* Split layout — sized to fit one screen on desktop without scrolling */}
+          <div className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-8 xl:gap-12 items-center py-3">
             {/* LEFT — Branding */}
             <div style={{ animation: "fadeInLeft 0.65s ease-out both" }}>
               {/* Badge */}
               <div
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold mb-7 border"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold mb-[3vh] border"
                 style={{
                   background: "rgba(124,58,237,0.07)",
                   borderColor: "rgba(124,58,237,0.22)",
@@ -869,20 +815,19 @@ export default function FullSendApp({ user, onLogout }) {
                 Zero Config · 5 Parallel Suites · AI Report
               </div>
 
-              {/* Title */}
+              {/* Title — sized from the viewport height so the page fills the
+                  screen on any display without scrolling */}
               <h1
-                className="font-black leading-[0.9] tracking-tight mb-5"
-                style={{ fontSize: "clamp(62px, 8vw, 96px)" }}
+                className="font-black leading-[0.9] tracking-tight mb-[3vh]"
+                style={{ fontSize: "clamp(56px, 16.5vh, 170px)" }}
               >
                 <span
                   className="block"
                   style={{
                     background:
                       "linear-gradient(135deg, #e879f9, #c084fc, #818cf8)",
-                    backgroundSize: "200% 200%",
                     WebkitBackgroundClip: "text",
                     WebkitTextFillColor: "transparent",
-                    animation: "gradientFlow 5s ease-in-out infinite",
                   }}
                 >
                   Full
@@ -892,30 +837,25 @@ export default function FullSendApp({ user, onLogout }) {
                   style={{
                     background:
                       "linear-gradient(135deg, #f9a8d4, #c084fc, #67e8f9)",
-                    backgroundSize: "200% 200%",
                     WebkitBackgroundClip: "text",
                     WebkitTextFillColor: "transparent",
-                    animation: "gradientFlow 5s ease-in-out 0.6s infinite",
                   }}
                 >
                   Send
                 </span>
               </h1>
 
-              <p className="text-white/55 text-xl font-medium mb-3 leading-snug">
-                Drop a URL.
-                <br />
-                We test{" "}
-                <em className="not-italic text-white/75">everything.</em>
+              <p className="text-white/60 text-xl lg:text-2xl font-medium mb-2 leading-snug">
+                Drop a URL. We test{" "}
+                <em className="not-italic text-white/80">everything.</em>
               </p>
-              <p className="text-white/25 text-sm leading-relaxed mb-10 max-w-sm">
-                Crawls every page · Runs smoke, functional, visual,
-                <br />
-                security & performance tests · All in under 60s
+              <p className="text-white/40 text-base leading-relaxed mb-[3.5vh] max-w-md">
+                Crawls every page, then runs smoke, functional, visual,
+                security and performance tests. All in under 60s.
               </p>
 
               {/* Stats */}
-              <div className="flex items-center gap-8">
+              <div className="flex items-center gap-10">
                 {[
                   { val: "<60s", label: "Total time" },
                   { val: "5", label: "Suites run" },
@@ -923,7 +863,7 @@ export default function FullSendApp({ user, onLogout }) {
                 ].map((s, i) => (
                   <div key={i}>
                     <p
-                      className="text-3xl font-black leading-none mb-1"
+                      className="text-4xl font-black leading-none mb-1.5"
                       style={{
                         background: "linear-gradient(135deg,#c084fc,#f0abfc)",
                         WebkitBackgroundClip: "text",
@@ -932,48 +872,21 @@ export default function FullSendApp({ user, onLogout }) {
                     >
                       {s.val}
                     </p>
-                    <p className="text-white/30 text-xs font-medium">
+                    <p className="text-white/40 text-sm font-medium">
                       {s.label}
                     </p>
                   </div>
                 ))}
-              </div>
-
-              {/* Feature list — desktop only */}
-              <div className="hidden lg:flex flex-col gap-2.5 mt-10">
-                {ALL_CARDS.map((card) => {
-                  const Icon = card.icon;
-                  return (
-                    <div
-                      key={card.key}
-                      className="flex items-center gap-3 group cursor-default"
-                    >
-                      <div
-                        className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-all duration-300 group-hover:scale-110"
-                        style={{
-                          background: `${card.color}18`,
-                          border: `1px solid ${card.color}25`,
-                        }}
-                      >
-                        <Icon size={13} style={{ color: card.color }} />
-                      </div>
-                      <span className="text-white/45 text-sm font-medium group-hover:text-white/70 transition-colors duration-200">
-                        <span className="text-white/70 font-semibold">
-                          {card.label}
-                        </span>{" "}
-                        — {card.desc}
-                      </span>
-                    </div>
-                  );
-                })}
               </div>
             </div>
 
             {/* RIGHT — Scanner */}
             <div style={{ animation: "fadeInRight 0.65s ease-out 0.1s both" }}>
               {/* Input card */}
-              <div className="relative mb-5">
+              <div className="relative mb-[2.5vh]">
                 <UrlScannerInput
+                  highlight
+                  size="lg"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   onSubmit={handleScan}
@@ -998,7 +911,7 @@ export default function FullSendApp({ user, onLogout }) {
                         "linear-gradient(90deg, transparent, rgba(255,255,255,0.07))",
                     }}
                   />
-                  <span className="text-white/22 text-[10px] font-semibold tracking-[0.15em] uppercase">
+                  <span className="text-white/40 text-xs font-semibold tracking-[0.15em] uppercase">
                     5 suites run in parallel
                   </span>
                   <div
@@ -1010,50 +923,35 @@ export default function FullSendApp({ user, onLogout }) {
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {ALL_CARDS.map((card, i) => {
                     const Icon = card.icon;
                     return (
                       <div
                         key={card.key}
-                        className="group relative rounded-2xl p-4 border overflow-hidden cursor-default transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5"
+                        className="group relative flex flex-col justify-center rounded-2xl px-4 py-[1.4vh] border overflow-hidden cursor-default transition-colors duration-200 hover:border-white/20"
                         style={{
+                          minHeight: "clamp(84px, 19.5vh, 220px)",
                           borderColor: "rgba(255,255,255,0.07)",
                           background: "rgba(255,255,255,0.025)",
                           animationDelay: `${0.35 + i * 0.06}s`,
                         }}
                       >
-                        {/* Top edge glow on hover */}
                         <div
-                          className="absolute top-0 left-0 right-0 h-px opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                          className="w-10 h-10 rounded-xl flex items-center justify-center mb-[1.3vh]"
                           style={{
-                            background: `linear-gradient(90deg, transparent, ${card.color}55, transparent)`,
+                            background: `${card.color}14`,
+                            border: `1px solid ${card.color}20`,
                           }}
-                        />
-                        {/* Radial fill on hover */}
-                        <div
-                          className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-400"
-                          style={{
-                            background: `radial-gradient(circle at 50% 0%, ${card.color}18, transparent 65%)`,
-                          }}
-                        />
-                        <div className="relative">
-                          <div
-                            className="w-9 h-9 rounded-xl flex items-center justify-center mb-3 transition-all duration-300 group-hover:scale-110"
-                            style={{
-                              background: `${card.color}14`,
-                              border: `1px solid ${card.color}20`,
-                            }}
-                          >
-                            <Icon size={16} style={{ color: card.color }} />
-                          </div>
-                          <p className="text-xs font-bold text-white/75 mb-0.5">
-                            {card.label}
-                          </p>
-                          <p className="text-[11px] text-white/28 leading-snug">
-                            {card.desc}
-                          </p>
+                        >
+                          <Icon size={18} style={{ color: card.color }} />
                         </div>
+                        <p className="text-sm font-bold text-white/85 mb-0.5">
+                          {card.label}
+                        </p>
+                        <p className="text-xs text-white/45 leading-snug">
+                          {card.desc}
+                        </p>
                       </div>
                     );
                   })}
@@ -1097,6 +995,6 @@ export default function FullSendApp({ user, onLogout }) {
           from{opacity:0;transform:translateX(24px)} to{opacity:1;transform:translateX(0)}
         }
       `}</style>
-    </div>
+    </ModuleLayout>
   );
 }

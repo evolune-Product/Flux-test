@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle,
   XCircle,
@@ -20,13 +19,12 @@ import {
   User,
   Github,
 } from 'lucide-react';
-import BackButton from './BackButton';
 import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import { apiFetch } from './lib/api.js';
+import ModuleLayout from './components/ModuleLayout';
 
 const ContractTestingApp = ({ user, onLogout }) => {
-  const navigate = useNavigate();
 
   // State
   const [contracts, setContracts] = useState([]);
@@ -457,68 +455,22 @@ const ContractTestingApp = ({ user, onLogout }) => {
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg,#020408 0%,#060c18 50%,#020408 100%)',
-      color: '#e2e8f0',
-      fontFamily: '"Inter","SF Pro Display",system-ui,sans-serif',
-      position: 'relative',
-    }}>
-      {/* Dot grid */}
-      <div style={{
-        position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0,
-        backgroundImage: 'radial-gradient(circle, rgba(167,139,250,0.08) 1px, transparent 1px)',
-        backgroundSize: '28px 28px',
-      }} />
-
-      {/* ── Sticky Header ── */}
-      <div style={{
-        position: 'sticky', top: 0, zIndex: 50,
-        background: 'rgba(2,4,8,0.92)',
-        borderBottom: '1px solid rgba(255,255,255,0.06)',
-        backdropFilter: 'blur(20px)',
-        padding: '0 32px', height: 60,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <BackButton />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              width: 34, height: 34, borderRadius: 10,
-              background: 'linear-gradient(135deg,#7c3aed,#6d28d9)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 0 18px rgba(167,139,250,0.40)',
-            }}>
-              <FileText size={17} color="#fff" />
-            </div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 15, color: '#fff', letterSpacing: '-0.01em' }}>
-                Contract Testing
-              </div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: -1 }}>
-                Consumer-driven contract verification
-              </div>
-            </div>
-          </div>
-        </div>
-        {user?.username && (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 7,
-            padding: '5px 12px',
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.07)',
-            borderRadius: 8, fontSize: 13, color: 'rgba(255,255,255,0.6)',
-          }}>
-            <User size={13} /> {user.username}
-          </div>
-        )}
-      </div>
-
+    <ModuleLayout
+      title="Contract Testing"
+      subtitle="Consumer-driven contract verification"
+      user={user}
+      onLogout={onLogout}
+      style={{
+        color: '#e2e8f0',
+        fontFamily: '"Inter","SF Pro Display",system-ui,sans-serif',
+        position: 'relative',
+      }}
+    >
       {/* ── Page body ── */}
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1280, margin: '0 auto', padding: '36px 32px 60px' }}>
+      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1280, margin: '0 auto', padding: '20px 24px 28px' }}>
 
         {/* Hero */}
-        <div style={{ marginBottom: 32 }}>
+        <div style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
             <span style={{
               padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700,
@@ -844,7 +796,7 @@ const ContractTestingApp = ({ user, onLogout }) => {
                       )}
                     </div>
                   ) : (
-                    <div style={{ textAlign: 'center', padding: '80px 0', color: 'rgba(255,255,255,0.20)' }}>
+                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 0', color: 'rgba(255,255,255,0.20)' }}>
                       <FileText size={52} style={{ margin: '0 auto 14px', display: 'block', opacity: 0.15 }} />
                       <p style={{ margin: 0, fontSize: 15, color: 'rgba(255,255,255,0.35)' }}>Select a contract</p>
                       <p style={{ margin: '6px 0 0', fontSize: 13, color: 'rgba(255,255,255,0.20)' }}>Or create a new one</p>
@@ -1349,7 +1301,7 @@ const ContractTestingApp = ({ user, onLogout }) => {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </div>
+    </ModuleLayout>
   );
 };
 

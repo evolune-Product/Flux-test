@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import { API_BASE_URL } from './lib/api.js';
+import ModuleLayout from './components/ModuleLayout';
 
 // ─── Suite Definitions ──────────────────────────────────────────────────────
 const SUITES = [
@@ -1042,59 +1043,14 @@ export default function ProductionGateApp({ user, onLogout }) {
 
   // ─── Main Layout ────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen" style={{ background: 'linear-gradient(135deg, #020408 0%, #060c18 50%, #020408 100%)' }}>
-      {/* Ambient dot grid */}
-      <div className="fixed inset-0 pointer-events-none opacity-[0.04]"
-        style={{ backgroundImage: 'radial-gradient(circle, #3b82f6 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
-
-      {/* Header */}
-      <div className="sticky top-0 z-40" style={{ background: 'rgba(2,4,8,0.92)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-        <div className="max-w-7xl mx-auto px-6 py-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button onClick={() => { if (window.opener) window.close(); else window.location.href = '/'; }}
-                className="flex items-center gap-1.5 text-slate-600 hover:text-slate-300 transition-colors text-sm font-mono">
-                <ArrowLeft size={14} /> {window.opener ? 'close tab' : 'home'}
-              </button>
-              <div className="w-px h-4 bg-slate-800" />
-              {/* Logo */}
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center"
-                  style={{ background: 'linear-gradient(135deg,#1d4ed8,#7c3aed)', boxShadow: '0 0 16px rgba(59,130,246,0.30)' }}>
-                  <Shield size={16} className="text-white" />
-                </div>
-                <div>
-                  <div className="text-base font-black text-white leading-none">Production Gate</div>
-                  <div className="text-sm font-mono mt-0.5" style={{ color: '#1e3a5f' }}>
-                    {profile.baseUrl || 'no environment configured'}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* User + logout */}
-            {user && (
-              <div className="flex items-center gap-3">
-                <div className="hidden sm:flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
-                    style={{ background: 'linear-gradient(135deg,#7c3aed,#db2777)' }}>
-                    {user.username?.charAt(0).toUpperCase()}
-                  </div>
-                  <span className="text-sm text-slate-500">{user.username}</span>
-                </div>
-                <button onClick={onLogout}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-red-500/70 hover:text-red-400 transition-colors font-mono"
-                  style={{ border: '1px solid rgba(239,68,68,0.15)' }}>
-                  <LogOut size={12} /> Logout
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
+    <ModuleLayout
+      title="Production Gate"
+      subtitle={profile.baseUrl || 'no environment configured'}
+      user={user}
+      onLogout={onLogout}
+    >
       {/* Page hero */}
-      <div className="max-w-7xl mx-auto px-6 pt-8 pb-5">
+      <div className="max-w-7xl mx-auto px-6 pt-5 pb-4">
         <div className="flex items-end justify-between mb-6">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
@@ -1169,6 +1125,6 @@ export default function ProductionGateApp({ user, onLogout }) {
           </p>
         </div>
       </div>
-    </div>
+    </ModuleLayout>
   );
 }

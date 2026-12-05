@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   Link2,
   Plus,
@@ -23,9 +22,9 @@ import {
   LogOut,
   Github,
 } from 'lucide-react';
-import BackButton from './BackButton';
 import GitHubIntegration from './GitHubIntegration.jsx';
 import { apiFetch } from './lib/api.js';
+import ModuleLayout from './components/ModuleLayout';
 
 const ROSE = '#fb7185';
 const ROSE_DIM = 'rgba(251,113,133,0.12)';
@@ -68,7 +67,6 @@ function ServiceBadge({ label, color }) {
 }
 
 export default function IntegrationTestingApp({ user, onLogout }) {
-  const navigate = useNavigate();
 
   // ── State
   const [services, setServices] = useState([]);
@@ -385,13 +383,17 @@ export default function IntegrationTestingApp({ user, onLogout }) {
   const methodColor = { GET: '#34d399', POST: '#60a5fa', PUT: '#fbbf24', PATCH: '#a78bfa', DELETE: '#f87171' };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg,#020408 0%,#060c18 50%,#020408 100%)',
-      fontFamily: 'Inter, system-ui, sans-serif',
-      color: '#fff',
-      position: 'relative',
-    }}>
+    <ModuleLayout
+      title="Integration Testing"
+      subtitle="Multi-service scenario validation"
+      user={user}
+      onLogout={onLogout}
+      style={{
+        fontFamily: 'Inter, system-ui, sans-serif',
+        color: '#fff',
+        position: 'relative',
+      }}
+    >
       <style>{`
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .int-input:focus { border-color: ${ROSE_BORDER} !important; box-shadow: 0 0 0 3px ${ROSE_DIM}; }
@@ -399,80 +401,6 @@ export default function IntegrationTestingApp({ user, onLogout }) {
         .int-row-hover:hover { background: rgba(255,255,255,0.03) !important; }
       `}</style>
 
-      {/* Dot grid */}
-      <div style={{
-        position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0,
-        backgroundImage: 'radial-gradient(circle, rgba(251,113,133,0.07) 1px, transparent 1px)',
-        backgroundSize: '28px 28px',
-      }} />
-
-      {/* ── Sticky Header */}
-      <div style={{
-        position: 'sticky', top: 0, zIndex: 50,
-        background: 'rgba(2,4,8,0.92)',
-        backdropFilter: 'blur(20px)',
-        borderBottom: '1px solid rgba(255,255,255,0.07)',
-        height: 60,
-        display: 'flex', alignItems: 'center',
-      }}>
-        <div style={{
-          maxWidth: 1400, margin: '0 auto', width: '100%',
-          padding: '0 24px',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <BackButton />
-            <div style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.10)' }} />
-            <div style={{
-              width: 34, height: 34, borderRadius: 9,
-              background: 'linear-gradient(135deg,#be123c,#9f1239)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: `0 0 14px rgba(251,113,133,0.30)`,
-            }}>
-              <Link2 size={16} color="#fff" />
-            </div>
-            <div>
-              <div style={{ fontSize: 17, fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>Integration Testing</div>
-              <div style={{ fontSize: 13, color: 'rgba(251,113,133,0.7)' }}>Multi-service scenario validation</div>
-            </div>
-          </div>
-
-          {user && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: 8,
-                padding: '5px 12px',
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.10)',
-                borderRadius: 8,
-              }}>
-                <div style={{
-                  width: 24, height: 24, borderRadius: '50%',
-                  background: 'linear-gradient(135deg,#be123c,#9f1239)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 12, fontWeight: 700, color: '#fff',
-                }}>
-                  {user.username?.charAt(0).toUpperCase()}
-                </div>
-                <span style={{ fontSize: 14, color: '#fff' }}>{user.username}</span>
-              </div>
-              <button
-                onClick={onLogout}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 5,
-                  padding: '6px 11px',
-                  background: 'rgba(220,38,38,0.15)',
-                  border: '1px solid rgba(220,38,38,0.28)',
-                  borderRadius: 7, color: '#f87171',
-                  fontSize: 14, fontWeight: 600, cursor: 'pointer',
-                }}
-              >
-                <LogOut size={12} /> Logout
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
 
       {/* ── Scenarios Manager Panel (full-screen overlay) */}
       {showScenariosPanel && (
@@ -483,13 +411,6 @@ export default function IntegrationTestingApp({ user, onLogout }) {
           overflowY: 'auto',
         }}>
           <div style={{ maxWidth: 900, margin: '0 auto', padding: '48px 24px', position: 'relative', zIndex: 1 }}>
-            {/* Overlay dot grid */}
-            <div style={{
-              position: 'fixed', inset: 0, pointerEvents: 'none',
-              backgroundImage: 'radial-gradient(circle, rgba(251,113,133,0.06) 1px, transparent 1px)',
-              backgroundSize: '28px 28px',
-            }} />
-
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 36 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div style={{
@@ -604,7 +525,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
       {/* ── Main two-column layout */}
       <div style={{
         maxWidth: 1400, margin: '0 auto',
-        padding: '24px 24px',
+        padding: '16px 24px',
         display: 'flex', gap: 20, alignItems: 'flex-start',
         position: 'relative', zIndex: 1,
       }}>
@@ -1076,7 +997,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
               {!results && !isRunning && (
                 <div style={{
                   ...card,
-                  textAlign: 'center', padding: '80px 20px',
+                  textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 20px',
                 }}>
                   <Link2 size={40} color="rgba(255,255,255,0.12)" style={{ margin: '0 auto 12px' }} />
                   <div style={{ fontSize: 16, color: 'rgba(255,255,255,0.35)' }}>Configure your services and steps, then click Run.</div>
@@ -1087,7 +1008,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
               {isRunning && (
                 <div style={{
                   ...card,
-                  textAlign: 'center', padding: '80px 20px',
+                  textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 20px',
                 }}>
                   <div style={{ width: 40, height: 40, border: `3px solid ${ROSE_DIM}`, borderTopColor: ROSE, borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 16px' }} />
                   <div style={{ fontSize: 16, color: 'rgba(255,255,255,0.4)' }}>Executing integration scenario...</div>
@@ -1323,6 +1244,6 @@ export default function IntegrationTestingApp({ user, onLogout }) {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </div>
+    </ModuleLayout>
   );
 }

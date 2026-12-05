@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { ChevronRight, Check, Settings, Lock, Zap, Play, Download, RefreshCw, FileJson, FileText, Loader, Edit, Trash2, Plus, X, User, Github, Activity, AlertTriangle, CheckCircle, XCircle } from 'lucide-react';
-import BackButton from './BackButton';
 import Profile from './Profile.jsx';
 import GitHubIntegration from './GitHubIntegration.jsx';
 import AIAnalysisPanel from './AIAnalysisPanel.jsx';
@@ -9,6 +7,7 @@ import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 import { apiFetch } from './lib/api.js';
 import { StatusBadge, getStatusColors } from './components/ui/StatusBadge.jsx';
+import ModuleLayout from './components/ModuleLayout';
 
 // TestResultItem Component with AI Analysis Support
 const TestResultItem = ({ result, idx }) => {
@@ -75,7 +74,6 @@ const TestResultItem = ({ result, idx }) => {
 };
 
 function App({ user, onLogout }) {
-  const navigate = useNavigate();
   const [showProfile, setShowProfile] = useState(false);
   const [showGitHub, setShowGitHub] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
@@ -540,19 +538,16 @@ function App({ user, onLogout }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white">
-
-      {/* ── Top Navigation Bar ─────────────────────────────────── */}
-      <header className="sticky top-0 z-50 h-[60px] bg-slate-900/80 backdrop-blur-xl border-b border-white/10 flex items-center px-8 gap-5">
-
-        {/* Brand + Back */}
-        <div className="flex items-center gap-4 flex-shrink-0">
-          <span className="text-base font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">🚀 Flasqo</span>
-          <BackButton />
-        </div>
-
+    <ModuleLayout
+      title="Functional API Testing"
+      user={user}
+      onLogout={onLogout}
+      onAvatarClick={() => setShowProfile(true)}
+      compact
+      headerControls={
+        <>
         {/* Step stepper */}
-        <div className="flex-1 flex items-center justify-center gap-1">
+        <div className="hidden md:flex flex-1 items-center justify-center gap-1">
           {steps.map((step, idx) => {
             const isActive   = currentStep === step.num;
             const isComplete = step.num < currentStep && step.num <= maxAllowedStep;
@@ -563,7 +558,7 @@ function App({ user, onLogout }) {
                   onClick={() => handleStepChange(step.num)}
                   disabled={isLocked}
                   title={step.desc}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                  className={`flex items-center gap-2 px-2 py-2 rounded-full text-sm font-medium transition-all ${
                     isLocked   ? 'text-slate-600 cursor-not-allowed' :
                     isActive   ? 'bg-purple-600 text-white shadow-md shadow-purple-500/20' :
                     isComplete ? 'text-green-400 hover:bg-green-500/10' :
@@ -578,39 +573,19 @@ function App({ user, onLogout }) {
                   }`}>
                     {isComplete ? <Check size={12} /> : isLocked ? <Lock size={11} /> : <span className="text-xs font-bold">{step.num}</span>}
                   </span>
-                  <span>{step.title}</span>
+                  <span className="hidden xl:inline whitespace-nowrap">{step.title}</span>
                 </button>
                 {idx < steps.length - 1 && (
-                  <div className={`w-6 h-px flex-shrink-0 transition-all ${step.num < maxAllowedStep ? 'bg-purple-500/50' : 'bg-white/10'}`} />
+                  <div className={`w-4 h-px flex-shrink-0 transition-all ${step.num < maxAllowedStep ? 'bg-purple-500/50' : 'bg-white/10'}`} />
                 )}
               </React.Fragment>
             );
           })}
         </div>
-
-        {/* Progress + user avatar */}
-        <div className="flex items-center gap-4 flex-shrink-0">
-          <div className="hidden md:flex items-center gap-2">
-            <div className="w-20 h-1.5 bg-white/10 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-purple-500 to-blue-500 rounded-full transition-all duration-500"
-                style={{ width: `${((maxAllowedStep - 1) / 4) * 100}%` }}
-              />
-            </div>
-            <span className="text-sm text-slate-400">{Math.round(((maxAllowedStep - 1) / 4) * 100)}%</span>
-          </div>
-          {user && (
-            <button
-              onClick={() => setShowProfile(true)}
-              title={`${user.username} — click to view profile`}
-              className="w-9 h-9 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-base font-bold hover:scale-110 transition-transform shadow-md"
-            >
-              {user.username.charAt(0).toUpperCase()}
-            </button>
-          )}
-        </div>
-      </header>
-
+        </>
+      }
+      className="text-white"
+    >
       {/* ── Main Content ───────────────────────────────────────── */}
       <main className="max-w-full px-8 py-3 space-y-4">
 
@@ -1570,7 +1545,7 @@ function App({ user, onLogout }) {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </div>
+    </ModuleLayout>
   );
 }
 export default App;

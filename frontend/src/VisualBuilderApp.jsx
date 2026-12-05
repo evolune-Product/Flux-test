@@ -13,9 +13,9 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { ArrowLeft, Play, Plus, Loader, Trash2, Save, FolderOpen, X, Check, Link, Copy } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import RequestNode from './components/nodes/RequestNode.jsx';
 import { apiFetch } from './lib/api.js';
+import ModuleLayout from './components/ModuleLayout';
 
 // Must be module-level to prevent React Flow re-mounting on re-render
 const nodeTypes = { requestNode: RequestNode };
@@ -27,7 +27,6 @@ function generateNodeId() {
 
 // ── Inner component (needs useReactFlow) ──────────────────────────────────────
 function VisualBuilderInner({ user, onLogout }) {
-  const navigate = useNavigate();
   const { screenToFlowPosition } = useReactFlow();
 
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
@@ -474,19 +473,15 @@ function VisualBuilderInner({ user, onLogout }) {
     ['POST', 'PUT', 'PATCH'].includes(selectedNode.data.method);
 
   return (
-    <div className="flex flex-col h-screen bg-slate-900 text-white overflow-hidden">
+    <ModuleLayout
+      title="Visual Flow Builder"
+      subtitle="Multi-step API flows"
+      user={user}
+      onLogout={onLogout}
+      className="flex flex-col h-screen text-white overflow-hidden"
+    >
       {/* ── TOOLBAR ── */}
       <div className="flex items-center gap-3 px-4 py-3 bg-slate-800/80 border-b border-slate-700/60 backdrop-blur-sm shrink-0">
-        <button
-          onClick={() => navigate('/')}
-          className="flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors text-sm"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back
-        </button>
-
-        <div className="w-px h-5 bg-slate-600" />
-
         {/* Flow name + save/load controls */}
         <div className="flex items-center gap-1.5">
           <button
@@ -1251,7 +1246,7 @@ function VisualBuilderInner({ user, onLogout }) {
         .react-flow__node { border-radius: 10px; }
         .react-flow__attribution { display: none !important; }
       `}</style>
-    </div>
+    </ModuleLayout>
   );
 }
 
