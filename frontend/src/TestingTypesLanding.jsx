@@ -5,6 +5,7 @@ import LaunchButton from "./components/LaunchButton.jsx";
 import ProductHuntBadge from "./components/ProductHuntBadge.jsx";
 import NewToolAnnouncement from "./components/NewToolAnnouncement.jsx";
 import { LogOut } from "lucide-react";
+import useHubScrollRestore from "./hooks/useHubScrollRestore.js";
 
 // Two illustrative lines of each module's output, shown at the top of its card
 // in place of an icon: [what it runs, what you get back].
@@ -29,6 +30,7 @@ const MODULE_SAMPLES = {
 
 function TestingTypesLanding({ user, onLogout }) {
   const navigate = useNavigate();
+  useHubScrollRestore();
   const testingTypes = [
     {
       id: "fullsend",

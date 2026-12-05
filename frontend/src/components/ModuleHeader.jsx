@@ -11,7 +11,8 @@ import { ArrowLeft, LogOut } from "lucide-react";
  *   [logo] [← Back] | <title>  <subtitle>      <children>      (D) user | Log out
  *
  * The Back button is in the same place on every page and returns to the module
- * hub ("/"); so does the logo.
+ * hub ("/") at the scroll position the user left it (see useHubScrollRestore);
+ * the logo also goes to the hub, but at the top.
  * Fixed 60px tall and sticky: pages with their own sticky sub-bars can offset
  * them by `top-[60px]`.
  *
@@ -70,6 +71,7 @@ export default function ModuleHeader({
           </Link>
           <Link
             to="/"
+            state={{ restoreScroll: true }}
             aria-label="Back to all modules"
             title="Back to all modules"
             className="ml-2 inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-sm font-medium text-slate-300 transition-colors duration-200 hover:border-white/25 hover:text-white"

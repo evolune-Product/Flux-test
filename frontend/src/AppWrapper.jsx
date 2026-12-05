@@ -44,6 +44,7 @@ import { setPageMeta, NOINDEX_META } from "./seo.js";
 import { API_BASE_URL } from './lib/api.js';
 import { consumePostLoginRedirect, clearPostLoginRedirect } from './lib/postLoginRedirect.js';
 
+import { clearHubScroll } from './hooks/useHubScrollRestore.js';
 // ── Page skeleton fallback ───────────────────────────────────────────────────
 // Shown by Suspense while a chunk is downloading (typically <200ms on first visit).
 // Intentionally minimal — no imports, no animation library needed.
@@ -284,6 +285,7 @@ function AppWrapper() {
   // Handle logout
   const handleLogout = () => {
     // Fire-and-forget — backend endpoint is a no-op
+    clearHubScroll();
     fetch(`${API_BASE_URL}/auth/logout`, {
       method: "POST",
       headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
