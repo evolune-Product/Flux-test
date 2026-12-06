@@ -18,6 +18,8 @@ import {
 
 import { API_BASE_URL } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
+import { saveTestRun } from './testHistoryUtils.js';
+import ApiProfileBar from './components/ApiProfileBar.jsx';
 
 // ─── Suite Definitions ──────────────────────────────────────────────────────
 const SUITES = [
@@ -216,6 +218,7 @@ export default function ProductionGateApp({ user, onLogout }) {
       ...prev,
       name: p.name, baseUrl: p.baseUrl,
       authType: auth.type || 'none',
+      savedApi: auth.type === 'profile' ? auth : null,
       authToken: auth.token || '',
       apiKey: auth.key || '',
       apiKeyHeader: auth.header || 'X-API-Key',
@@ -231,6 +234,7 @@ export default function ProductionGateApp({ user, onLogout }) {
 
   // ── Auth config builder ───────────────────────────────────────────────────
   function buildAuthConfig() {
+    if (profile.authType === 'profile' && profile.savedApi) return profile.savedApi;
     if (profile.authType === 'bearer')  return { type: 'bearer', token: profile.authToken };
     if (profile.authType === 'api_key') return { type: 'api_key', key: profile.apiKey, header: profile.apiKeyHeader };
     if (profile.authType === 'basic')   return { type: 'basic', username: profile.basicUser, password: profile.basicPass };
@@ -332,6 +336,23 @@ export default function ProductionGateApp({ user, onLogout }) {
         }),
       });
     } catch (_) {}
+
+    // Also list the run in Test History, next to every other module's runs.
+    const suiteRows = selectedSuites.map((id) => ({
+      test: `Suite: ${id}`,
+      status: results[id]?.status === 'PASS' ? 'PASS' : 'FAIL',
+      details: results[id]?.summary || '',
+    }));
+    const suitesFailed = suiteRows.filter((r) => r.status !== 'PASS').length;
+    saveTestRun({
+      module: 'production-gate',
+      apiUrl: profile.baseUrl,
+      totalTests: suiteRows.length,
+      passed: suiteRows.length - suitesFailed,
+      failed: suitesFailed,
+      overallStatus: decision.label === 'DEPLOY READY' ? 'PASS' : 'FAIL',
+      resultJson: { summary: { score: finalScore, decision: decision.label }, results: suiteRows },
+    });
 
     setPhase('report');
   }
@@ -454,6 +475,17 @@ export default function ProductionGateApp({ user, onLogout }) {
                 onChange={e => setProfile(p => ({ ...p, baseUrl: e.target.value }))}
               />
             </div>
+
+            <ApiProfileBar
+              baseUrl={profile.baseUrl}
+              auth={buildAuthConfig()}
+              urlLabel="base URL"
+              onUse={({ baseUrl, auth }) => setProfile(p => ({
+                ...p, baseUrl: baseUrl || p.baseUrl, authType: 'profile', savedApi: auth,
+                authToken: '', apiKey: '', basicUser: '', basicPass: '',
+              }))}
+              onClear={() => setProfile(p => ({ ...p, authType: 'none', savedApi: null }))}
+            />
 
             {/* Auth */}
             <div>

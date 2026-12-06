@@ -23,6 +23,7 @@ import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import { apiFetch } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
+import { redactHeadersText } from './lib/apiProfiles.js';
 
 const ContractTestingApp = ({ user, onLogout }) => {
 
@@ -89,7 +90,7 @@ const ContractTestingApp = ({ user, onLogout }) => {
   useEffect(() => {
     const stateToSave = {
       contractForm,
-      providerForm,
+      providerForm: { ...providerForm, custom_headers: redactHeadersText(providerForm.custom_headers) },
       verificationResult,
       selectedContract,
       savedAt: new Date().toISOString()
@@ -245,7 +246,18 @@ const ContractTestingApp = ({ user, onLogout }) => {
     }
   };
 
-  const startEditing = (contract) => {
+  const startEditing = async (listItem) => {
+    // The list endpoint omits the schema; fetch the full contract before editing.
+    let contract = listItem;
+    try {
+      const res = await apiFetch(`/contract/${listItem.contract_id}`);
+      if (res.ok) {
+        const data = await res.json();
+        contract = { ...listItem, ...(data.contract || data) };
+      }
+    } catch {
+      /* fall through: the form opens with what the list has */
+    }
     setContractForm({
       contract_name: contract.contract_name,
       description: contract.description || '',
@@ -255,7 +267,9 @@ const ContractTestingApp = ({ user, onLogout }) => {
       request_method: contract.request_method,
       request_path: contract.request_path,
       response_status: contract.response_status,
-      response_body_schema: JSON.stringify(contract.response_body_schema, null, 2),
+      response_body_schema: contract.response_body_schema
+        ? JSON.stringify(contract.response_body_schema, null, 2)
+        : '',
     });
     setEditingContract(contract);
     setActiveTab('create');

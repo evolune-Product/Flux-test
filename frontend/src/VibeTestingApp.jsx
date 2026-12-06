@@ -691,10 +691,14 @@ function VibeTestingApp({ user, onLogout }) {
     if (!results) return;
     const smokeData = {
       source: 'vibe-crawl',
-      endpoints: Object.keys(results.state_graph?.nodes || {}).map(url => ({
-        method: 'GET',
+      endpoints: Object.keys(results.state_graph?.nodes || {}).map((url, index) => ({
+        id: Date.now() + index,
+        name: results.state_graph?.nodes[url]?.title || url,
         url,
-        description: results.state_graph?.nodes[url]?.title || url
+        method: 'GET',
+        maxTime: 5000,
+        critical: false,
+        expectedStatus: 200,
       }))
     };
     localStorage.setItem('discoveryData', JSON.stringify(smokeData));

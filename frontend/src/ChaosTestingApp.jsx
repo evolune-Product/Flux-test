@@ -24,6 +24,7 @@ import GitHubIntegration from './GitHubIntegration';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 import ModuleLayout from './components/ModuleLayout';
+import { redactHeadersText } from './lib/apiProfiles.js';
 
 const ChaosTestingApp = ({ onLogout }) => {
 
@@ -133,7 +134,7 @@ const ChaosTestingApp = ({ onLogout }) => {
       concurrency,
       httpMethod,
       requestBody,
-      customHeaders,
+      customHeaders: redactHeadersText(customHeaders),
       customTimeout,
       results,
       savedAt: new Date().toISOString()

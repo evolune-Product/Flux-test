@@ -23,6 +23,7 @@ import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import { apiFetch, API_BASE_URL } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
+import { redactHeadersText } from './lib/apiProfiles.js';
 
 const RegressionTestingApp = ({ user, onLogout }) => {
 
@@ -97,7 +98,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
   // Save state to localStorage whenever important data changes
   useEffect(() => {
     const stateToSave = {
-      baselineForm,
+      baselineForm: { ...baselineForm, custom_headers: redactHeadersText(baselineForm.custom_headers) },
       testResults,
       selectedBaseline,
       savedAt: new Date().toISOString()

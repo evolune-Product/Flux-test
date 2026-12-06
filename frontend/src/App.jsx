@@ -8,6 +8,7 @@ import RecentRuns from './RecentRuns.jsx';
 import { apiFetch } from './lib/api.js';
 import { StatusBadge, getStatusColors } from './components/ui/StatusBadge.jsx';
 import ModuleLayout from './components/ModuleLayout';
+import ApiProfileBar from './components/ApiProfileBar.jsx';
 
 // TestResultItem Component with AI Analysis Support
 const TestResultItem = ({ result, idx }) => {
@@ -80,8 +81,13 @@ function App({ user, onLogout }) {
   const [apiUrl, setApiUrl] = useState('https://jsonplaceholder.typicode.com/posts');
   const [httpMethod, setHttpMethod] = useState('GET');
   const [sampleData, setSampleData] = useState('{\n  "title": "Test Post",\n  "body": "This is a test",\n  "userId": 1\n}');
-  const [timeout, setTimeout] = useState(10);
+  // Named so it cannot shadow the browser's setTimeout (it used to, which made
+  // the delayed step changes below reset this value instead of waiting).
+  const [timeout, setRequestTimeout] = useState(10);
   const [authConfig, setAuthConfig] = useState({ type: 'none' });
+  // "Save as CI suite" on the results step
+  const [suiteName, setSuiteName] = useState('');
+  const [suiteStatus, setSuiteStatus] = useState({ state: 'idle', message: '' });
   const [authType, setAuthType] = useState('none');
   const [testCases, setTestCases] = useState([]);
   const [testResults, setTestResults] = useState(null);
@@ -508,6 +514,42 @@ function App({ user, onLogout }) {
       setLoading(false);
     }
   };
+  // Save the current tests as a suite that the CI/CD module can trigger.
+  const handleSaveSuite = async () => {
+    const name = suiteName.trim();
+    if (!name || !testCases.length) return;
+    setSuiteStatus({ state: 'saving', message: '' });
+    let sample = {};
+    try {
+      const parsed = JSON.parse(sampleData || '{}');
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) sample = parsed;
+    } catch {
+      /* sample data is optional context; an unparsable one is stored empty */
+    }
+    try {
+      const response = await apiFetch('/test-suites/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          suite_name: name,
+          description: `Saved from Functional testing (${testCases.length} tests)`,
+          api_url: apiUrl,
+          sample_data: sample,
+          auth_config: authConfig,
+          test_cases: testCases,
+        }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error((data && typeof data.detail === 'string' && data.detail) || 'The suite could not be saved.');
+      }
+      setSuiteStatus({ state: 'saved', message: `Saved "${name}". It is now available under CI/CD Trigger.` });
+      setSuiteName('');
+    } catch (err) {
+      setSuiteStatus({ state: 'error', message: err.message });
+    }
+  };
+
   const handleDownloadReport = async (format) => {
     try {
       const response = await apiFetch(`/download-report/${format}`, {
@@ -597,6 +639,14 @@ function App({ user, onLogout }) {
                 <p className="text-base text-slate-400">Enter your API endpoint details to get started</p>
               </div>
 
+              <ApiProfileBar
+                baseUrl={apiUrl}
+                auth={authConfig}
+                urlLabel="endpoint"
+                onUse={({ baseUrl, auth }) => { if (baseUrl) setApiUrl(baseUrl); setAuthType('profile'); setAuthConfig(auth); }}
+                onClear={() => { setAuthType('none'); setAuthConfig({ type: 'none' }); }}
+              />
+
               <div className="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-4 space-y-4">
                 {/* Method + URL */}
                 <div>
@@ -668,7 +718,7 @@ function App({ user, onLogout }) {
                       <input
                         type="range" min="5" max="60" step="5"
                         value={timeout}
-                        onChange={(e) => setTimeout(Number(e.target.value))}
+                        onChange={(e) => setRequestTimeout(Number(e.target.value))}
                         className="w-full accent-purple-500"
                       />
                       <div className="flex justify-between text-xs text-slate-600 mt-1"><span>5s</span><span>60s</span></div>
@@ -724,8 +774,21 @@ function App({ user, onLogout }) {
                       <option value="bearer"  className="bg-slate-800">Bearer Token (JWT)</option>
                       <option value="api_key" className="bg-slate-800">API Key</option>
                       <option value="basic"   className="bg-slate-800">Basic Auth</option>
+                      {authType === 'profile' && (
+                        <option value="profile" className="bg-slate-800">Saved API — {authConfig.profile_name}</option>
+                      )}
                     </select>
                   </div>
+
+                  {authType === 'profile' && (
+                    <div className="flex-1 bg-slate-900/40 border border-emerald-500/20 rounded-xl p-6 flex flex-col justify-center gap-2">
+                      <p className="text-base text-slate-200 font-medium">Using the saved API “{authConfig.profile_name}”</p>
+                      <p className="text-sm text-slate-400">
+                        Its credentials are encrypted on the server and added to each request there. They are not kept
+                        in this browser. Pick another type above to enter credentials manually instead.
+                      </p>
+                    </div>
+                  )}
 
                   {authType === 'none' && (
                     <div className="flex-1 bg-slate-900/40 border border-slate-700/30 rounded-xl p-6 flex flex-col justify-center gap-4">
@@ -836,7 +899,7 @@ function App({ user, onLogout }) {
                       <div className="flex justify-between items-center">
                         <span className="text-slate-500">Auth</span>
                         <span className={`font-semibold ${authType === 'none' ? 'text-slate-500' : 'text-green-400'}`}>
-                          {authType === 'none' ? 'None' : authType === 'bearer' ? 'Bearer JWT' : authType === 'api_key' ? 'API Key' : 'Basic'}
+                          {authType === 'none' ? 'None' : authType === 'profile' ? 'Saved API' : authType === 'bearer' ? 'Bearer JWT' : authType === 'api_key' ? 'API Key' : 'Basic'}
                         </span>
                       </div>
                     </div>
@@ -1456,6 +1519,36 @@ function App({ user, onLogout }) {
                     >
                       <Github size={16}/> Save to GitHub
                     </button>
+                  </div>
+
+                  {/* Save as a suite the CI/CD module can trigger */}
+                  <div className="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 space-y-3">
+                    <p className="text-sm font-semibold text-slate-400 uppercase tracking-wide">Run in CI/CD</p>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Save these {testCases.length} tests as a suite, then trigger it from your pipeline
+                      under CI/CD Trigger.
+                      {authConfig.type !== 'none' && ' The suite stores this auth configuration on the server so the pipeline can run it.'}
+                    </p>
+                    <input
+                      type="text"
+                      value={suiteName}
+                      onChange={(e) => { setSuiteName(e.target.value); setSuiteStatus({ state: 'idle', message: '' }); }}
+                      placeholder="Suite name, e.g. Orders API regression"
+                      maxLength={80}
+                      className="w-full px-3 py-2.5 bg-slate-900/60 border border-slate-700/60 rounded-xl text-sm text-white placeholder-slate-500 outline-none focus:border-blue-500/60"
+                    />
+                    <button
+                      onClick={handleSaveSuite}
+                      disabled={!suiteName.trim() || !testCases.length || suiteStatus.state === 'saving'}
+                      className="w-full flex items-center justify-center gap-2 py-3 bg-slate-700/80 hover:bg-slate-700 text-white border border-slate-600/50 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {suiteStatus.state === 'saving' ? 'Saving…' : 'Save as CI suite'}
+                    </button>
+                    {suiteStatus.message && (
+                      <p className={`text-xs ${suiteStatus.state === 'error' ? 'text-red-300' : 'text-emerald-300'}`}>
+                        {suiteStatus.message}
+                      </p>
+                    )}
                   </div>
 
                   {/* Actions */}

@@ -7,7 +7,7 @@ import {
 import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
-import { API_BASE_URL } from './lib/api.js';
+import { apiFetch } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
 
 const SmokeTestingApp = ({ user, onLogout }) => {
@@ -73,7 +73,7 @@ const SmokeTestingApp = ({ user, onLogout }) => {
     if (!nlTestInput.trim()) return;
     setNlGenerating(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/generate-test-from-nl`, {
+      const response = await apiFetch('/generate-test-from-nl', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ description: nlTestInput, base_url: 'http://api.example.com' })
       });

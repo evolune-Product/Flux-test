@@ -10,7 +10,7 @@ import zipfile
 import tempfile
 import asyncio
 from typing import Optional, List, Dict, Any, Tuple
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Request
 from pydantic import BaseModel
 
 # Optional imports — graceful degradation if missing
@@ -128,19 +128,45 @@ def _save_baseline(data: dict):
     (BASELINES_DIR / f"{data['session_id']}.json").write_text(json.dumps(data))
 
 
-def _load_baseline(session_id: str) -> dict:
-    path = BASELINES_DIR / f"{session_id}.json"
+# Baselines are private to the user who captured them. The router is mounted
+# behind the app's login gate, which leaves the username on request.state.
+_SESSION_ID_RE = re.compile(r"^[0-9a-fA-F-]{8,64}$")
+
+
+def _owner(request: Request) -> str:
+    owner = getattr(request.state, "username", None)
+    if not owner:
+        raise HTTPException(401, "Login required")
+    return owner
+
+
+def _baseline_path(session_id: str) -> Path:
+    # session_id comes from the client and becomes a file name: accept only the
+    # uuid shape we generate, so it can never point outside the baselines folder.
+    if not _SESSION_ID_RE.match(session_id or ""):
+        raise HTTPException(404, "Baseline session not found")
+    return BASELINES_DIR / f"{session_id}.json"
+
+
+def _load_baseline(session_id: str, owner: str) -> dict:
+    path = _baseline_path(session_id)
     if not path.exists():
-        raise HTTPException(404, f"Baseline session '{session_id}' not found")
-    return json.loads(path.read_text())
+        raise HTTPException(404, "Baseline session not found")
+    data = json.loads(path.read_text())
+    # Same answer for "does not exist" and "belongs to someone else".
+    if data.get("owner") != owner:
+        raise HTTPException(404, "Baseline session not found")
+    return data
 
 
-def _list_baselines() -> list:
+def _list_baselines(owner: str) -> list:
     _ensure_baselines_dir()
     sessions = []
     for p in sorted(BASELINES_DIR.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
         try:
             data = json.loads(p.read_text())
+            if data.get("owner") != owner:
+                continue
             sessions.append({k: data[k] for k in
                 ('session_id', 'url', 'label', 'captured_at', 'source', 'viewport') if k in data})
         except Exception:
@@ -148,11 +174,9 @@ def _list_baselines() -> list:
     return sessions
 
 
-def _delete_baseline(session_id: str):
-    path = BASELINES_DIR / f"{session_id}.json"
-    if not path.exists():
-        raise HTTPException(404, f"Baseline session '{session_id}' not found")
-    path.unlink()
+def _delete_baseline(session_id: str, owner: str):
+    _load_baseline(session_id, owner)          # 404 unless it exists and is the caller's
+    _baseline_path(session_id).unlink()
 
 
 # ============================================================
@@ -1312,7 +1336,8 @@ Rules: fail = any critical change. warning = major changes, no critical. pass = 
 
 
 @vibe_testing_router.post("/visual/capture", response_model=VisualBaselineResponse)
-async def visual_capture_baseline(req: VisualCaptureRequest):
+async def visual_capture_baseline(req: VisualCaptureRequest, request: Request):
+    owner = _owner(request)
     tester = VisualRegressionTester()
     screenshot_b64 = await tester.take_screenshot(
         req.url, req.viewport_width, req.viewport_height, req.full_page)
@@ -1323,7 +1348,8 @@ async def visual_capture_baseline(req: VisualCaptureRequest):
         "screenshot_b64": screenshot_b64,
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "source": "playwright",
-        "viewport": {"width": req.viewport_width, "height": req.viewport_height}
+        "viewport": {"width": req.viewport_width, "height": req.viewport_height},
+        "owner": owner,
     }
     _save_baseline(data)
     return VisualBaselineResponse(**data)
@@ -1331,12 +1357,14 @@ async def visual_capture_baseline(req: VisualCaptureRequest):
 
 @vibe_testing_router.post("/visual/upload-baseline", response_model=VisualBaselineResponse)
 async def visual_upload_baseline(
+    request: Request,
     file: UploadFile = File(...),
     url: str = Form(...),
     label: str = Form(""),
     viewport_width: int = Form(1280),
     viewport_height: int = Form(800)
 ):
+    owner = _owner(request)
     content = await file.read()
     if len(content) > 20 * 1024 * 1024:
         raise HTTPException(413, "Screenshot must be under 20 MB")
@@ -1347,20 +1375,22 @@ async def visual_upload_baseline(
         "screenshot_b64": base64.b64encode(content).decode(),
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "source": "upload",
-        "viewport": {"width": viewport_width, "height": viewport_height}
+        "viewport": {"width": viewport_width, "height": viewport_height},
+        "owner": owner,
     }
     _save_baseline(data)
     return VisualBaselineResponse(**data)
 
 
 @vibe_testing_router.get("/visual/baselines", response_model=VisualSessionsResponse)
-async def visual_list_baselines():
-    return VisualSessionsResponse(sessions=[VisualSessionMeta(**s) for s in _list_baselines()])
+async def visual_list_baselines(request: Request):
+    return VisualSessionsResponse(
+        sessions=[VisualSessionMeta(**s) for s in _list_baselines(_owner(request))])
 
 
 @vibe_testing_router.post("/visual/compare", response_model=VisualCompareResponse)
-async def visual_compare(req: VisualCompareRequest):
-    baseline = _load_baseline(req.session_id)
+async def visual_compare(req: VisualCompareRequest, request: Request):
+    baseline = _load_baseline(req.session_id, _owner(request))
     tester = VisualRegressionTester()
     current_b64 = await tester.take_screenshot(
         baseline["url"], req.viewport_width, req.viewport_height, req.full_page)
@@ -1380,8 +1410,8 @@ async def visual_compare(req: VisualCompareRequest):
 
 
 @vibe_testing_router.post("/visual/compare-upload", response_model=VisualCompareResponse)
-async def visual_compare_upload(file: UploadFile = File(...), session_id: str = Form(...)):
-    baseline = _load_baseline(session_id)
+async def visual_compare_upload(request: Request, file: UploadFile = File(...), session_id: str = Form(...)):
+    baseline = _load_baseline(session_id, _owner(request))
     content = await file.read()
     if len(content) > 20 * 1024 * 1024:
         raise HTTPException(413, "Screenshot must be under 20 MB")
@@ -1403,7 +1433,7 @@ async def visual_compare_upload(file: UploadFile = File(...), session_id: str = 
 
 
 @vibe_testing_router.delete("/visual/baseline/{session_id}")
-async def visual_delete_baseline(session_id: str):
-    _delete_baseline(session_id)
+async def visual_delete_baseline(session_id: str, request: Request):
+    _delete_baseline(session_id, _owner(request))
     return {"deleted": True, "session_id": session_id}
 

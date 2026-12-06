@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from urllib.parse import urljoin, urlparse
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel
 
 try:
@@ -956,11 +956,76 @@ async def run_full_scan(scan_id: str, raw_url: str, report_token: str):
 # ──────────────────────────────────────────────────────────
 # FastAPI Endpoints
 # ──────────────────────────────────────────────────────────
+# ── Guards for the public scan endpoint ────────────────────────────────────────
+# FullSend is deliberately usable without an account (it powers the landing-page
+# demo), so it is the one place an anonymous visitor can make this server crawl
+# a URL. Two guards keep that from being abused:
+#   1. a per-IP limit on how many scans can be started, and
+#   2. a refusal to scan anything that is not a public internet host, so the
+#      crawler cannot be pointed at this server, the private network or a cloud
+#      metadata address.
+_SCAN_LIMIT = int(os.getenv("FULLSEND_SCANS_PER_WINDOW", "5"))
+_SCAN_WINDOW_SECONDS = int(os.getenv("FULLSEND_SCAN_WINDOW_SECONDS", "600"))
+_scan_hits: Dict[str, List[float]] = {}
+_LOCAL_MODE = os.getenv("FLASQO_LOCAL", "0") == "1"
+
+
+def _client_ip(http_request: Request) -> str:
+    forwarded = http_request.headers.get("X-Forwarded-For")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return http_request.client.host if http_request.client else "unknown"
+
+
+def _enforce_scan_limit(http_request: Request) -> None:
+    if _LOCAL_MODE:
+        return
+    ip = _client_ip(http_request)
+    now = time.time()
+    hits = [t for t in _scan_hits.get(ip, []) if now - t < _SCAN_WINDOW_SECONDS]
+    if len(hits) >= _SCAN_LIMIT:
+        _scan_hits[ip] = hits
+        raise HTTPException(
+            status_code=429,
+            detail="Too many scans from this address. Please try again in a few minutes.",
+        )
+    hits.append(now)
+    _scan_hits[ip] = hits
+    if len(_scan_hits) > 5000:                      # keep the table bounded
+        for key in [k for k, v in _scan_hits.items() if not v or now - v[-1] > _SCAN_WINDOW_SECONDS]:
+            _scan_hits.pop(key, None)
+
+
+async def _require_public_url(url: str) -> None:
+    """Refuse URLs that are not http(s) or do not resolve to public addresses."""
+    import ipaddress
+    import socket
+
+    parsed = urlparse((url or "").strip())
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise HTTPException(status_code=400, detail="Enter a full http(s) URL to scan.")
+    if _LOCAL_MODE:
+        return
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(
+            parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80),
+            type=socket.SOCK_STREAM)
+    except Exception:
+        raise HTTPException(status_code=400, detail="That address could not be found.")
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+                or ip.is_multicast or ip.is_unspecified):
+            raise HTTPException(status_code=400, detail="Only public websites can be scanned.")
+
+
 @full_send_router.post("/scan")
 async def start_fullsend_scan(
-    request: FullSendRequest, background_tasks: BackgroundTasks
+    request: FullSendRequest, background_tasks: BackgroundTasks, http_request: Request
 ):
     """Kick off a FullSend scan. Returns scan_id and report_token immediately."""
+    await _require_public_url(request.url)
+    _enforce_scan_limit(http_request)
     scan_id = str(uuid.uuid4())
     report_token = uuid.uuid4().hex[:24]
 

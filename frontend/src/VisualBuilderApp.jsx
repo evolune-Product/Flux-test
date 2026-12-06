@@ -15,7 +15,9 @@ import '@xyflow/react/dist/style.css';
 import { ArrowLeft, Play, Plus, Loader, Trash2, Save, FolderOpen, X, Check, Link, Copy } from 'lucide-react';
 import RequestNode from './components/nodes/RequestNode.jsx';
 import { apiFetch } from './lib/api.js';
+import { saveTestRun } from './testHistoryUtils.js';
 import ModuleLayout from './components/ModuleLayout';
+import ApiProfileBar from './components/ApiProfileBar.jsx';
 
 // Must be module-level to prevent React Flow re-mounting on re-render
 const nodeTypes = { requestNode: RequestNode };
@@ -273,18 +275,20 @@ function VisualBuilderInner({ user, onLogout }) {
 
       // Save to history (non-blocking)
       try {
-        await apiFetch('/test-runs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            module: 'flow-builder',
-            api_url: baseUrl.trim(),
-            total_tests: data.summary?.total || 0,
-            passed: data.summary?.passed || 0,
-            failed: data.summary?.failed || 0,
-            overall_status: (data.summary?.failed || 0) === 0 ? 'PASS' : 'FAIL',
-            result_json: data,
-          }),
+        await saveTestRun({
+          module: 'flow-builder',
+          apiUrl: baseUrl.trim(),
+          totalTests: data.summary?.total || 0,
+          passed: data.summary?.passed || 0,
+          failed: data.summary?.failed || 0,
+          overallStatus: (data.summary?.failed || 0) === 0 ? 'PASS' : 'FAIL',
+          // Step outcomes only — response bodies are not kept in history.
+          resultJson: {
+            summary: data.summary,
+            results: (data.results || []).map((r) => ({
+              test: r.test, status: r.status, details: r.details,
+            })),
+          },
         });
       } catch {
         // History save is non-critical
@@ -576,6 +580,15 @@ function VisualBuilderInner({ user, onLogout }) {
           {/* ── Auth Config ── */}
           <div className="mt-4 border-t border-slate-700/60 pt-4 flex flex-col gap-2">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest">Auth</p>
+
+            <ApiProfileBar
+              baseUrl={baseUrl}
+              auth={authConfig}
+              urlLabel="base URL"
+              compact
+              onUse={({ baseUrl: savedUrl, auth }) => { if (savedUrl) setBaseUrl(savedUrl); setAuthConfig(auth); }}
+              onClear={() => setAuthConfig({ type: 'none' })}
+            />
 
             {/* Type buttons */}
             {[

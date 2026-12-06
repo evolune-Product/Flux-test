@@ -24,7 +24,9 @@ import {
 } from 'lucide-react';
 import GitHubIntegration from './GitHubIntegration.jsx';
 import { apiFetch } from './lib/api.js';
+import { saveTestRun } from './testHistoryUtils.js';
 import ModuleLayout from './components/ModuleLayout';
+import ApiProfileBar from './components/ApiProfileBar.jsx';
 
 const ROSE = '#fb7185';
 const ROSE_DIM = 'rgba(251,113,133,0.12)';
@@ -109,6 +111,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
       case 'bearer': return { type: 'bearer', token: serviceForm.token };
       case 'api_key': return { type: 'api_key', header_name: serviceForm.header_name, api_key: serviceForm.api_key };
       case 'basic': return { type: 'basic', username: serviceForm.username, password: serviceForm.password };
+      case 'profile': return serviceForm.saved_api || { type: 'none' };
       default: return { type: 'none' };
     }
   }
@@ -138,6 +141,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
       header_name: svc.auth_config?.header_name || 'X-API-Key',
       username: svc.auth_config?.username || '',
       password: svc.auth_config?.password || '',
+      saved_api: at === 'profile' ? svc.auth_config : null,
     });
     setEditingServiceId(svc.id);
     setShowServiceForm(true);
@@ -260,6 +264,22 @@ export default function IntegrationTestingApp({ user, onLogout }) {
 
       addLog(`Done — ${data.summary?.passed}/${data.summary?.total} passed`, data.summary?.failed > 0 ? 'error' : 'success');
       setResults(data);
+      if (data.summary) {
+        saveTestRun({
+          module: 'integration',
+          apiUrl: services[0]?.base_url || '',
+          totalTests: data.summary.total || 0,
+          passed: data.summary.passed || 0,
+          failed: data.summary.failed || 0,
+          overallStatus: (data.summary.failed || 0) === 0 ? 'PASS' : 'FAIL',
+          resultJson: {
+            summary: data.summary,
+            results: (data.results || []).map((r) => ({
+              test: `[${r.service_name}] ${r.step_name}`, status: r.status, details: r.details,
+            })),
+          },
+        });
+      }
       setActiveTab('results');
     } catch (err) {
       addLog(`Error: ${err.message}`, 'error');
@@ -597,6 +617,19 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                     <X size={13} />
                   </button>
                 </div>
+                <ApiProfileBar
+                  baseUrl={serviceForm.base_url}
+                  auth={serviceForm.auth_type === 'profile' ? serviceForm.saved_api : buildAuthConfig()}
+                  urlLabel="base URL"
+                  onUse={({ baseUrl, auth }) => setServiceForm(p => ({
+                    ...p,
+                    base_url: baseUrl || p.base_url,
+                    name: p.name || auth.profile_name || '',
+                    auth_type: 'profile', saved_api: auth,
+                    token: '', api_key: '', username: '', password: '',
+                  }))}
+                  onClear={() => setServiceForm(p => ({ ...p, auth_type: 'none', saved_api: null }))}
+                />
                 <input
                   style={inputStyle} placeholder="Service name (e.g. Auth Service)"
                   value={serviceForm.name} onChange={e => setServiceForm(p => ({ ...p, name: e.target.value }))}
@@ -616,6 +649,9 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                   <option value="bearer">Bearer Token</option>
                   <option value="api_key">API Key</option>
                   <option value="basic">Basic Auth</option>
+                  {serviceForm.auth_type === 'profile' && (
+                    <option value="profile">Saved API — {serviceForm.saved_api?.profile_name}</option>
+                  )}
                 </select>
                 {serviceForm.auth_type === 'bearer' && (
                   <input style={inputStyle} className="int-input" placeholder="Bearer token" value={serviceForm.token} onChange={e => setServiceForm(p => ({ ...p, token: e.target.value }))} />

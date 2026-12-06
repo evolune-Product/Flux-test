@@ -19,7 +19,7 @@ import {
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 
-import { API_BASE_URL } from './lib/api.js';
+import { apiFetch } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
 
 const FuzzTestingApp = ({ user, onLogout }) => {
@@ -85,7 +85,7 @@ const FuzzTestingApp = ({ user, onLogout }) => {
       setIsGenerating(true);
       setProgress(20);
 
-      const response = await fetch(`${API_BASE_URL}/generate-tests`, {
+      const response = await apiFetch('/generate-tests', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -134,7 +134,7 @@ const FuzzTestingApp = ({ user, onLogout }) => {
       setIsRunning(true);
       setProgress(20);
 
-      const response = await fetch(`${API_BASE_URL}/run-tests`, {
+      const response = await apiFetch('/run-tests', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

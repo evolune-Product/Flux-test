@@ -858,16 +858,10 @@ class TestGenerator:
                 description="Verify endpoint handles invalid parameters correctly"
             ))
 
-        # Method not allowed test
-        if endpoint.method != "DELETE":
-            self.tests.append(GeneratedTestCase(
-                name=f"Functional: {endpoint.path} - Method Not Allowed",
-                endpoint=endpoint.path,
-                method="DELETE" if endpoint.method != "DELETE" else "PATCH",
-                category="functional",
-                expected_status=405,
-                description="Verify endpoint rejects unsupported HTTP methods"
-            ))
+        # NOTE: there is deliberately no "method not allowed" test here. It used
+        # to send a real DELETE (or PATCH) to every discovered endpoint to see
+        # whether it answered 405 — which deletes or modifies data on any
+        # endpoint that does accept the method. Discovery must stay read-only.
 
 
 # ============================================

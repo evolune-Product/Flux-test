@@ -242,9 +242,41 @@ def record_scan_run(username: str, scan_type: str, target: str,
                 ShieldScanRunDB.run_id.in_([r[0] for r in stale])
             ).delete(synchronize_session=False)
             db.commit()
+        _record_in_history(db, username, scan_type, target, result, run_id)
         return run_id
     finally:
         db.close()
+
+
+def _record_in_history(db, username: str, scan_type: str, target: str,
+                       result: Dict[str, Any], run_id: str) -> None:
+    """Add the scan to the user's Test History, next to every other module's runs.
+
+    Counts only: the number of checks and how many produced a finding. The
+    findings themselves stay in the Shield report. Never fails the scan.
+    """
+    try:
+        from backend import TestRunSessionDB, UserDB          # bound by the time a scan runs
+        user = db.query(UserDB).filter(UserDB.username == username).first()
+        if not user:
+            return
+        findings = result.get("findings") if isinstance(result, dict) else None
+        failed = len(findings) if isinstance(findings, list) else 0
+        checks = result.get("checks_total") if isinstance(result, dict) else None
+        total = max(int(checks), failed) if isinstance(checks, (int, float)) else failed
+        db.add(TestRunSessionDB(
+            session_id=secrets.token_urlsafe(16), user_id=user.user_id, module="shield",
+            api_url=target.strip()[:500], total_tests=total, passed=total - failed, failed=failed,
+            overall_status="FAIL" if failed else "PASS",
+            result_json={"scan_type": scan_type, "shield_run_id": run_id,
+                         "results": [{"test": f"Shield scan: {scan_type}",
+                                      "status": "FAIL" if failed else "PASS",
+                                      "details": f"{failed} finding(s). Open Shield to build the full report."}]},
+            executed_at=datetime.utcnow(),
+        ))
+        db.commit()
+    except Exception:
+        db.rollback()
 
 
 class ScanRecordingRoute(APIRoute):

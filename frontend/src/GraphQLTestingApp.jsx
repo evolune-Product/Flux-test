@@ -6,6 +6,8 @@ import RecentRuns from './RecentRuns.jsx';
 import { apiFetch } from './lib/api.js';
 import { useToast } from './hooks/useToast.js';
 import ModuleLayout from './components/ModuleLayout';
+import ApiProfileBar from './components/ApiProfileBar.jsx';
+import { redactAuth } from './lib/apiProfiles.js';
 
 const FUCHSIA = '#e879f9';
 const FUCHSIA_DIM = 'rgba(232,121,249,0.12)';
@@ -90,7 +92,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
   useEffect(() => {
     const stateToSave = {
       graphqlEndpoint,
-      authConfig,
+      authConfig: redactAuth(authConfig),   // never keep the secret in localStorage
       schema,
       generatedTests,
       testResults,
@@ -510,6 +512,14 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                   </div>
                 </div>
 
+                <ApiProfileBar
+                  baseUrl={graphqlEndpoint}
+                  auth={authConfig}
+                  urlLabel="endpoint"
+                  onUse={({ baseUrl, auth }) => { if (baseUrl) setGraphqlEndpoint(baseUrl); setAuthConfig(auth); }}
+                  onClear={() => setAuthConfig({ type: 'none' })}
+                />
+
                 {/* Auth type */}
                 <div>
                   <label style={labelStyle}>Authentication</label>
@@ -523,6 +533,9 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                     <option value="bearer">Bearer Token</option>
                     <option value="api_key">API Key</option>
                     <option value="basic">Basic Auth</option>
+                    {authConfig.type === 'profile' && (
+                      <option value="profile">Saved API — {authConfig.profile_name}</option>
+                    )}
                   </select>
                 </div>
 

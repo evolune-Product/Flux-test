@@ -7,6 +7,7 @@ import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 import ModuleLayout from './components/ModuleLayout';
+import { redactHeadersText } from './lib/apiProfiles.js';
 
 const PerformanceTestingApp = ({ onLogout }) => {
   const [apiEndpoint, setApiEndpoint] = useState('');
@@ -99,7 +100,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
 
   // Save state to localStorage whenever important data changes
   useEffect(() => {
-    const stateToSave = { apiEndpoint, testType, httpMethod, requestBody, customHeaders, results, savedAt: new Date().toISOString() };
+    const stateToSave = { apiEndpoint, testType, httpMethod, requestBody, customHeaders: redactHeadersText(customHeaders), results, savedAt: new Date().toISOString() };
     localStorage.setItem('performanceTestingState', JSON.stringify(stateToSave));
   }, [apiEndpoint, testType, httpMethod, requestBody, customHeaders, results]);
 

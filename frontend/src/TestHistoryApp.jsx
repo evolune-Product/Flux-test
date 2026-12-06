@@ -16,6 +16,10 @@ const MODULE_META = {
   graphql:          { label: 'GraphQL',          color: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30' },
   'auto-discovery': { label: 'Auto Discovery',   color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' },
   'vibe-testing':   { label: 'Vibe Testing',     color: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/30' },
+  'flow-builder':   { label: 'Flow Builder',     color: 'bg-sky-500/20 text-sky-300 border-sky-500/30' },
+  integration:      { label: 'Integration',      color: 'bg-teal-500/20 text-teal-300 border-teal-500/30' },
+  'production-gate':{ label: 'Production Gate',  color: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },
+  shield:           { label: 'Shield',           color: 'bg-rose-500/20 text-rose-300 border-rose-500/30' },
 };
 
 function moduleMeta(mod) {

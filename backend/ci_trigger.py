@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 # ── Path — ensure v3.py is importable ─────────────────────────────────────────
 sys.path.insert(0, os.path.dirname(__file__))
 from v3 import APITester  # noqa: E402
+import target_auth  # noqa: E402
 
 # ── Shared infrastructure — imported, never redeclared ─────────────────────────
 # This import only resolves because backend.py imports this module (see the
@@ -307,7 +308,7 @@ def _get_suite(suite_id: str, user_id: str, db: Session) -> Dict[str, Any]:
     """Fetch suite and verify ownership (direct or via team membership)."""
     row = db.execute(
         text(f"""
-            SELECT s.suite_id, s.suite_name, s.api_url, s.auth_config, s.test_cases
+            SELECT s.suite_id, s.suite_name, s.api_url, s.auth_config, s.test_cases, s.created_by
             FROM   test_suites s
             WHERE  s.suite_id = :sid
               AND  ({_SUITE_OWNERSHIP_SQL})
@@ -327,7 +328,9 @@ def _get_suite(suite_id: str, user_id: str, db: Session) -> Dict[str, Any]:
         "suite_id":   row[0],
         "suite_name": row[1],
         "api_url":    row[2],
-        "auth_config": _coerce(row[3]) or {},
+        # Stored sealed (or as a reference to a saved API profile); resolved
+        # with the suite creator's profiles, since a pipeline has no user session.
+        "auth_config": target_auth.resolve_auth(_coerce(row[3]) or {}, db, user_id=row[5]),
         "test_cases":  _coerce(row[4]) or [],
     }
 
@@ -587,6 +590,7 @@ async def trigger_sync(
     ```
     """
     suite   = _get_suite(req.suite_id, auth["user_id"], db)
+    target_auth.assert_public_url(req.base_url_override or suite["api_url"])
     run_id  = "run_" + secrets.token_urlsafe(12)
     started = datetime.utcnow()
 
@@ -668,6 +672,7 @@ async def trigger_async(
     when the caller (e.g. EvoluneOS's QA agent) wants to poll on its own schedule.
     """
     suite  = _get_suite(req.suite_id, auth["user_id"], db)
+    target_auth.assert_public_url(req.base_url_override or suite["api_url"])
     run_id = "run_" + secrets.token_urlsafe(12)
 
     db.add(CIRunDB(

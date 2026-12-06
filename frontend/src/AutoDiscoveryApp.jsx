@@ -114,9 +114,7 @@ function AutoDiscoveryApp({ user, onLogout }) {
       testResults,
       discoveryState,
       authType,
-      authToken,
-      apiKey,
-      apiKeyHeader,
+      apiKeyHeader,            // the token and key themselves are never kept in localStorage
       savedAt: new Date().toISOString()
     };
     localStorage.setItem('autoDiscoveryState', JSON.stringify(stateToSave));

@@ -109,6 +109,11 @@ FLASQO_DATA_DIR = os.getenv("FLASQO_DATA_DIR", os.path.expanduser("~/.flasqo"))
 
 # Security configuration
 SECRET_KEY = os.getenv("SECRET_KEY", secrets.token_urlsafe(32))
+
+# Target-API credentials (shapes, headers, at-rest encryption, saved profiles,
+# public-URL guard) live in one module that every testing route calls.
+import target_auth
+target_auth.configure(SECRET_KEY)
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
 
@@ -628,11 +633,29 @@ app.add_middleware(
 )
 
 # ============================================
+# LOGIN GATE FOR OPTIONAL MODULE ROUTERS
+# ============================================
+# The optional modules below are isolated files that do not import this one, so
+# they cannot declare an auth dependency themselves. Their routers are mounted
+# with this dependency instead: every route requires a logged-in user, and the
+# username is left on request.state for handlers that need to scope data to it.
+# These routes make the server send requests to caller-chosen URLs and spend AI
+# credits, so they must never be reachable anonymously.
+def require_login(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> str:
+    username = verify_token(credentials)   # defined further down; resolved per request
+    request.state.username = username
+    return username
+
+# ============================================
 # AUTO-DISCOVERY MODULE (Optional - fully isolated)
 # ============================================
 try:
     from auto_discovery import auto_discovery_router
-    app.include_router(auto_discovery_router, prefix="/discovery", tags=["Auto-Discovery"])
+    app.include_router(auto_discovery_router, prefix="/discovery", tags=["Auto-Discovery"],
+                       dependencies=[Depends(require_login)])
 except ImportError:
     pass  # Feature disabled if module missing
 
@@ -641,7 +664,8 @@ except ImportError:
 # ============================================
 try:
     from vibe_testing import vibe_testing_router
-    app.include_router(vibe_testing_router, prefix="/vibe", tags=["Vibe-Testing"])
+    app.include_router(vibe_testing_router, prefix="/vibe", tags=["Vibe-Testing"],
+                       dependencies=[Depends(require_login)])
 except ImportError:
     pass  # Feature disabled if module missing
 
@@ -1649,12 +1673,6 @@ async def session_takeover(request: Request, body: SessionTakeoverRequest, db: S
 # API TESTING ENDPOINTS (keep your existing ones)
 # ============================================
 
-@app.get("/sentry-debug")
-async def trigger_error():
-    """Debug endpoint to test Sentry/GlitchTip integration - Remove in production after testing"""
-    division_by_zero = 1 / 0
-    return {"status": "This will never be returned"}
-
 @app.get("/")
 async def root():
     if FLASQO_LOCAL:
@@ -1694,12 +1712,13 @@ async def redirect_testing_modules():
 
 @app.post("/generate-tests")
 @limiter.limit(os.getenv("RATE_LIMIT_PER_MINUTE", "60") + "/minute")
-async def generate_tests(request: Request, payload: GenerateTestsRequest):
+async def generate_tests(request: Request, payload: GenerateTestsRequest, username: str = Depends(verify_token)):
     """Generate AI-powered test cases"""
     try:
         openai_api_key = os.getenv('OPENAI_API_KEY')
 
-        if not openai_api_key:
+        # Any configured provider counts (Anthropic is primary, OpenAI the fallback).
+        if not ai.has_provider():
             generator = OpenAITestGenerator("dummy_key")
             test_cases = generator._generate_fallback_tests(
                 api_url=payload.api_url,
@@ -1759,7 +1778,7 @@ async def generate_tests(request: Request, payload: GenerateTestsRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/generate-test-from-nl")
-async def generate_test_from_nl(request: NLTestRequest):
+async def generate_test_from_nl(request: NLTestRequest, username: str = Depends(verify_token)):
     """Generate a single test case from natural language description"""
     try:
         openai_api_key = os.getenv('OPENAI_API_KEY')
@@ -1889,13 +1908,16 @@ Return ONLY the JSON, no explanation."""
 
 @app.post("/run-tests")
 @limiter.limit(os.getenv("RATE_LIMIT_PER_MINUTE", "60") + "/minute")
-async def run_tests(request: Request, payload: RunTestsRequest):
+async def run_tests(request: Request, payload: RunTestsRequest, username: str = Depends(verify_token),
+                    db: Session = Depends(get_db)):
     """Run test cases against the API with AI-powered root cause analysis"""
+    await target_auth.guard_url(payload.base_url)
+    resolved_auth = target_auth.resolve_auth(payload.auth_config, db, username=username)
     try:
         # Initialize APITester with AI analysis enabled (Hybrid Option 3)
         tester = APITester(
             base_url=payload.base_url,
-            auth_config=payload.auth_config,
+            auth_config=resolved_auth,
             timeout=payload.timeout,
             openai_api_key=os.getenv("OPENAI_API_KEY"),
             enable_ai_analysis=True  # Auto-analyze critical failures
@@ -1927,7 +1949,7 @@ async def run_tests(request: Request, payload: RunTestsRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/download-report/json")
-async def download_json_report(request: DownloadReportRequest):
+async def download_json_report(request: DownloadReportRequest, username: str = Depends(verify_token)):
     """Generate and download JSON report"""
     try:
         tester = APITester(request.api_url)
@@ -1957,7 +1979,7 @@ async def download_json_report(request: DownloadReportRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/download-report/pdf")
-async def download_pdf_report(request: DownloadReportRequest):
+async def download_pdf_report(request: DownloadReportRequest, username: str = Depends(verify_token)):
     """Generate and download PDF report"""
     try:
         tester = APITester(request.api_url)
@@ -2013,10 +2035,10 @@ async def analyze_test_failure(
     """
     try:
         openai_key = os.getenv("OPENAI_API_KEY")
-        if not openai_key:
+        if not ai.has_provider():
             raise HTTPException(
                 status_code=503,
-                detail="AI analysis unavailable - OpenAI API key not configured"
+                detail="AI analysis unavailable - no AI provider configured"
             )
 
         # Get user
@@ -2090,10 +2112,10 @@ async def analyze_multiple_failures(
     """
     try:
         openai_key = os.getenv("OPENAI_API_KEY")
-        if not openai_key:
+        if not ai.has_provider():
             raise HTTPException(
                 status_code=503,
-                detail="AI analysis unavailable - OpenAI API key not configured"
+                detail="AI analysis unavailable - no AI provider configured"
             )
 
         failures = request.get('failures', [])
@@ -2143,10 +2165,10 @@ async def analyze_test_coverage(
     """
     try:
         openai_key = os.getenv("OPENAI_API_KEY")
-        if not openai_key:
+        if not ai.has_provider():
             raise HTTPException(
                 status_code=503,
-                detail="AI coverage analysis unavailable - OpenAI API key not configured"
+                detail="AI coverage analysis unavailable - no AI provider configured"
             )
 
         from v3 import AIRootCauseAnalyzer
@@ -2191,10 +2213,10 @@ async def predict_test_failures(
     """
     try:
         openai_key = os.getenv("OPENAI_API_KEY")
-        if not openai_key:
+        if not ai.has_provider():
             raise HTTPException(
                 status_code=503,
-                detail="AI predictive analysis unavailable - OpenAI API key not configured"
+                detail="AI predictive analysis unavailable - no AI provider configured"
             )
 
         test_history = request.get('test_history', [])
@@ -2667,7 +2689,7 @@ async def save_test_suite(
         description=request.description,
         api_url=request.api_url,
         sample_data=request.sample_data,
-        auth_config=request.auth_config,
+        auth_config=target_auth.seal_auth(request.auth_config),
         test_cases=request.test_cases,
         created_by=user.user_id,
         team_id=request.team_id,
@@ -2770,7 +2792,7 @@ async def get_test_suite(
         "description": suite.description,
         "api_url": suite.api_url,
         "sample_data": suite.sample_data,
-        "auth_config": suite.auth_config,
+        "auth_config": target_auth.open_auth(suite.auth_config),
         "test_cases": suite.test_cases,
         "created_by": suite.created_by,
         "team_id": suite.team_id,
@@ -4319,10 +4341,9 @@ async def discover_graphql_schema(
         headers = {'Content-Type': 'application/json'}
 
         # Add authentication
-        if auth_config.get('type') == 'bearer':
-            headers['Authorization'] = f"Bearer {auth_config.get('token')}"
-        elif auth_config.get('type') == 'api_key':
-            headers[auth_config.get('key_name', 'X-API-Key')] = auth_config.get('api_key')
+        await target_auth.guard_url(endpoint)
+        headers.update(target_auth.auth_headers(
+            target_auth.resolve_auth(auth_config, db, username=username)))
 
         # Execute introspection query
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -4625,10 +4646,9 @@ async def run_graphql_tests(
         # Prepare headers
         headers = {'Content-Type': 'application/json'}
 
-        if auth_config.get('type') == 'bearer':
-            headers['Authorization'] = f"Bearer {auth_config.get('token')}"
-        elif auth_config.get('type') == 'api_key':
-            headers[auth_config.get('key_name', 'X-API-Key')] = auth_config.get('api_key')
+        await target_auth.guard_url(endpoint)
+        headers.update(target_auth.auth_headers(
+            target_auth.resolve_auth(auth_config, db, username=username)))
 
         # Run tests
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -5884,7 +5904,7 @@ async def save_flow(
         name=request.name.strip(),
         description=request.description,
         base_url=request.base_url,
-        auth_config=request.auth_config,
+        auth_config=target_auth.seal_auth(request.auth_config),
         nodes=request.nodes,
         edges=request.edges,
     )
@@ -5947,7 +5967,7 @@ async def get_flow(
         "name": flow.name,
         "description": flow.description,
         "base_url": flow.base_url,
-        "auth_config": flow.auth_config or {},
+        "auth_config": target_auth.open_auth(flow.auth_config),
         "nodes": flow.nodes or [],
         "edges": flow.edges or [],
         "created_at": flow.created_at.isoformat() + "Z",
@@ -5976,7 +5996,7 @@ async def update_flow(
     if request.base_url is not None:
         flow.base_url = request.base_url
     if request.auth_config is not None:
-        flow.auth_config = request.auth_config
+        flow.auth_config = target_auth.seal_auth(request.auth_config)
     if request.nodes is not None:
         flow.nodes = request.nodes
     if request.edges is not None:
@@ -6097,7 +6117,9 @@ async def fork_shared_flow(
         name=f"{source.name} (forked)",
         description=source.description,
         base_url=source.base_url,
-        auth_config=source.auth_config,
+        # Never copy the owner's credentials (tokens, passwords, API keys) to
+        # whoever forks a shared flow: the fork starts with no auth configured.
+        auth_config={"type": "none"},
         nodes=source.nodes,
         edges=source.edges,
     )
@@ -6116,9 +6138,15 @@ async def fork_shared_flow(
 # ============================================
 
 @app.post("/run-flow")
-async def run_flow(request: RunFlowRequest, username: str = Depends(verify_token)):
+async def run_flow(request: RunFlowRequest, username: str = Depends(verify_token),
+                   db: Session = Depends(get_db)):
     """Execute a visual flow: topological sort → variable substitution → HTTP requests → extraction."""
     import requests as req_lib
+
+    if (request.base_url or '').strip():
+        await target_auth.guard_url(request.base_url)
+    flow_auth_headers = target_auth.auth_headers(
+        target_auth.resolve_auth(request.auth_config, db, username=username))
 
     try:
         # 1. Topological sort
@@ -6131,26 +6159,7 @@ async def run_flow(request: RunFlowRequest, username: str = Depends(verify_token
         node_map = {n.id: n for n in request.nodes}
 
         # 2. Build auth headers from auth_config
-        auth_headers: Dict[str, str] = {}
-        auth_cfg = request.auth_config or {}
-        auth_type = auth_cfg.get('type', 'none')
-
-        if auth_type == 'bearer':
-            token_val = auth_cfg.get('token', '')
-            if token_val:
-                auth_headers['Authorization'] = f'Bearer {token_val}'
-        elif auth_type == 'basic':
-            import base64
-            uname = auth_cfg.get('username', '')
-            passwd = auth_cfg.get('password', '')
-            if uname:
-                creds = base64.b64encode(f'{uname}:{passwd}'.encode()).decode()
-                auth_headers['Authorization'] = f'Basic {creds}'
-        elif auth_type == 'api_key':
-            header_name = auth_cfg.get('header_name', 'X-API-Key')
-            api_key_val = auth_cfg.get('api_key', '')
-            if api_key_val:
-                auth_headers[header_name] = api_key_val
+        auth_headers: Dict[str, str] = dict(flow_auth_headers)
 
         # 3. Execute nodes in order
         var_store: Dict[str, Any] = {}
@@ -6289,9 +6298,16 @@ async def run_flow(request: RunFlowRequest, username: str = Depends(verify_token
 # ============================================
 
 @app.post("/run-integration-tests")
-async def run_integration_tests(request: RunIntegrationRequest):
+async def run_integration_tests(request: RunIntegrationRequest, username: str = Depends(verify_token),
+                                db: Session = Depends(get_db)):
     """Execute a multi-service integration scenario."""
     import requests as req_lib
+
+    service_auth_headers: Dict[str, Dict[str, str]] = {}
+    for _svc in request.services:
+        await target_auth.guard_url(_svc.base_url)
+        service_auth_headers[_svc.id] = target_auth.auth_headers(
+            target_auth.resolve_auth(_svc.auth_config, db, username=username))
 
     try:
         # Build service map
@@ -6316,25 +6332,7 @@ async def run_integration_tests(request: RunIntegrationRequest):
                 continue
 
             # Build auth headers for this service
-            auth_headers: Dict[str, str] = {}
-            auth_cfg = svc.auth_config or {}
-            auth_type = auth_cfg.get('type', 'none')
-            if auth_type == 'bearer':
-                token_val = auth_cfg.get('token', '')
-                if token_val:
-                    auth_headers['Authorization'] = f'Bearer {token_val}'
-            elif auth_type == 'basic':
-                import base64
-                uname = auth_cfg.get('username', '')
-                passwd = auth_cfg.get('password', '')
-                if uname:
-                    creds = base64.b64encode(f'{uname}:{passwd}'.encode()).decode()
-                    auth_headers['Authorization'] = f'Basic {creds}'
-            elif auth_type == 'api_key':
-                header_name = auth_cfg.get('header_name', 'X-API-Key')
-                api_key_val = auth_cfg.get('api_key', '')
-                if api_key_val:
-                    auth_headers[header_name] = api_key_val
+            auth_headers: Dict[str, str] = dict(service_auth_headers.get(svc.id, {}))
 
             # Substitute {{vars}} in endpoint, body, params, headers
             endpoint = _substitute_variables((step.endpoint or '').strip(), var_store)
@@ -6504,7 +6502,7 @@ async def save_integration_scenario(
         user_id=user.user_id,
         name=request.name,
         description=request.description,
-        services=[s.dict() for s in request.services],
+        services=target_auth.seal_services([s.dict() for s in request.services]),
         steps=[s.dict() for s in request.steps],
     )
     db.add(scenario)
@@ -6514,7 +6512,7 @@ async def save_integration_scenario(
         'id': scenario.id,
         'name': scenario.name,
         'description': scenario.description,
-        'services': scenario.services,
+        'services': target_auth.open_services(scenario.services),
         'steps': scenario.steps,
         'created_at': scenario.created_at.isoformat(),
     }
@@ -6536,7 +6534,7 @@ async def list_integration_scenarios(
             'id': s.id,
             'name': s.name,
             'description': s.description,
-            'services': s.services,
+            'services': target_auth.open_services(s.services),
             'steps': s.steps,
             'created_at': s.created_at.isoformat(),
         }
@@ -6563,7 +6561,7 @@ async def get_integration_scenario(
         'id': scenario.id,
         'name': scenario.name,
         'description': scenario.description,
-        'services': scenario.services,
+        'services': target_auth.open_services(scenario.services),
         'steps': scenario.steps,
         'created_at': scenario.created_at.isoformat(),
     }
@@ -6598,14 +6596,7 @@ async def delete_integration_scenario(
 async def _pg_build_headers(auth_config: dict, custom_headers: dict) -> dict:
     h = {"Content-Type": "application/json", "User-Agent": "Flasqo-ProdGate/1.0"}
     h.update(custom_headers or {})
-    atype = (auth_config or {}).get("type", "none")
-    if atype == "bearer":
-        h["Authorization"] = f"Bearer {auth_config.get('token', '')}"
-    elif atype == "api_key":
-        h[auth_config.get("header", "X-API-Key")] = auth_config.get("key", "")
-    elif atype == "basic":
-        raw = f"{auth_config.get('username', '')}:{auth_config.get('password', '')}"
-        h["Authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()
+    h.update(target_auth.auth_headers(auth_config))
     return h
 
 
@@ -6883,7 +6874,8 @@ async def prod_gate_run_suite(data: dict, username: str = Depends(verify_token),
     if not base_url:
         raise HTTPException(status_code=400, detail="baseUrl is required")
 
-    auth_config    = data.get("authConfig", {}) or {}
+    await target_auth.guard_url(base_url)
+    auth_config    = target_auth.resolve_auth(data.get("authConfig", {}) or {}, db, username=username)
     raw_headers    = data.get("customHeaders", {}) or {}
     custom_headers = raw_headers if isinstance(raw_headers, dict) else {}
     endpoints      = data.get("endpoints", []) or []
@@ -6928,7 +6920,8 @@ async def save_prod_gate_profile(data: dict, username: str = Depends(verify_toke
     profile = ProdGateProfileDB(
         profile_id=secrets.token_urlsafe(12), user_id=user.user_id,
         name=data.get("name", "Untitled"), base_url=data.get("baseUrl", ""),
-        auth_config=data.get("authConfig", {}), custom_headers=data.get("customHeaders", {}),
+        auth_config=target_auth.seal_auth(data.get("authConfig", {}) or {}),
+        custom_headers=data.get("customHeaders", {}),
         load_config=data.get("loadConfig", {}), endpoints=data.get("endpoints", []),
         created_at=datetime.utcnow(), updated_at=datetime.utcnow(),
     )
@@ -6943,7 +6936,7 @@ async def get_prod_gate_profiles(username: str = Depends(verify_token), db: Sess
     rows = db.query(ProdGateProfileDB).filter(ProdGateProfileDB.user_id == user.user_id)\
               .order_by(ProdGateProfileDB.updated_at.desc()).all()
     return [{"profileId": p.profile_id, "name": p.name, "baseUrl": p.base_url,
-             "authConfig": p.auth_config, "customHeaders": p.custom_headers,
+             "authConfig": target_auth.open_auth(p.auth_config), "customHeaders": p.custom_headers,
              "loadConfig": p.load_config, "endpoints": p.endpoints,
              "createdAt": p.created_at.isoformat()} for p in rows]
 
@@ -6991,7 +6984,8 @@ async def get_prod_gate_sessions(username: str = Depends(verify_token), db: Sess
 # ============================================
 try:
     from request_builder import request_builder_router
-    app.include_router(request_builder_router, prefix="/rb", tags=["Request-Builder"])
+    app.include_router(request_builder_router, prefix="/rb", tags=["Request-Builder"],
+                       dependencies=[Depends(require_login)])
 except ImportError:
     pass  # Feature disabled if module missing
 
@@ -7000,7 +6994,8 @@ except ImportError:
 # ============================================
 try:
     from test_library import test_library_router
-    app.include_router(test_library_router, prefix="/library", tags=["Test-Library"])
+    app.include_router(test_library_router, prefix="/library", tags=["Test-Library"],
+                       dependencies=[Depends(require_login)])
 except ImportError:
     pass  # Feature disabled if module missing
 
@@ -7046,6 +7041,54 @@ try:
     app.include_router(report_router, prefix="/shield/reports", tags=["Shield-Reports"])
 except ImportError:
     pass  # Feature disabled if module missing
+
+# Saved API profiles (one encrypted place for "the API I am testing")
+try:
+    from api_profiles import profiles_router
+    app.include_router(profiles_router, prefix="/api-profiles", tags=["API-Profiles"])
+except ImportError:
+    pass  # Feature disabled if module missing
+
+
+def seal_legacy_target_credentials() -> int:
+    """Encrypt target-API credentials that older versions stored in plain text.
+
+    Covers test suites, flows, integration scenarios and Production Gate
+    profiles. Idempotent: rows that are already sealed (or hold no secret) are
+    skipped, so it is safe to run on every start. Reads accept both forms, so a
+    row this could not reach keeps working. Set FLASQO_SEAL_LEGACY_AUTH=0 to skip.
+    """
+    changed = 0
+    db = SessionLocal()
+    try:
+        for model in (TestSuiteDB, FlowDB, ProdGateProfileDB):
+            for row in db.query(model).all():
+                cfg = row.auth_config
+                if isinstance(cfg, dict) and "_sealed" not in cfg and target_auth.has_secret(cfg):
+                    row.auth_config = target_auth.seal_auth(cfg)
+                    changed += 1
+        for row in db.query(IntegrationScenarioDB).all():
+            services = row.services
+            if isinstance(services, list) and any(
+                    isinstance(s, dict) and isinstance(s.get("auth_config"), dict)
+                    and "_sealed" not in s["auth_config"] and target_auth.has_secret(s["auth_config"])
+                    for s in services):
+                row.services = target_auth.seal_services(services)
+                changed += 1
+        if changed:
+            db.commit()
+    except Exception as exc:                       # never block startup on this
+        db.rollback()
+        print(f"⚠️  Could not seal legacy target credentials: {exc}")
+    finally:
+        db.close()
+    return changed
+
+
+if os.getenv("FLASQO_SEAL_LEGACY_AUTH", "1") == "1":
+    _sealed_rows = seal_legacy_target_credentials()
+    if _sealed_rows:
+        print(f"🔐 Encrypted target credentials in {_sealed_rows} saved item(s)")
 
 # Create built-in local user for desktop mode
 ensure_local_user()
