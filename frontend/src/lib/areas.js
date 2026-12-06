@@ -33,3 +33,10 @@ export const FLOW_AREA_TABS = [
   { label: 'Canvas', to: '/flow-builder', hint: 'Draw a flow against one API by connecting request nodes' },
   { label: 'Multi-service', to: '/integration', hint: 'List the steps of a scenario that crosses several services' },
 ];
+
+// "Can I ship?" — the verdict, the gate that produces a deploy decision, and the pipeline hook.
+export const RELEASE_AREA_TABS = [
+  { label: 'Overview', to: '/release', hint: 'Release verdict for an API from everything already run' },
+  { label: 'Production Gate', to: '/prod-gate', hint: 'Run the pre-deployment suites and get a deploy decision' },
+  { label: 'CI/CD', to: '/ci-trigger', hint: 'API keys, pipeline snippets and run history' },
+];

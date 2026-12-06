@@ -7121,6 +7121,14 @@ except ImportError:
     pass  # Feature disabled if module missing
 
 
+# Release overview ("can I ship this API?" — read-only view over existing results)
+try:
+    from release import release_router
+    app.include_router(release_router, prefix="/release", tags=["Release"])
+except ImportError:
+    pass  # Feature disabled if module missing
+
+
 def seal_legacy_target_credentials() -> int:
     """Encrypt target-API credentials that older versions stored in plain text.
 

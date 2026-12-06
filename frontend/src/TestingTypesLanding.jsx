@@ -155,38 +155,20 @@ function TestingTypesLanding({ user, onLogout }) {
     // PROD-GATE: card entry (remove this object to disable the module card)
     {
       id: "prod-gate",
-      title: "Production Gate",
+      title: "Release",
       description:
-        "Simulate production conditions before you deploy. Health checks, security probes, load simulation, rate limit validation — all in one gate run.",
+        "Can this API ship? One verdict per API from everything you have run, with the reasons. Run the Production Gate for a deploy decision and wire your test suites into CI/CD.",
       features: [
-        "Health & Availability",
-        "Security Probe (OWASP)",
-        "Load Simulation",
-        "Rate Limit Validation",
-        "Readiness Score 0–100",
+        "Release Verdict per API",
+        "Coverage Across Every Area",
+        "Production Gate Deploy Decision",
+        "CI/CD Pipeline Trigger",
+        "Stale-Result Warnings",
       ],
-      route: "/prod-gate",
-      launchHref: "/prod-gate",
+      route: "/release",
+      launchHref: "/release",
       docsHref: "/help/prod-gate",
       color: "blue",
-      badge: "NEW",
-      newTab: true,
-    },
-    {
-      id: "ci-trigger",
-      title: "CI/CD Trigger",
-      description:
-        "Trigger a saved test suite from your pipeline (or another platform) and get a pass/fail gate — GitHub Actions, GitLab CI, Jenkins, curl, or an API-key connection.",
-      features: [
-        "API Key Management",
-        "Sync + Async Trigger",
-        "Poll-Until-Done Run Status",
-        "fail_on_error CI Gate",
-      ],
-      route: "/ci-trigger",
-      launchHref: "/ci-trigger",
-      docsHref: "/help/ci-trigger",
-      color: "purple",
       badge: "NEW",
     },
     {

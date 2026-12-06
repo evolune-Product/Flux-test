@@ -18,6 +18,8 @@ import {
 
 import { API_BASE_URL } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
+import AreaTabs from './components/AreaTabs.jsx';
+import { RELEASE_AREA_TABS } from './lib/areas.js';
 import { saveTestRun } from './testHistoryUtils.js';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
 
@@ -1076,8 +1078,9 @@ export default function ProductionGateApp({ user, onLogout }) {
   // ─── Main Layout ────────────────────────────────────────────────────────────
   return (
     <ModuleLayout
-      title="Production Gate"
-      subtitle={profile.baseUrl || 'no environment configured'}
+      title="Release"
+      subtitle={`Production Gate · ${profile.baseUrl || 'no environment configured'}`}
+      headerControls={<AreaTabs tabs={RELEASE_AREA_TABS} />}
       user={user}
       onLogout={onLogout}
     >

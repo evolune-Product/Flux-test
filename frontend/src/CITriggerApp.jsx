@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { API_BASE_URL, apiFetch } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
+import AreaTabs from './components/AreaTabs.jsx';
+import { RELEASE_AREA_TABS } from './lib/areas.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -249,12 +251,13 @@ export default function CITriggerApp({ user, onLogout }) {
 
   return (
     <ModuleLayout
-      title="CI/CD Trigger"
-      subtitle="Trigger Flasqo test suites directly from your pipeline"
+      title="Release"
+      subtitle="CI/CD · trigger test suites from your pipeline"
       user={user}
       onLogout={onLogout}
       headerControls={
         <>
+        <AreaTabs tabs={RELEASE_AREA_TABS} />
         <a
           href="/docs#ci-trigger"
           className="flex flex-shrink-0 items-center gap-1 text-xs text-slate-400 transition-colors hover:text-white"

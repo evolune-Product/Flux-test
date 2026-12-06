@@ -35,6 +35,7 @@ import LandingPage from "./LandingPage.jsx";
 // PROD-GATE: import (remove this line to disable the module)
 const ProductionGateApp    = lazy(() => import("./ProductionGateApp.jsx"));
 const CITriggerApp         = lazy(() => import("./CITriggerApp.jsx"));
+const ReleaseApp           = lazy(() => import("./ReleaseApp.jsx"));
 // SHIELD: API security tester (new tab, lazy-loaded like every other module)
 const ShieldApp            = lazy(() => import("./ShieldApp.jsx"));
 // SHIELD: consolidated report (owner page) and its public share-link page
@@ -967,6 +968,17 @@ function AppWrapper() {
               <ErrorBoundary>
                 <AppPageShell>
                   <CITriggerApp user={user} onLogout={handleLogout} />
+                </AppPageShell>
+              </ErrorBoundary>
+            }
+          />
+          {/* RELEASE: "can I ship?" overview; Production Gate and CI/CD are its tabs */}
+          <Route
+            path="/release"
+            element={
+              <ErrorBoundary>
+                <AppPageShell>
+                  <ReleaseApp user={user} onLogout={handleLogout} />
                 </AppPageShell>
               </ErrorBoundary>
             }

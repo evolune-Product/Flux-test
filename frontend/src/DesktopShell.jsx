@@ -29,7 +29,7 @@ export const SUITES = [
   { icon: GitCompare, label: 'Changes', path: '/regression', color: 'text-cyan-400', desc: 'Baselines and contracts' },
   { icon: Search, label: 'Scan', path: '/auto-discovery', color: 'text-teal-400', desc: 'Find endpoints, check health' },
   { icon: Sparkles, label: 'Vibe Testing', path: '/vibe-testing', color: 'text-amber-400', desc: 'Natural-language tests' },
-  { icon: ShieldCheck, label: 'Production Gate', path: '/prod-gate', color: 'text-violet-400', desc: 'Release gate' },
+  { icon: ShieldCheck, label: 'Release', path: '/release', color: 'text-violet-400', desc: 'Verdict, gate and CI/CD' },
 ];
 
 function RailButton({ icon: Icon, label, active, onClick }) {
