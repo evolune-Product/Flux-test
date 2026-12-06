@@ -6,6 +6,8 @@ import {
   Navigate,
 } from "react-router-dom";
 
+import CommandBar from "./components/CommandBar.jsx";
+
 // ── Lazy-loaded route components ────────────────────────────────────────────
 // Each testing app is only downloaded when the user first visits that route.
 // Startup bundle drops ~60-70%; subsequent visits are instant (cached chunk).
@@ -36,6 +38,7 @@ import LandingPage from "./LandingPage.jsx";
 const ProductionGateApp    = lazy(() => import("./ProductionGateApp.jsx"));
 const CITriggerApp         = lazy(() => import("./CITriggerApp.jsx"));
 const ReleaseApp           = lazy(() => import("./ReleaseApp.jsx"));
+const SchedulesApp         = lazy(() => import("./SchedulesApp.jsx"));
 // SHIELD: API security tester (new tab, lazy-loaded like every other module)
 const ShieldApp            = lazy(() => import("./ShieldApp.jsx"));
 // SHIELD: consolidated report (owner page) and its public share-link page
@@ -806,6 +809,8 @@ function AppWrapper() {
   return (
     <Suspense fallback={<PageSkeleton />}>
     <Router>
+      {/* Ctrl/Cmd+K anywhere in the app */}
+      <CommandBar />
       <Routes>
           <Route
             path="/"
@@ -979,6 +984,16 @@ function AppWrapper() {
               <ErrorBoundary>
                 <AppPageShell>
                   <ReleaseApp user={user} onLogout={handleLogout} />
+                </AppPageShell>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/schedules"
+            element={
+              <ErrorBoundary>
+                <AppPageShell>
+                  <SchedulesApp user={user} onLogout={handleLogout} />
                 </AppPageShell>
               </ErrorBoundary>
             }

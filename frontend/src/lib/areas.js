@@ -38,5 +38,6 @@ export const FLOW_AREA_TABS = [
 export const RELEASE_AREA_TABS = [
   { label: 'Overview', to: '/release', hint: 'Release verdict for an API from everything already run' },
   { label: 'Production Gate', to: '/prod-gate', hint: 'Run the pre-deployment suites and get a deploy decision' },
+  { label: 'Schedules', to: '/schedules', hint: 'Re-run saved suites on a timer and see what changed' },
   { label: 'CI/CD', to: '/ci-trigger', hint: 'API keys, pipeline snippets and run history' },
 ];

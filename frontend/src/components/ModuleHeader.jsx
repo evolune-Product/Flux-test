@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, LogOut } from "lucide-react";
+import { ArrowLeft, LogOut, Search } from "lucide-react";
+import { openCommandBar } from "../lib/commands.js";
 
 /**
  * ModuleHeader
@@ -93,6 +94,18 @@ export default function ModuleHeader({
         {/* Page controls + account */}
         <div className="flex flex-1 items-center justify-end gap-3">
           {children}
+          {hasUser && (
+            <button
+              type="button"
+              onClick={openCommandBar}
+              aria-label="Open the command bar"
+              title="Go anywhere or type a command (Ctrl+K)"
+              className="inline-flex flex-shrink-0 items-center gap-2 rounded-lg border border-white/10 px-2.5 py-2 text-xs text-slate-400 transition-colors duration-200 hover:border-white/25 hover:text-white"
+            >
+              <Search size={14} />
+              <kbd className="hidden font-sans text-[10px] text-slate-500 2xl:inline">Ctrl K</kbd>
+            </button>
+          )}
           {hasUser && (
             <div className="flex flex-shrink-0 items-center gap-2.5">
               {onAvatarClick ? (

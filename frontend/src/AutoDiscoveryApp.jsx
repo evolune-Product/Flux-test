@@ -41,7 +41,8 @@ function AutoDiscoveryApp({ user, onLogout }) {
   const navigate = useNavigate();
 
   // State
-  const [targetUrl, setTargetUrl] = useState('');
+  // ?url=… (from the command bar) starts the page on that API.
+  const [targetUrl, setTargetUrl] = useState(() => new URLSearchParams(window.location.search).get('url') || '');
   const [discoveryState, setDiscoveryState] = useState('idle'); // idle, discovering, complete, error
   const [liveProgress, setLiveProgress] = useState([]);
   const [discoveredEndpoints, setDiscoveredEndpoints] = useState([]);

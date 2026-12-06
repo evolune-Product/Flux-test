@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle, XCircle, Activity, BarChart3, Clock, Zap, LogOut, Link2, Copy, Share2 } from 'lucide-react';
 
 import { API_BASE_URL } from './lib/api.js';
+import TicketButton from './components/TicketButton.jsx';
 
 // ── module metadata ──────────────────────────────────────────────
 const MODULE_META = {
@@ -20,6 +21,7 @@ const MODULE_META = {
   integration:      { label: 'Integration',      color: 'bg-teal-500/20 text-teal-300 border-teal-500/30' },
   'production-gate':{ label: 'Production Gate',  color: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },
   shield:           { label: 'Shield',           color: 'bg-rose-500/20 text-rose-300 border-rose-500/30' },
+  scheduled:        { label: 'Saved suite',      color: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
 };
 
 function moduleMeta(mod) {
@@ -85,6 +87,7 @@ export default function TestHistoryApp({ user, onLogout }) {
   const [runsLoading, setRunsLoading] = useState(false);
   const [dashSharing, setDashSharing] = useState(false);
   const [dashCopied, setDashCopied]   = useState(false);
+  const [tickets, setTickets]         = useState([]);   // GitHub / Jira issues already created from runs
 
   const authHeaders = () => ({
     'Content-Type': 'application/json',
@@ -140,6 +143,13 @@ export default function TestHistoryApp({ user, onLogout }) {
   }, [module, page]);
 
   useEffect(() => { fetchRuns(); }, [fetchRuns]);
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/tickets`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` } })
+      .then(r => (r.ok ? r.json() : { tickets: [] }))
+      .then(d => setTickets(d.tickets || []))
+      .catch(() => {});
+  }, []);
 
   // reset to page 1 when module filter changes
   const handleModuleChange = (mod) => {
@@ -273,7 +283,9 @@ export default function TestHistoryApp({ user, onLogout }) {
           ) : runs.length === 0 ? (
             <EmptyState module={module} />
           ) : (
-            runs.map(run => <RunRow key={run.session_id} run={run} />)
+            runs.map(run => (
+              <RunRow key={run.session_id} run={run} tickets={tickets.filter(t => t.session_id === run.session_id)} />
+            ))
           )}
         </div>
 
@@ -318,7 +330,7 @@ function StatCard({ icon, label, value, sub }) {
   );
 }
 
-function RunRow({ run }) {
+function RunRow({ run, tickets = [] }) {
   const meta = moduleMeta(run.module);
   const passRate = run.total_tests > 0
     ? Math.round((run.passed / run.total_tests) * 100)
@@ -361,7 +373,10 @@ function RunRow({ run }) {
 
       {/* URL */}
       <div className="flex-1 min-w-0">
-        <p className="text-sm text-slate-200 truncate">{run.api_url}</p>
+        <p className="text-sm text-slate-200 truncate">
+          {run.result_json?.suite_name ? <span className="text-slate-400">{run.result_json.suite_name} · </span> : null}
+          {run.api_url}
+        </p>
         <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
           <Clock size={11} /> {relativeTime(run.executed_at)}
         </p>
@@ -385,6 +400,9 @@ function RunRow({ run }) {
       }`}>
         {run.overall_status}
       </span>
+
+      {/* A failing run can become a GitHub or Jira issue */}
+      {run.overall_status !== 'PASS' && <TicketButton sessionId={run.session_id} tickets={tickets} />}
 
       {/* Share button */}
       <button

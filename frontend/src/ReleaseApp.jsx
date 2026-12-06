@@ -98,7 +98,8 @@ export default function ReleaseApp({ user, onLogout }) {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  // /release?host=api.example.com (from the command bar) opens on that API.
+  useEffect(() => { load(new URLSearchParams(window.location.search).get('host') || undefined); }, [load]);
 
   const verdict = data?.verdict;
   const v = VERDICT_STYLE[verdict?.level] || VERDICT_STYLE.untested;

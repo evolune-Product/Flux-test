@@ -80,7 +80,9 @@ function App({ user, onLogout }) {
   const [showProfile, setShowProfile] = useState(false);
   const [showGitHub, setShowGitHub] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
-  const [apiUrl, setApiUrl] = useState('https://jsonplaceholder.typicode.com/posts');
+  // ?url=… (from the command bar) starts the page on that API.
+  const [apiUrl, setApiUrl] = useState(() =>
+    new URLSearchParams(window.location.search).get('url') || 'https://jsonplaceholder.typicode.com/posts');
   const [httpMethod, setHttpMethod] = useState('GET');
   const [sampleData, setSampleData] = useState('{\n  "title": "Test Post",\n  "body": "This is a test",\n  "userId": 1\n}');
   // Named so it cannot shadow the browser's setTimeout (it used to, which made

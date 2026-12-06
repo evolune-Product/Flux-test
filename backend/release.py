@@ -36,7 +36,7 @@ MAX_RUNS = 1000
 AREAS = [
     {"key": "scan",    "label": "Scan",        "route": "/auto-discovery", "modules": ["auto-discovery", "smoke"],
      "what": "Endpoints discovered and answering"},
-    {"key": "test",    "label": "API Testing", "route": "/functional",     "modules": ["functional", "fuzz", "graphql"],
+    {"key": "test",    "label": "API Testing", "route": "/functional",     "modules": ["functional", "fuzz", "graphql", "scheduled"],
      "what": "Functional, security and fuzz tests"},
     {"key": "flows",   "label": "Flows",       "route": "/flow-builder",   "modules": ["flow-builder", "integration"],
      "what": "Multi-step scenarios"},
@@ -51,7 +51,7 @@ MODULE_LABELS = {
     "auto-discovery": "Discover", "smoke": "Health checks", "functional": "REST tests", "fuzz": "Fuzz tests",
     "graphql": "GraphQL tests", "flow-builder": "Canvas flow", "integration": "Multi-service scenario",
     "regression": "Baseline comparison", "contract": "Contract verification", "performance": "Performance run",
-    "shield": "Shield scan",
+    "shield": "Shield scan", "scheduled": "Saved suite",
 }
 
 
@@ -89,6 +89,8 @@ def _area_state(area: Dict[str, Any], runs: List[TestRunSessionDB], now: datetim
         kind = r.module
         if r.module == "shield" and isinstance(r.result_json, dict):
             kind = "shield:" + str(r.result_json.get("scan_type") or "scan")
+        elif r.module == "scheduled" and isinstance(r.result_json, dict):
+            kind = "scheduled:" + str(r.result_json.get("suite_name") or "suite")   # one line per suite
         latest.setdefault(kind, r)
     out = {"key": area["key"], "label": area["label"], "route": area["route"], "what": area["what"],
            "status": "none", "stale": False, "last_run": None, "checks": []}
@@ -98,6 +100,8 @@ def _area_state(area: Dict[str, Any], runs: List[TestRunSessionDB], now: datetim
         label = MODULE_LABELS.get(r.module, r.module)
         if kind.startswith("shield:"):
             label = "Shield: " + kind.split(":", 1)[1]
+        elif kind.startswith("scheduled:"):
+            label = "Suite: " + kind.split(":", 1)[1]
         out["checks"].append({
             "label": label, "status": "pass" if r.overall_status == "PASS" else "fail",
             "passed": r.passed, "failed": r.failed, "total": r.total_tests,

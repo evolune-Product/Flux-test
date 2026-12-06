@@ -7129,6 +7129,29 @@ except ImportError:
     pass  # Feature disabled if module missing
 
 
+# Scheduled runs of saved suites, with "what changed" between runs
+try:
+    from schedules import schedules_router, start_scheduler
+    app.include_router(schedules_router, prefix="/schedules", tags=["Schedules"])
+    app.add_event_handler("startup", start_scheduler)
+except ImportError:
+    pass  # Feature disabled if module missing
+
+# Tickets: a failing run → a GitHub or Jira issue
+try:
+    from tickets import tickets_router
+    app.include_router(tickets_router, prefix="/tickets", tags=["Tickets"])
+except ImportError:
+    pass  # Feature disabled if module missing
+
+# Command bar: plain English → one allowed action (interpretation only)
+try:
+    from command import command_router
+    app.include_router(command_router, prefix="/command", tags=["Command"])
+except ImportError:
+    pass  # Feature disabled if module missing
+
+
 def seal_legacy_target_credentials() -> int:
     """Encrypt target-API credentials that older versions stored in plain text.
 
