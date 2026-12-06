@@ -9,6 +9,8 @@ import { apiFetch } from './lib/api.js';
 import { StatusBadge, getStatusColors } from './components/ui/StatusBadge.jsx';
 import ModuleLayout from './components/ModuleLayout';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
+import AreaTabs from './components/AreaTabs.jsx';
+import { TEST_AREA_TABS } from './lib/areas.js';
 
 // TestResultItem Component with AI Analysis Support
 const TestResultItem = ({ result, idx }) => {
@@ -94,11 +96,18 @@ function App({ user, onLogout }) {
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [numTests, setNumTests] = useState(30);
-  const [testTypes, setTestTypes] = useState({
-    happy_path: true,
-    edge_cases: true,
-    negative_tests: true,
-    security_tests: true
+  // Fuzz testing used to be a separate module that was this page with one
+  // category and no authentication. It is now a category here; the old /fuzz
+  // link lands on this page with only that category selected.
+  const [testTypes, setTestTypes] = useState(() => {
+    const fuzzOnly = new URLSearchParams(window.location.search).get('focus') === 'fuzz';
+    return {
+      happy_path: !fuzzOnly,
+      edge_cases: !fuzzOnly,
+      negative_tests: !fuzzOnly,
+      security_tests: !fuzzOnly,
+      fuzz_tests: fuzzOnly,
+    };
   });
   
   // Custom test editor states
@@ -496,8 +505,10 @@ function App({ user, onLogout }) {
         setStatusMessage('✅ Tests completed!');
         // Save run to history (fire-and-forget)
         const passedCount = data.results.filter(r => r.status === 'PASS').length;
+        // A fuzz-only run keeps its own label in history.
+        const chosenTypes = Object.keys(testTypes).filter((key) => testTypes[key]);
         saveTestRun({
-          module: 'functional',
+          module: chosenTypes.length === 1 && chosenTypes[0] === 'fuzz_tests' ? 'fuzz' : 'functional',
           apiUrl: apiUrl,
           totalTests: data.results.length,
           passed: passedCount,
@@ -581,7 +592,7 @@ function App({ user, onLogout }) {
 
   return (
     <ModuleLayout
-      title="Functional API Testing"
+      title="API Testing"
       user={user}
       onLogout={onLogout}
       onAvatarClick={() => setShowProfile(true)}
@@ -630,6 +641,7 @@ function App({ user, onLogout }) {
     >
       {/* ── Main Content ───────────────────────────────────────── */}
       <main className="max-w-full px-8 py-3 space-y-4">
+          <AreaTabs tabs={TEST_AREA_TABS} />
 
           {/* Step 1: Configure API */}
           {currentStep === 1 && (
@@ -991,6 +1003,7 @@ function App({ user, onLogout }) {
                         { key: 'edge_cases',     label: 'Edge Cases',        color: 'text-yellow-400' },
                         { key: 'negative_tests', label: 'Negative Tests',    color: 'text-red-400' },
                         { key: 'security_tests', label: 'Security Tests',    color: 'text-purple-400' },
+                        { key: 'fuzz_tests',     label: 'Fuzz Tests (malformed input)', color: 'text-orange-400' },
                       ].map(({ key, label, color }) => (
                         <label key={key} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border cursor-pointer transition-all ${testTypes[key] ? 'bg-slate-900/60 border-slate-600/60' : 'bg-slate-900/20 border-slate-700/30 opacity-60'}`}>
                           <input

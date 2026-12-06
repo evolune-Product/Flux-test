@@ -194,6 +194,7 @@ if not DATABASE_URL.startswith("sqlite"):
 
 engine = create_engine(DATABASE_URL, **_engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+target_auth.set_session_factory(SessionLocal)
 Base = declarative_base()
 
 # User model
@@ -1212,6 +1213,7 @@ class FlowNodeData(BaseModel):
     params: Optional[Dict[str, Any]] = None
     headers: Optional[Dict[str, Any]] = None
     extractions: Optional[List[Dict[str, str]]] = None  # [{name, jsonpath}]
+    assertions: Optional[List[Dict[str, Any]]] = None   # same shape as integration steps
 
 class FlowNode(BaseModel):
     id: str
@@ -1905,6 +1907,95 @@ Return ONLY the JSON, no explanation."""
     except Exception as e:
         print(f"❌ Error in generate_test_from_nl: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================
+# SMOKE — health checks run by the server
+# ============================================
+# These used to run in the visitor's browser, which meant any API without
+# permissive CORS headers reported "Network error" even when it was healthy, and
+# saved-API credentials (which never leave the server) could not be used.
+
+class SmokeEndpoint(BaseModel):
+    name: str = ""
+    url: str
+    method: str = "GET"
+    maxTime: int = 2000              # ms; also the pass threshold
+    critical: bool = False
+    headers: Optional[Any] = None    # dict, or the JSON text the form holds
+    expectedStatus: int = 200
+
+
+class SmokeRunRequest(BaseModel):
+    endpoints: List[SmokeEndpoint]
+    auth_config: Dict[str, Any] = {}
+
+
+SMOKE_MAX_ENDPOINTS = 200
+SMOKE_CONCURRENCY = 10
+
+
+@app.post("/smoke/run")
+@limiter.limit(os.getenv("RATE_LIMIT_PER_MINUTE", "60") + "/minute")
+async def run_smoke_checks(request: Request, payload: SmokeRunRequest,
+                           username: str = Depends(verify_token), db: Session = Depends(get_db)):
+    """Check each endpoint once: expected status, within its time budget."""
+    if not payload.endpoints:
+        raise HTTPException(status_code=400, detail="Add at least one endpoint to check.")
+    if len(payload.endpoints) > SMOKE_MAX_ENDPOINTS:
+        raise HTTPException(status_code=400, detail=f"At most {SMOKE_MAX_ENDPOINTS} endpoints per run.")
+    for target in {ep.url.strip() for ep in payload.endpoints}:
+        await target_auth.guard_url(target)
+    auth_headers = target_auth.auth_headers(
+        target_auth.resolve_auth(payload.auth_config, db, username=username))
+
+    gate = asyncio.Semaphore(SMOKE_CONCURRENCY)
+
+    async def check(client: httpx.AsyncClient, ep: SmokeEndpoint) -> Dict[str, Any]:
+        budget_ms = max(100, min(int(ep.maxTime or 2000), 30000))
+        own_headers: Dict[str, str] = {}
+        note = ""
+        if isinstance(ep.headers, dict):
+            own_headers = {str(k): str(v) for k, v in ep.headers.items()}
+        elif isinstance(ep.headers, str) and ep.headers.strip():
+            try:
+                parsed = json.loads(ep.headers)
+                if isinstance(parsed, dict):
+                    own_headers = {str(k): str(v) for k, v in parsed.items()}
+            except ValueError:
+                note = " (custom headers were not valid JSON and were ignored)"
+        row = {"name": ep.name or ep.url, "url": ep.url, "method": ep.method.upper(),
+               "expectedStatus": ep.expectedStatus, "maxTime": budget_ms, "critical": ep.critical,
+               "status": 0, "passed": False}
+        async with gate:
+            started = time.perf_counter()
+            try:
+                resp = await client.request(ep.method.upper(), ep.url.strip(),
+                                            headers={**auth_headers, **own_headers},
+                                            timeout=budget_ms / 1000.0)
+                elapsed = (time.perf_counter() - started) * 1000
+                row["status"] = resp.status_code
+                if resp.status_code != ep.expectedStatus:
+                    row["message"] = f"Expected {ep.expectedStatus}, got {resp.status_code}"
+                elif elapsed > budget_ms:
+                    row["message"] = f"Too slow ({elapsed:.0f}ms > {budget_ms}ms)"
+                else:
+                    row["passed"] = True
+                    row["message"] = f"OK ({elapsed:.0f}ms)"
+            except httpx.TimeoutException:
+                elapsed = (time.perf_counter() - started) * 1000
+                row["message"] = f"Timeout (>{budget_ms}ms)"
+            except httpx.HTTPError as exc:
+                elapsed = (time.perf_counter() - started) * 1000
+                row["message"] = f"Could not connect: {type(exc).__name__}"
+        row["responseTime"] = f"{elapsed:.2f}"
+        row["message"] += note
+        return row
+
+    run_started = time.perf_counter()
+    async with httpx.AsyncClient(follow_redirects=True) as client:
+        tests = await asyncio.gather(*(check(client, ep) for ep in payload.endpoints))
+    return {"tests": list(tests), "totalTime": f"{time.perf_counter() - run_started:.2f}"}
+
 
 @app.post("/run-tests")
 @limiter.limit(os.getenv("RATE_LIMIT_PER_MINUTE", "60") + "/minute")
@@ -6134,6 +6225,114 @@ async def fork_shared_flow(
 
 
 # ============================================
+# FLOW ENGINE — one step executor for every multi-step run
+# ============================================
+# The canvas (Flow Builder) and the step list (Integration) are two views of the
+# same thing: an ordered chain of requests that pass variables forward. Both
+# routes below run each step through this one function, so substitution,
+# pass/fail, assertions and extraction behave identically in both.
+
+def _check_assertions(assertions, actual_status: int, response_body: Any) -> List[str]:
+    failures: List[str] = []
+    for assertion in (assertions or []):
+        a_type = assertion.get('type', '')
+        op = assertion.get('operator', 'eq')
+        expected_val = assertion.get('value')
+        if a_type == 'status':
+            if op == 'eq' and actual_status != expected_val:
+                failures.append(f'Status assertion failed: {actual_status} != {expected_val}')
+        elif a_type == 'body_field' and isinstance(response_body, (dict, list)):
+            field = assertion.get('field', '')
+            actual_val = _resolve_jsonpath(response_body, field)
+            if op == 'eq' and str(actual_val) != str(expected_val):
+                failures.append(f'Body assertion failed: {field} = {actual_val}, expected {expected_val}')
+            elif op == 'contains' and str(expected_val) not in str(actual_val or ''):
+                failures.append(f'Body assertion failed: {field} does not contain {expected_val}')
+            elif op == 'exists' and actual_val is None:
+                failures.append(f'Body assertion failed: {field} does not exist')
+    return failures
+
+
+def _execute_step(session, *, method: str, base_url: str, endpoint: Optional[str], body: Any, params: Any,
+                  headers: Optional[Dict[str, Any]], auth_headers: Dict[str, str], expected_status: int,
+                  extractions, assertions, var_store: Dict[str, Any], timeout: int) -> Dict[str, Any]:
+    """Run one step of a flow. Mutates var_store with whatever the step extracts.
+
+    Returns endpoint/url (after substitution), unresolved (variable names that
+    had no value — the request is then not sent), status, details,
+    actual_status, elapsed, response_body and extracted_vars.
+    """
+    import requests as req_lib
+
+    endpoint = _substitute_variables((endpoint or '').strip(), var_store)
+    body = _substitute_variables(body, var_store) if body else None
+    params = _substitute_variables(params, var_store) if params else None
+    step_headers = _substitute_variables(headers or {}, var_store)
+    base = (base_url or '').strip().rstrip('/')
+    url = base + ('/' + endpoint.lstrip('/') if endpoint else '')
+    out: Dict[str, Any] = {
+        'endpoint': endpoint, 'url': url, 'unresolved': [], 'status': 'FAIL', 'details': '',
+        'actual_status': 0, 'elapsed': 0, 'response_body': None, 'extracted_vars': {},
+    }
+
+    # A {{var}} with no value means an earlier step did not produce it: fail
+    # here instead of sending a request with the literal placeholder in it.
+    unresolved = sorted(set(
+        _find_unresolved_vars(endpoint) + _find_unresolved_vars(body) + _find_unresolved_vars(step_headers)
+    ))
+    if unresolved:
+        out['unresolved'] = unresolved
+        return out
+
+    start_time = time.time()
+    error_msg: Optional[str] = None
+    try:
+        req_kwargs: Dict[str, Any] = {
+            'method': method.upper(), 'url': url,
+            'headers': {**auth_headers, **step_headers},      # step headers win over auth
+            'timeout': timeout,
+        }
+        if body is not None:
+            req_kwargs['json'] = body
+        if params is not None:
+            req_kwargs['params'] = params
+        resp = session.request(**req_kwargs)
+        out['actual_status'] = resp.status_code
+        try:
+            out['response_body'] = resp.json()
+        except Exception:
+            out['response_body'] = resp.text
+    except req_lib.exceptions.Timeout:
+        error_msg = f'Request timed out after {timeout}s'
+    except Exception as exc:
+        error_msg = str(exc)
+    elapsed = out['elapsed'] = round(time.time() - start_time, 3)
+    actual_status, response_body = out['actual_status'], out['response_body']
+
+    if error_msg:
+        out['details'] = f'Error: {error_msg}'
+    else:
+        out['status'] = 'PASS' if actual_status == expected_status else 'FAIL'
+        out['details'] = f'Status: {actual_status} (expected {expected_status}), Time: {elapsed}s'
+
+    failures = _check_assertions(assertions, actual_status, response_body)
+    if failures:
+        out['status'] = 'FAIL'
+        out['details'] += ' | Assertions: ' + '; '.join(failures)
+
+    if out['status'] == 'PASS' and extractions and isinstance(response_body, (dict, list)):
+        for extraction in extractions:
+            var_name = (extraction.get('name') or '').strip()
+            jsonpath = (extraction.get('jsonpath') or '').strip()
+            if var_name and jsonpath:
+                value = _resolve_jsonpath(response_body, jsonpath)
+                if value is not None:
+                    var_store[var_name] = value
+                    out['extracted_vars'][var_name] = value
+    return out
+
+
+# ============================================
 # POST /run-flow — Execute a Visual Flow
 # ============================================
 
@@ -6174,23 +6373,14 @@ async def run_flow(request: RunFlowRequest, username: str = Depends(verify_token
 
             d = node.data
 
-            # Substitute variables into endpoint, body, params, headers
-            endpoint = _substitute_variables((d.endpoint or '').strip(), var_store)
-            body = _substitute_variables(d.body, var_store) if d.body else None
-            params = _substitute_variables(d.params, var_store) if d.params else None
-            node_headers = _substitute_variables(d.headers or {}, var_store)
-
-            # Merge auth headers (node headers take precedence)
-            merged_headers = {**auth_headers, **node_headers}
-
-            # Guard: fail immediately if any {{var}} was not resolved
-            unresolved = list(set(
-                _find_unresolved_vars(endpoint) +
-                _find_unresolved_vars(body) +
-                _find_unresolved_vars(node_headers)
-            ))
-            if unresolved:
-                var_list = ', '.join(f'{{{{{v}}}}}' for v in unresolved)
+            out = _execute_step(
+                session, method=d.method, base_url=base_url, endpoint=d.endpoint, body=d.body,
+                params=d.params, headers=d.headers, auth_headers=auth_headers,
+                expected_status=d.expected_status, extractions=d.extractions,
+                assertions=d.assertions, var_store=var_store, timeout=request.timeout)
+            endpoint = out['endpoint']
+            if out['unresolved']:
+                var_list = ', '.join(f'{{{{{v}}}}}' for v in out['unresolved'])
                 results.append({
                     'node_id': node_id,
                     'test': f'{d.method} {endpoint} — {d.label}',
@@ -6200,61 +6390,9 @@ async def run_flow(request: RunFlowRequest, username: str = Depends(verify_token
                     'extracted_vars': {},
                 })
                 continue
-
-            url = base_url + ('/' + endpoint.lstrip('/') if endpoint else '')
-
-            start_time = time.time()
-            actual_status = 0
-            response_body: Any = None
-            error_msg: Optional[str] = None
-
-            try:
-                req_kwargs: Dict[str, Any] = {
-                    'method': d.method.upper(),
-                    'url': url,
-                    'headers': merged_headers,
-                    'timeout': request.timeout,
-                }
-                if body is not None:
-                    req_kwargs['json'] = body
-                if params is not None:
-                    req_kwargs['params'] = params
-                resp = session.request(**req_kwargs)
-                elapsed = round(time.time() - start_time, 3)
-                actual_status = resp.status_code
-                try:
-                    response_body = resp.json()
-                except Exception:
-                    response_body = resp.text
-            except req_lib.exceptions.Timeout:
-                elapsed = round(time.time() - start_time, 3)
-                error_msg = f'Request timed out after {request.timeout}s'
-            except Exception as exc:
-                elapsed = round(time.time() - start_time, 3)
-                error_msg = str(exc)
-
-            # 4. Determine PASS/FAIL
-            if error_msg:
-                status = 'FAIL'
-                details = f'Error: {error_msg}'
-            elif actual_status == d.expected_status:
-                status = 'PASS'
-                details = f'Status: {actual_status} (expected {d.expected_status}), Time: {elapsed}s'
-            else:
-                status = 'FAIL'
-                details = f'Status: {actual_status} (expected {d.expected_status}), Time: {elapsed}s'
-
-            # 5. Run extractions
-            extracted_vars: Dict[str, Any] = {}
-            if status == 'PASS' and d.extractions and isinstance(response_body, (dict, list)):
-                for extraction in d.extractions:
-                    var_name = extraction.get('name', '').strip()
-                    jsonpath = extraction.get('jsonpath', '').strip()
-                    if var_name and jsonpath:
-                        value = _resolve_jsonpath(response_body, jsonpath)
-                        if value is not None:
-                            var_store[var_name] = value
-                            extracted_vars[var_name] = value
+            status, details = out['status'], out['details']
+            actual_status, elapsed, response_body = out['actual_status'], out['elapsed'], out['response_body']
+            extracted_vars = out['extracted_vars']
 
             results.append({
                 'node_id': node_id,
@@ -6334,93 +6472,26 @@ async def run_integration_tests(request: RunIntegrationRequest, username: str = 
             # Build auth headers for this service
             auth_headers: Dict[str, str] = dict(service_auth_headers.get(svc.id, {}))
 
-            # Substitute {{vars}} in endpoint, body, params, headers
-            endpoint = _substitute_variables((step.endpoint or '').strip(), var_store)
-            body = _substitute_variables(step.body, var_store) if step.body else None
-            params = _substitute_variables(step.params, var_store) if step.params else None
-            step_headers = _substitute_variables(step.headers or {}, var_store)
-            merged_headers = {**auth_headers, **step_headers}
-
-            base_url = svc.base_url.strip().rstrip('/')
-            url = base_url + ('/' + endpoint.lstrip('/') if endpoint else '')
-
-            start_time = time.time()
-            actual_status = 0
-            response_body: Any = None
-            error_msg: Optional[str] = None
-
-            try:
-                req_kwargs: Dict[str, Any] = {
-                    'method': step.method.upper(),
-                    'url': url,
-                    'headers': merged_headers,
-                    'timeout': request.timeout,
-                }
-                if body is not None:
-                    req_kwargs['json'] = body
-                if params is not None:
-                    req_kwargs['params'] = params
-                resp = session.request(**req_kwargs)
-                elapsed = round(time.time() - start_time, 3)
-                actual_status = resp.status_code
-                try:
-                    response_body = resp.json()
-                except Exception:
-                    response_body = resp.text
-            except req_lib.exceptions.Timeout:
-                elapsed = round(time.time() - start_time, 3)
-                error_msg = f'Request timed out after {request.timeout}s'
-            except Exception as exc:
-                elapsed = round(time.time() - start_time, 3)
-                error_msg = str(exc)
-
-            # Determine PASS/FAIL
-            if error_msg:
-                status = 'FAIL'
-                details = f'Error: {error_msg}'
-            elif actual_status == step.expected_status:
-                status = 'PASS'
-                details = f'Status: {actual_status} (expected {step.expected_status}), Time: {elapsed}s'
-            else:
-                status = 'FAIL'
-                details = f'Status: {actual_status} (expected {step.expected_status}), Time: {elapsed}s'
-
-            # Run assertions
-            assertion_failures = []
-            for assertion in (step.assertions or []):
-                a_type = assertion.get('type', '')
-                if a_type == 'status':
-                    op = assertion.get('operator', 'eq')
-                    expected_val = assertion.get('value')
-                    if op == 'eq' and actual_status != expected_val:
-                        assertion_failures.append(f'Status assertion failed: {actual_status} != {expected_val}')
-                elif a_type == 'body_field' and isinstance(response_body, (dict, list)):
-                    field = assertion.get('field', '')
-                    op = assertion.get('operator', 'eq')
-                    expected_val = assertion.get('value')
-                    actual_val = _resolve_jsonpath(response_body, field)
-                    if op == 'eq' and str(actual_val) != str(expected_val):
-                        assertion_failures.append(f'Body assertion failed: {field} = {actual_val}, expected {expected_val}')
-                    elif op == 'contains' and expected_val not in str(actual_val or ''):
-                        assertion_failures.append(f'Body assertion failed: {field} does not contain {expected_val}')
-                    elif op == 'exists' and actual_val is None:
-                        assertion_failures.append(f'Body assertion failed: {field} does not exist')
-
-            if assertion_failures:
-                status = 'FAIL'
-                details += ' | Assertions: ' + '; '.join(assertion_failures)
-
-            # Run extractions on PASS
-            extracted_vars: Dict[str, Any] = {}
-            if status == 'PASS' and step.extractions and isinstance(response_body, (dict, list)):
-                for extraction in step.extractions:
-                    var_name = extraction.get('name', '').strip()
-                    jsonpath = extraction.get('jsonpath', '').strip()
-                    if var_name and jsonpath:
-                        value = _resolve_jsonpath(response_body, jsonpath)
-                        if value is not None:
-                            var_store[var_name] = value
-                            extracted_vars[var_name] = value
+            out = _execute_step(
+                session, method=step.method, base_url=svc.base_url, endpoint=step.endpoint, body=step.body,
+                params=step.params, headers=step.headers, auth_headers=auth_headers,
+                expected_status=step.expected_status, extractions=step.extractions,
+                assertions=step.assertions, var_store=var_store, timeout=request.timeout)
+            url, response_body = out['url'], out['response_body']
+            if out['unresolved']:
+                var_list = ', '.join(f'{{{{{v}}}}}' for v in out['unresolved'])
+                results.append({
+                    'step_id': step.id,
+                    'step_name': step.name,
+                    'service_id': svc.id,
+                    'service_name': svc.name,
+                    'status': 'FAIL',
+                    'details': f'Unresolved variable(s): {var_list}. An earlier step must extract them first.',
+                    'extracted_vars': {},
+                    'ai_analysis': None,
+                })
+                continue
+            status, details, extracted_vars = out['status'], out['details'], out['extracted_vars']
 
             # AI analysis on failure (if OpenAI key available)
             ai_analysis = None

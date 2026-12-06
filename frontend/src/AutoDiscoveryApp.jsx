@@ -33,6 +33,9 @@ import RecentRuns from './RecentRuns.jsx';
 
 import { API_BASE_URL } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
+import ApiProfileBar from './components/ApiProfileBar.jsx';
+import AreaTabs from './components/AreaTabs.jsx';
+import { SCAN_AREA_TABS } from './lib/areas.js';
 
 function AutoDiscoveryApp({ user, onLogout }) {
   const navigate = useNavigate();
@@ -49,6 +52,7 @@ function AutoDiscoveryApp({ user, onLogout }) {
 
   // Auth config state
   const [authType, setAuthType] = useState('none');
+  const [savedApi, setSavedApi] = useState(null);     // reference to a saved API when authType is 'profile'
   const [authToken, setAuthToken] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [apiKeyHeader, setApiKeyHeader] = useState('X-API-Key');
@@ -88,6 +92,7 @@ function AutoDiscoveryApp({ user, onLogout }) {
         }
         // Restore auth config
         if (state.authType) setAuthType(state.authType);
+        if (state.savedApi) setSavedApi(state.savedApi);
         if (state.authToken) setAuthToken(state.authToken);
         if (state.apiKey) setApiKey(state.apiKey);
         if (state.apiKeyHeader) setApiKeyHeader(state.apiKeyHeader);
@@ -114,6 +119,7 @@ function AutoDiscoveryApp({ user, onLogout }) {
       testResults,
       discoveryState,
       authType,
+      savedApi,                // a reference only; it holds no credential
       apiKeyHeader,            // the token and key themselves are never kept in localStorage
       savedAt: new Date().toISOString()
     };
@@ -132,6 +138,9 @@ function AutoDiscoveryApp({ user, onLogout }) {
   // Build auth config object
   const buildAuthConfig = () => {
     if (authType === 'none') return null;
+    if (authType === 'profile') {
+      return savedApi ? { type: 'profile', profile_id: savedApi.profile_id } : null;
+    }
 
     const config = { type: authType };
 
@@ -368,7 +377,10 @@ function AutoDiscoveryApp({ user, onLogout }) {
       timestamp: new Date().toISOString()
     };
     localStorage.setItem('discoveryData', JSON.stringify(discoveryData));
-    navigate('/smoke');
+    // Carry the authentication over in memory (router state), so the health
+    // checks are sent with the same credentials discovery used.
+    const carried = authType === 'profile' ? savedApi : buildAuthConfig();
+    navigate('/smoke', { state: { auth: carried || { type: 'none' } } });
   };
 
   // Toggle section
@@ -497,8 +509,9 @@ function AutoDiscoveryApp({ user, onLogout }) {
 
   return (
     <ModuleLayout
-      title="Auto-Discovery"
-      subtitle="Zero-config API discovery"
+      title="Scan"
+      subtitle="Discover · find the endpoints of an API"
+      headerControls={<AreaTabs tabs={SCAN_AREA_TABS} />}
       user={user}
       onLogout={onLogout}
     >
@@ -568,8 +581,17 @@ function AutoDiscoveryApp({ user, onLogout }) {
             </div>
           </div>
 
+          <ApiProfileBar
+            className="mt-4"
+            baseUrl={targetUrl}
+            auth={authType === 'profile' && savedApi ? savedApi : (buildAuthConfig() || { type: 'none' })}
+            urlLabel="target URL"
+            onUse={({ baseUrl, auth }) => { if (baseUrl) setTargetUrl(baseUrl); setAuthType('profile'); setSavedApi(auth); }}
+            onClear={() => { setAuthType('none'); setSavedApi(null); }}
+          />
+
           {/* Auth Configuration */}
-          {showAuthConfig && (
+          {showAuthConfig && authType !== 'profile' && (
             <div className="mt-4 p-4 bg-slate-800/50 rounded-xl border border-white/10">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div>
@@ -1129,7 +1151,7 @@ function AutoDiscoveryApp({ user, onLogout }) {
                 className="px-6 py-3 bg-green-600 hover:bg-green-500 text-white rounded-xl transition-all flex items-center gap-2"
               >
                 <Zap size={20} />
-                Open in Smoke Testing
+                Run health checks
               </button>
             </div>
           </>

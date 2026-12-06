@@ -18,6 +18,8 @@ import { apiFetch } from './lib/api.js';
 import { saveTestRun } from './testHistoryUtils.js';
 import ModuleLayout from './components/ModuleLayout';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
+import AreaTabs from './components/AreaTabs.jsx';
+import { FLOW_AREA_TABS } from './lib/areas.js';
 
 // Must be module-level to prevent React Flow re-mounting on re-render
 const nodeTypes = { requestNode: RequestNode };
@@ -478,10 +480,11 @@ function VisualBuilderInner({ user, onLogout }) {
 
   return (
     <ModuleLayout
-      title="Visual Flow Builder"
-      subtitle="Multi-step API flows"
+      title="Flows"
+      subtitle="Canvas · chain requests against one API"
       user={user}
       onLogout={onLogout}
+      headerControls={<AreaTabs tabs={FLOW_AREA_TABS} />}
       className="flex flex-col h-screen text-white overflow-hidden"
     >
       {/* ── TOOLBAR ── */}

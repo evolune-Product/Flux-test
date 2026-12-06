@@ -23,6 +23,8 @@ import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import { apiFetch } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
+import AreaTabs from './components/AreaTabs.jsx';
+import { CHANGES_AREA_TABS } from './lib/areas.js';
 import { redactHeadersText } from './lib/apiProfiles.js';
 
 const ContractTestingApp = ({ user, onLogout }) => {
@@ -470,8 +472,9 @@ const ContractTestingApp = ({ user, onLogout }) => {
 
   return (
     <ModuleLayout
-      title="Contract Testing"
-      subtitle="Consumer-driven contract verification"
+      title="Changes"
+      subtitle="Contracts · verify what consumers rely on"
+      headerControls={<AreaTabs tabs={CHANGES_AREA_TABS} />}
       user={user}
       onLogout={onLogout}
       style={{

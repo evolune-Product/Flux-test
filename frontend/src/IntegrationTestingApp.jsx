@@ -27,6 +27,8 @@ import { apiFetch } from './lib/api.js';
 import { saveTestRun } from './testHistoryUtils.js';
 import ModuleLayout from './components/ModuleLayout';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
+import AreaTabs from './components/AreaTabs.jsx';
+import { FLOW_AREA_TABS } from './lib/areas.js';
 
 const ROSE = '#fb7185';
 const ROSE_DIM = 'rgba(251,113,133,0.12)';
@@ -404,10 +406,11 @@ export default function IntegrationTestingApp({ user, onLogout }) {
 
   return (
     <ModuleLayout
-      title="Integration Testing"
-      subtitle="Multi-service scenario validation"
+      title="Flows"
+      subtitle="Multi-service · scenarios that cross several APIs"
       user={user}
       onLogout={onLogout}
+      headerControls={<AreaTabs tabs={FLOW_AREA_TABS} />}
       style={{
         fontFamily: 'Inter, system-ui, sans-serif',
         color: '#fff',

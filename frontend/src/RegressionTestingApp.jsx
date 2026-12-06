@@ -23,6 +23,8 @@ import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import { apiFetch, API_BASE_URL } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
+import AreaTabs from './components/AreaTabs.jsx';
+import { CHANGES_AREA_TABS } from './lib/areas.js';
 import { redactHeadersText } from './lib/apiProfiles.js';
 
 const RegressionTestingApp = ({ user, onLogout }) => {
@@ -375,8 +377,9 @@ const RegressionTestingApp = ({ user, onLogout }) => {
 
   return (
     <ModuleLayout
-      title="Regression Testing"
-      subtitle="Baseline comparison & change detection"
+      title="Changes"
+      subtitle="Baselines · compare with a saved response"
+      headerControls={<AreaTabs tabs={CHANGES_AREA_TABS} />}
       user={user}
       onLogout={onLogout}
       style={{

@@ -55,6 +55,15 @@ def configure(secret_key: str) -> None:
     _SECRET_KEY = secret_key
 
 
+_session_factory = None
+
+
+def set_session_factory(factory) -> None:
+    """Called once by backend.py with SessionLocal, for resolve_auth_for()."""
+    global _session_factory
+    _session_factory = factory
+
+
 def _fernet() -> Fernet:
     if not _SECRET_KEY:
         raise RuntimeError("target_auth.configure(SECRET_KEY) has not been called")
@@ -193,6 +202,20 @@ def resolve_auth(cfg: Optional[Dict[str, Any]], db, *, username: Optional[str] =
             status_code=400,
             detail="The saved API this uses no longer exists. Pick another saved API or enter the credentials again.")
     return normalize_auth(open_auth({"_sealed": row[0]}))
+
+
+def resolve_auth_for(cfg: Optional[Dict[str, Any]], username: Optional[str]) -> Dict[str, Any]:
+    """resolve_auth for the isolated modules, which have a username (left on
+    request.state by the login gate) but no database session of their own."""
+    if auth_type(cfg) != "profile":
+        return normalize_auth(open_auth(cfg) if isinstance(cfg, dict) else {})
+    if _session_factory is None:
+        raise HTTPException(status_code=503, detail="Saved APIs are unavailable.")
+    db = _session_factory()
+    try:
+        return resolve_auth(cfg, db, username=username)
+    finally:
+        db.close()
 
 
 # ── Where the server may send requests ─────────────────────────────────────────

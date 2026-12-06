@@ -13,7 +13,6 @@ const App                  = lazy(() => import("./App.jsx"));
 const PerformanceTestingApp = lazy(() => import("./Performance_testing.jsx"));
 const ChaosTestingApp      = lazy(() => import("./ChaosTestingApp.jsx"));
 const SmokeTestingApp      = lazy(() => import("./SmokeTestingApp.jsx"));
-const FuzzTestingApp       = lazy(() => import("./FuzzTestingApp.jsx"));
 const RegressionTestingApp = lazy(() => import("./RegressionTestingApp.jsx"));
 const ContractTestingApp   = lazy(() => import("./ContractTestingApp.jsx"));
 const GraphQLTestingApp    = lazy(() => import("./GraphQLTestingApp.jsx"));
@@ -859,13 +858,7 @@ function AppWrapper() {
           />
           <Route
             path="/fuzz"
-            element={
-              <ErrorBoundary>
-                <AppPageShell>
-                  <FuzzTestingApp user={user} onLogout={handleLogout} />
-                </AppPageShell>
-              </ErrorBoundary>
-            }
+            element={<Navigate to="/functional?focus=fuzz" replace />}
           />
           <Route
             path="/regression"

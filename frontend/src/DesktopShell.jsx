@@ -18,23 +18,17 @@ const PRIMARY = [
   { icon: Send, label: 'Request Builder', path: '/request-builder' },
   { icon: FlaskConical, label: 'Test Suites', path: '/suites' },
   { icon: Clock, label: 'History', path: '/history' },
-  { icon: Workflow, label: 'Flow Builder', path: '/flow-builder' },
+  { icon: Workflow, label: 'Flows', path: '/flow-builder' },
 ];
 
 // Quick-launch popover for the Test Suites rail button
 export const SUITES = [
   { icon: Rocket, label: 'FullSend — URL Scan', path: '/fullsend', color: 'text-fuchsia-400', desc: 'Scan any URL end-to-end' },
-  { icon: FileText, label: 'Functional', path: '/functional', color: 'text-blue-400', desc: 'Validate API logic' },
-  { icon: Zap, label: 'Smoke', path: '/smoke', color: 'text-emerald-400', desc: 'Fast health checks' },
-  { icon: Activity, label: 'Performance', path: '/performance', color: 'text-purple-400', desc: 'Load & stress' },
-  { icon: AlertTriangle, label: 'Chaos', path: '/chaos', color: 'text-orange-400', desc: 'Resilience' },
-  { icon: Bug, label: 'Fuzz', path: '/fuzz', color: 'text-red-400', desc: 'Security fuzzing' },
-  { icon: GitCompare, label: 'Regression', path: '/regression', color: 'text-cyan-400', desc: 'Detect changes' },
-  { icon: FileText, label: 'Contract', path: '/contract', color: 'text-indigo-400', desc: 'API compatibility' },
-  { icon: Database, label: 'GraphQL', path: '/graphql', color: 'text-pink-400', desc: 'Query testing' },
-  { icon: Search, label: 'Auto-Discovery', path: '/auto-discovery', color: 'text-teal-400', desc: 'Find endpoints' },
+  { icon: FileText, label: 'API Testing', path: '/functional', color: 'text-blue-400', desc: 'REST, GraphQL and fuzz tests' },
+  { icon: Activity, label: 'Load', path: '/performance', color: 'text-purple-400', desc: 'Performance and resilience' },
+  { icon: GitCompare, label: 'Changes', path: '/regression', color: 'text-cyan-400', desc: 'Baselines and contracts' },
+  { icon: Search, label: 'Scan', path: '/auto-discovery', color: 'text-teal-400', desc: 'Find endpoints, check health' },
   { icon: Sparkles, label: 'Vibe Testing', path: '/vibe-testing', color: 'text-amber-400', desc: 'Natural-language tests' },
-  { icon: Link2, label: 'Integration', path: '/integration', color: 'text-green-400', desc: 'Cross-service' },
   { icon: ShieldCheck, label: 'Production Gate', path: '/prod-gate', color: 'text-violet-400', desc: 'Release gate' },
 ];
 

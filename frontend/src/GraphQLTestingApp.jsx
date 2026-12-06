@@ -7,6 +7,8 @@ import { apiFetch } from './lib/api.js';
 import { useToast } from './hooks/useToast.js';
 import ModuleLayout from './components/ModuleLayout';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
+import AreaTabs from './components/AreaTabs.jsx';
+import { TEST_AREA_TABS } from './lib/areas.js';
 import { redactAuth } from './lib/apiProfiles.js';
 
 const FUCHSIA = '#e879f9';
@@ -389,8 +391,8 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
 
   return (
     <ModuleLayout
-      title="GraphQL API Testing"
-      subtitle="Schema introspection · N+1 detection · AI validation"
+      title="API Testing"
+      subtitle="GraphQL · schema introspection · N+1 detection"
       user={user}
       onLogout={onLogout}
       headerControls={
@@ -427,6 +429,8 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
 
       {/* ── Page body */}
       <div style={{ maxWidth: 1200, margin: '0 auto', padding: '14px 24px', position: 'relative', zIndex: 1 }}>
+
+        <AreaTabs tabs={TEST_AREA_TABS} className="mb-4" />
 
         {/* ── Step Progress Indicator */}
         <div style={{ marginBottom: 14, display: 'flex', alignItems: 'center' }}>

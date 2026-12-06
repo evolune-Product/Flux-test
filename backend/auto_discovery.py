@@ -5,7 +5,7 @@ Zero-config API discovery with security scoring and test generation.
 This module is fully isolated and can be removed without affecting the rest of the app.
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, HttpUrl
 from typing import Dict, Any, List, Optional, Literal
@@ -18,6 +18,8 @@ import secrets
 import os
 
 import httpx
+
+import target_auth   # pure helper module (no dependency on backend.py)
 import yaml
 
 # Optional OpenAI for AI-powered test generation
@@ -40,11 +42,13 @@ class AuthType(str, Enum):
     BEARER = "bearer"
     API_KEY = "api_key"
     BASIC = "basic"
+    PROFILE = "profile"      # a reference to a saved API; resolved server-side
 
 
 class AuthConfig(BaseModel):
     """Authentication configuration for API discovery"""
     type: AuthType = AuthType.NONE
+    profile_id: Optional[str] = None
     token: Optional[str] = None
     api_key: Optional[str] = None
     api_key_header: Optional[str] = "X-API-Key"
@@ -871,12 +875,35 @@ class TestGenerator:
 auto_discovery_router = APIRouter()
 
 
+async def _prepare_target(model, http_request: Request) -> None:
+    """Run before any request leaves the server for a caller-chosen target.
+
+    Refuses non-public addresses, and swaps a saved-API reference for the real
+    credentials of the logged-in user (the login gate left the username on
+    request.state).
+    """
+    url = (model.target_url or "").strip()
+    if not url.startswith(("http://", "https://")):
+        url = f"https://{url}"
+    await target_auth.guard_url(url)
+    cfg = model.auth_config
+    if cfg and cfg.type == AuthType.PROFILE:
+        c = target_auth.resolve_auth_for(
+            {"type": "profile", "profile_id": cfg.profile_id},
+            getattr(http_request.state, "username", None))
+        model.auth_config = AuthConfig(
+            type=AuthType(c["type"]), token=c.get("token"), api_key=c.get("api_key"),
+            api_key_header=c.get("key_name") or "X-API-Key",
+            username=c.get("username"), password=c.get("password"))
+
+
 @auto_discovery_router.post("/start", response_model=AutoDiscoveryResponse)
-async def start_discovery(request: AutoDiscoveryRequest):
+async def start_discovery(request: AutoDiscoveryRequest, http_request: Request):
     """
     Start API discovery for the given URL.
     Returns discovered endpoints, security score, and generated tests.
     """
+    await _prepare_target(request, http_request)
     discovery_id = secrets.token_hex(16)
     started_at = datetime.utcnow()
     progress_log = []
@@ -1055,11 +1082,13 @@ async def start_discovery(request: AutoDiscoveryRequest):
 
 
 @auto_discovery_router.post("/stream")
-async def stream_discovery(request: AutoDiscoveryRequest):
+async def stream_discovery(request: AutoDiscoveryRequest, http_request: Request):
     """
     Stream discovery progress using Server-Sent Events.
     Provides real-time updates during the discovery process.
     """
+    await _prepare_target(request, http_request)
+
     async def event_generator():
         discovery_id = secrets.token_hex(16)
 
@@ -1180,10 +1209,11 @@ async def generate_tests_from_endpoints(
 
 
 @auto_discovery_router.post("/run-quick", response_model=TestRunResponse)
-async def run_quick_tests(request: TestRunRequest):
+async def run_quick_tests(request: TestRunRequest, http_request: Request):
     """
     Run the generated tests immediately and return results.
     """
+    await _prepare_target(request, http_request)
     start_time = datetime.utcnow()
     results: List[TestResult] = []
 

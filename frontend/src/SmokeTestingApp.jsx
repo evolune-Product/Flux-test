@@ -9,6 +9,10 @@ import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 import { apiFetch } from './lib/api.js';
 import ModuleLayout from './components/ModuleLayout';
+import ApiProfileBar from './components/ApiProfileBar.jsx';
+import AreaTabs from './components/AreaTabs.jsx';
+import { SCAN_AREA_TABS } from './lib/areas.js';
+import { useLocation } from 'react-router-dom';
 
 const SmokeTestingApp = ({ user, onLogout }) => {
 
@@ -17,6 +21,10 @@ const SmokeTestingApp = ({ user, onLogout }) => {
     { id: 1, name: 'Health Check', url: '', method: 'GET', maxTime: 2000, critical: true },
     { id: 2, name: 'API Status',   url: '', method: 'GET', maxTime: 2000, critical: true }
   ]);
+  // Authentication for every check: a saved API, or the credentials carried
+  // over from Discover (held in memory only — never written to localStorage).
+  const location = useLocation();
+  const [auth, setAuth] = useState(() => location.state?.auth || { type: 'none' });
   const [isRunning,        setIsRunning]        = useState(false);
   const [progress,         setProgress]         = useState(0);
   const [results,          setResults]          = useState(null);
@@ -35,7 +43,13 @@ const SmokeTestingApp = ({ user, onLogout }) => {
   const logsEndRef = useRef(null);
 
   // ─── Effects (unchanged) ──────────────────────────────────────────────────
+  // Runs once per visit. The guard matters: the hand-off from Discover is
+  // consumed (removed) on first read, so a second run of this effect would fall
+  // through to the saved state and overwrite the endpoints just handed over.
+  const loadedOnce = useRef(false);
   useEffect(() => {
+    if (loadedOnce.current) return;
+    loadedOnce.current = true;
     const discoveryDataStr = localStorage.getItem('discoveryData');
     if (discoveryDataStr) {
       try {
@@ -43,7 +57,7 @@ const SmokeTestingApp = ({ user, onLogout }) => {
         if (discoveryData.endpoints?.length > 0) {
           setEndpoints(discoveryData.endpoints);
           setSelectedIds(new Set(discoveryData.endpoints.map(ep => ep.id)));
-          addLog(`Loaded ${discoveryData.endpoints.length} endpoints from Auto-Discovery`, 'success');
+          addLog(`Loaded ${discoveryData.endpoints.length} endpoints from Discover`, 'success');
           localStorage.removeItem('discoveryData');
           return;
         }
@@ -116,40 +130,6 @@ const SmokeTestingApp = ({ user, onLogout }) => {
     addLog('Endpoint removed', 'info');
   };
 
-  const testEndpoint = async (endpoint) => {
-    const startTime = performance.now();
-    try {
-      let headers = { 'Content-Type': 'application/json' };
-      if (endpoint.headers) {
-        try { headers = { ...headers, ...JSON.parse(endpoint.headers) }; }
-        catch { addLog(`Invalid headers for ${endpoint.name}, using defaults`, 'warning'); }
-      }
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), endpoint.maxTime);
-      const response = await fetch(endpoint.url, { method: endpoint.method, headers, signal: controller.signal, mode: 'cors' });
-      clearTimeout(timeoutId);
-      const responseTime = performance.now() - startTime;
-      const passed = response.status === endpoint.expectedStatus && responseTime <= endpoint.maxTime;
-      return {
-        name: endpoint.name, url: endpoint.url, method: endpoint.method, passed,
-        status: response.status, expectedStatus: endpoint.expectedStatus,
-        responseTime: responseTime.toFixed(2), maxTime: endpoint.maxTime, critical: endpoint.critical,
-        message: passed ? `OK (${responseTime.toFixed(0)}ms)`
-          : `${response.status !== endpoint.expectedStatus ? `Expected ${endpoint.expectedStatus}, got ${response.status}` : `Timeout (${responseTime.toFixed(0)}ms > ${endpoint.maxTime}ms)`}`
-      };
-    } catch (error) {
-      const responseTime = performance.now() - startTime;
-      return {
-        name: endpoint.name, url: endpoint.url, method: endpoint.method, passed: false,
-        status: 0, expectedStatus: endpoint.expectedStatus, responseTime: responseTime.toFixed(2),
-        maxTime: endpoint.maxTime, critical: endpoint.critical,
-        message: error.name === 'AbortError' ? `Timeout (>${endpoint.maxTime}ms)`
-          : error.message.includes('Failed to fetch') ? 'Network error / CORS'
-          : error.message
-      };
-    }
-  };
-
   const runSmokeTests = async () => {
     const validEndpoints = endpoints.filter(ep => ep.url.trim() !== '' && selectedIds.has(ep.id));
     if (validEndpoints.length === 0) { addLog('No endpoints selected. Check at least one endpoint to run.', 'error'); return; }
@@ -159,17 +139,24 @@ const SmokeTestingApp = ({ user, onLogout }) => {
     const testResults = [];
     let passedCount = 0, failedCount = 0, criticalFailures = 0;
     try {
-      for (let i = 0; i < validEndpoints.length; i++) {
-        const endpoint = validEndpoints[i];
-        addLog(`Testing: ${endpoint.name} (${endpoint.method} ${endpoint.url})`, 'info');
-        const result = await testEndpoint(endpoint);
+      // The server makes the requests, so CORS on the target does not matter and
+      // saved-API credentials (which never reach the browser) can be used.
+      setProgress(15);
+      const response = await apiFetch('/smoke/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoints: validEndpoints, auth_config: auth }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error((data && typeof data.detail === 'string' && data.detail) || `The checks could not be run (HTTP ${response.status}).`);
+      }
+      data.tests.forEach((result) => {
         testResults.push(result);
         if (result.passed) { passedCount++; addLog(`${result.name}: ${result.message}`, 'success'); }
-        else { failedCount++; if (endpoint.critical) criticalFailures++; addLog(`${result.name}: ${result.message}`, 'error'); }
-        setProgress(((i + 1) / validEndpoints.length) * 100);
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-      const totalTime = ((performance.now() - startTime) / 1000).toFixed(2);
+        else { failedCount++; if (result.critical) criticalFailures++; addLog(`${result.name}: ${result.message}`, 'error'); }
+      });
+      const totalTime = data.totalTime || ((performance.now() - startTime) / 1000).toFixed(2);
       const avgResponseTime = (testResults.reduce((sum, r) => sum + parseFloat(r.responseTime), 0) / testResults.length).toFixed(2);
       const maxResponseTime = Math.max(...testResults.map(r => parseFloat(r.responseTime))).toFixed(2);
       const passRate = ((passedCount / testResults.length) * 100).toFixed(2);
@@ -260,7 +247,8 @@ const SmokeTestingApp = ({ user, onLogout }) => {
   // ─── Render ────────────────────────────────────────────────────────────────
   return (
     <ModuleLayout
-      title="Smoke Testing"
+      title="Scan"
+      headerControls={<AreaTabs tabs={SCAN_AREA_TABS} />}
       subtitle={validCount > 0 ? `${validCount} endpoint${validCount > 1 ? 's' : ''} configured` : 'no endpoints configured'}
       user={user}
       onLogout={onLogout}
@@ -276,7 +264,7 @@ const SmokeTestingApp = ({ user, onLogout }) => {
           </div>
           <div className="flex items-end justify-between flex-wrap gap-3">
             <div>
-              <h1 className="text-2xl font-black text-white">Smoke Testing</h1>
+              <h1 className="text-2xl font-black text-white">Health checks</h1>
               <p className="text-base text-slate-400 mt-0.5">Quick go/no-go health checks for critical API endpoints before every deploy.</p>
             </div>
             {/* Quick stat badges */}
@@ -347,6 +335,25 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                 </button>
               </div>
             </div>
+
+            <ApiProfileBar
+              baseUrl={endpoints.find((ep) => (ep.url || '').trim())?.url || ''}
+              auth={auth}
+              urlLabel="first endpoint"
+              onUse={({ baseUrl, auth: saved }) => {
+                setAuth(saved);
+                if (baseUrl && !endpoints.some((ep) => (ep.url || '').trim())) {
+                  setEndpoints((prev) => prev.map((ep, i) => (i === 0 ? { ...ep, url: baseUrl } : ep)));
+                }
+              }}
+              onClear={() => setAuth({ type: 'none' })}
+            />
+            {auth.type !== 'none' && auth.type !== 'profile' && (
+              <p className="text-xs text-slate-400 -mt-1">
+                Checks are sent with the {auth.type === 'api_key' ? 'API key' : auth.type} credentials carried over from Discover.
+                They are kept for this visit only; save the API above to reuse them.
+              </p>
+            )}
 
             {/* Endpoint Form */}
             <div style={card}>
@@ -510,7 +517,7 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                   }}>
                   {isRunning
                     ? <><Loader size={15} style={{ animation: 'spin 1s linear infinite' }} /> Running Tests…</>
-                    : <><Play size={15} /> Run {selectedValidCount} of {validCount} Smoke Test{selectedValidCount !== 1 ? 's' : ''}</>
+                    : <><Play size={15} /> Run {selectedValidCount} of {validCount} health check{selectedValidCount !== 1 ? 's' : ''}</>
                   }
                 </button>
               </div>
