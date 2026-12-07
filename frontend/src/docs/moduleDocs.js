@@ -1,15 +1,18 @@
-// Usage docs for every testing module: the words behind the hub's "Docs"
-// buttons, rendered by ModuleDocsApp at /help/<module id>.
+// Usage docs for every testing page: the words behind the hub's "Docs" buttons,
+// rendered by ModuleDocsApp at /help/<id>.
 //
-// Each entry describes the module's real screen: quoted text is the label the
-// user sees on a field or button. When a module's UI changes, update its entry
+// Each entry describes the page's real screen: quoted text is the label the
+// user sees on a field or button. When a page's UI changes, update its entry
 // here so the steps keep matching.
 //
-// Keys are the module ids used by the hub (TestingTypesLanding).
+// Entries are grouped the way the hub groups them: one group per hub card
+// (area), one entry per tab inside it. `area` and `tab` match the card title and
+// the tab label (lib/areas.js).
 
 export const MODULE_DOCS = {
   "fullsend": {
     "title": "FullSend URL Scan",
+    "area": "FullSend",
     "shortTitle": "FullSend",
     "route": "/fullsend",
     "guideHref": "/guides/full-send/",
@@ -62,15 +65,18 @@ export const MODULE_DOCS = {
       "Anyone with the report link can view the report without logging in, so only share it with people who should see the findings.",
       "If a scan cannot start or fails, a red error message appears under the URL box. Check the address and try again.",
       "The five suites run in parallel, so a scan usually finishes in about a minute.",
-      "FullSend is marked as Beta on the page."
+      "FullSend only scans public addresses and limits how many scans one network address can start in a short period. If you hit the limit, wait a few minutes and try again."
     ]
   },
   "functional": {
-    "title": "Functional API Testing",
+    "title": "API Testing: REST",
+    "area": "API Testing",
+    "tab": "REST",
+    "shortTitle": "REST",
     "route": "/functional",
     "guideHref": "/guides/api-testing/",
-    "summary": "Functional API Testing builds a test suite for one API endpoint and runs it for you. Tests can come from AI generation, a built-in library of ready-made tests, or tests you write yourself, and you get pass and fail results with downloadable reports.",
-    "whenToUse": "Use it when you want to check that an API endpoint behaves correctly across normal, edge case, invalid and security-style requests.",
+    "summary": "The REST page of API Testing builds a test suite for one API endpoint and runs it for you. Tests can come from AI generation, a built-in library of ready-made tests, or tests you write yourself, and fuzz tests (malformed input) are one of the AI test categories. You get pass and fail results with downloadable reports.",
+    "whenToUse": "Use it when you want to check that a REST endpoint behaves correctly across normal, edge case, invalid, security-style and malformed requests.",
     "before": [
       "The API endpoint URL you want to test",
       "A sample request body in valid JSON, which guides the AI when it generates tests",
@@ -84,11 +90,11 @@ export const MODULE_DOCS = {
       },
       {
         "title": "Set up authentication",
-        "detail": "Under \"Authentication Type\" choose \"No Authentication\", \"Bearer Token (JWT)\", \"API Key\" or \"Basic Auth\". Fill in the fields that appear: \"Bearer Token\", or \"Header Name\" and \"API Key Value\", or \"Username\" and \"Password\". Then click \"Next: Generate Tests\"."
+        "detail": "Under \"Authentication Type\" choose \"No Authentication\", \"Bearer Token (JWT)\", \"API Key\" or \"Basic Auth\", or pick a saved API from the \"Saved APIs\" bar above. Fill in the fields that appear: \"Bearer Token\", or \"Header Name\" and \"API Key Value\", or \"Username\" and \"Password\". Then click \"Next: Generate Tests\"."
       },
       {
         "title": "Choose how to build the test suite",
-        "detail": "On \"Build Your Test Suite\" you can combine three sources. For ready-made tests, click a bundle under \"Built-in Test Library\": \"Essentials\", \"Security (OWASP)\", \"Full Security+\" or \"Everything\". For AI tests, set the \"AI Test Count\" slider (10 to 100), tick the \"Test Categories\" you want (\"Happy Path Tests\", \"Edge Cases\", \"Negative Tests\", \"Security Tests\") and click \"Generate Tests\"."
+        "detail": "On \"Build Your Test Suite\" you can combine three sources. For ready-made tests, click a bundle under \"Built-in Test Library\": \"Essentials\", \"Security (OWASP)\", \"Full Security+\" or \"Everything\". For AI tests, set the \"AI Test Count\" slider (10 to 100), tick the \"Test Categories\" you want (\"Happy Path Tests\", \"Edge Cases\", \"Negative Tests\", \"Security Tests\", \"Fuzz Tests (malformed input)\") and click \"Generate Tests\"."
       },
       {
         "title": "Add your own tests (optional)",
@@ -108,7 +114,7 @@ export const MODULE_DOCS = {
       },
       {
         "title": "Download, save or rerun",
-        "detail": "Under \"Download Reports\" click \"Download JSON\", \"Download PDF\" or \"Save to GitHub\". Use \"Run Again\" to go back and rerun the same suite, or \"New Test Suite\" to start from scratch."
+        "detail": "Under \"Download Reports\" click \"Download JSON\", \"Download PDF\" or \"Save to GitHub\". Use \"Run Again\" to go back and rerun the same suite, or \"New Test Suite\" to start from scratch. To run the same tests from a pipeline or on a timer, type a name under \"Run in CI/CD\" and click \"Save as CI suite\"."
       }
     ],
     "results": [
@@ -122,75 +128,84 @@ export const MODULE_DOCS = {
       "Your work is not kept if you refresh or leave the page. The browser warns you first, so download your reports before you go.",
       "The sample request body must be valid JSON for AI generation to work. The built-in library still loads if it is not.",
       "The steps at the top of the page are locked until you complete the earlier ones. Authentication is optional, so a URL alone unlocks test generation.",
-      "The \"Everything\" bundle in the built-in library loads more than 100 tests."
+      "The \"Everything\" bundle in the built-in library loads more than 100 tests.",
+      "The \"Saved APIs\" bar at the top fills in the URL and authentication from an API you saved earlier. Its credentials are encrypted on the server and are not kept in your browser.",
+      "The separate Fuzz page has been merged into this one. Old /fuzz links open this page with only the fuzz category ticked.",
+      "You must be logged in to generate and run tests."
     ]
   },
-  "smoke": {
-    "title": "Smoke Testing",
-    "route": "/smoke",
-    "guideHref": "/guides/smoke-testing/",
-    "summary": "Smoke Testing runs quick health checks against a list of your most important API endpoints. It gives a clear go or no-go verdict before a deploy, based on each endpoint's status code and response time.",
-    "whenToUse": "Use it before or right after every deployment to confirm your critical endpoints are up and responding fast enough.",
+  "graphql": {
+    "title": "API Testing: GraphQL",
+    "area": "API Testing",
+    "tab": "GraphQL",
+    "shortTitle": "GraphQL",
+    "route": "/graphql",
+    "guideHref": "/guides/graphql-api-testing/",
+    "summary": "The GraphQL page of API Testing connects to your GraphQL endpoint, reads its schema, and uses AI to generate and run tests for your queries and mutations. It also measures response times and flags N+1 query problems.",
+    "whenToUse": "Use it when you want broad test coverage of a GraphQL API without writing every query by hand.",
     "before": [
-      "The full URL of each endpoint you want to check",
-      "The status code each endpoint should return (200 by default) and the slowest acceptable response time in milliseconds (2000 by default)",
-      "Any headers the endpoints need, such as an authorization token, written as JSON",
-      "Endpoints that accept requests coming from a web browser, since blocked requests show as \"Network error / CORS\""
+      "Your GraphQL endpoint URL (for example https://api.example.com/graphql)",
+      "Credentials if the API needs them: a bearer token, an API key with its header name, or a username and password",
+      "An endpoint that allows schema introspection, since the schema is discovered automatically that way"
     ],
     "steps": [
       {
-        "title": "Start from a preset (optional)",
-        "detail": "Under \"Quick Presets\" click \"REST API\" to load three working example endpoints, or \"Microservices\" to load five named services with empty URLs for you to fill in."
+        "title": "Enter your endpoint",
+        "detail": "On the \"Configure\" step, type your endpoint into \"GraphQL Endpoint URL\". This field is required."
       },
       {
-        "title": "Add an endpoint",
-        "detail": "In \"Add Endpoint\", fill in \"Endpoint Name\" and \"URL\", which are both required. Choose a \"Method\" (GET, POST, PUT, DELETE or HEAD), then set \"Expected Status\" and \"Max Time (ms)\"."
+        "title": "Choose authentication",
+        "detail": "Pick a saved API from the \"Saved APIs\" bar, or under \"Authentication\" pick \"No Authentication\", \"Bearer Token\", \"API Key\" or \"Basic Auth\". Fill in the fields that appear: \"Bearer Token\", or \"Header Name\" and \"API Key\", or \"Username\" and \"Password\"."
       },
       {
-        "title": "Add headers and mark critical endpoints",
-        "detail": "If the endpoint needs a token, enter it in \"Custom Headers (JSON)\", for example {\"Authorization\": \"Bearer token\"}. Leave the \"Critical endpoint\" box ticked if a failure should block deployment, then click \"Save Endpoint\"."
+        "title": "Discover the schema",
+        "detail": "Click \"Discover Schema\". The button shows \"Discovering Schema...\" while it works, then you move to the \"Generate Tests\" step with counts of \"Queries\", \"Mutations\" and \"Types\"."
       },
       {
-        "title": "Or let AI draft an endpoint",
-        "detail": "In \"AI Generate from Description\", type what you want to check in plain English and click \"Generate\". The form is filled in for you. Review it, correct the URL and click \"Save Endpoint\"."
+        "title": "Explore the schema and pick test types",
+        "detail": "Browse the \"Schema Explorer\" and use \"Search operations...\" to filter it. Under \"Select Test Types\" tick or untick \"Query Tests\", \"Mutation Tests\", \"Nested Queries\", \"Fragment Tests\", \"Error Handling\" and \"Performance Tests\"."
       },
       {
-        "title": "Select which endpoints to run",
-        "detail": "In the \"Endpoints\" list, tick the checkbox beside each endpoint you want to include, or click \"Select all\". Use the pencil icon to edit an endpoint and the bin icon to remove it. Endpoints showing \"No URL set\" cannot be selected."
+        "title": "Generate the tests",
+        "detail": "Click \"Generate AI Tests\" for full coverage. To test only specific operations instead, hover a query or mutation row and click the \"+\" button, then click \"Review Selected\"."
       },
       {
-        "title": "Run the smoke tests",
-        "detail": "Click the green run button, which reads like \"Run 3 of 3 Smoke Tests\" with your own selected and ready counts. While it runs the button shows \"Running Tests\" and a progress bar with a percentage appears."
+        "title": "Add your own queries (optional)",
+        "detail": "On \"Review & Run Tests\", describe a query in plain English under \"Describe your query\" and click \"Generate GraphQL Query\". The result is filled into \"Add Custom Query\", where you can edit it or write your own, then click \"Add Custom Query\"."
       },
       {
-        "title": "Read the verdict and logs",
-        "detail": "The \"Results\" tab opens with the verdict, the numbers and a row per endpoint. Open the \"Logs\" tab for a timestamped line-by-line record of the run."
+        "title": "Run the tests",
+        "detail": "Check \"Test Preview (First 5)\" and click the \"Run All Tests\" button, which shows the number of tests in brackets. The button shows \"Running Tests...\" until the run finishes."
       },
       {
-        "title": "Save or share the run",
-        "detail": "Click \"GitHub\" at the top of the results panel to save the results to a GitHub repository. Open the \"History\" tab to see recent runs and click \"Share\" on one to copy a shareable link."
+        "title": "Review and export the results",
+        "detail": "On \"Test Results\", use \"Download JSON\", \"Download PDF\" or \"Save to GitHub\" to keep a copy. Click \"New Test\" to start again."
       }
     ],
     "results": [
-      "Verdict banner: \"All Tests Passed\" (system is healthy, deploy ready), \"Some Tests Failed\" (non-critical failures, review before deploy) or \"Critical Failure\" (critical endpoints failed, block deploy), with the pass rate percentage on the right.",
-      "Stat boxes: \"Passed\", \"Failed\", \"Total Time\" in seconds and \"Avg Response\" in milliseconds.",
-      "Endpoint rows: each shows the name, response time, method and URL, plus a message such as OK with the time, the expected versus actual status code, a timeout, or \"Network error / CORS\".",
-      "Row colours: green is a pass, amber is a failed non-critical endpoint and red is a failed critical endpoint, which also carries a \"CRIT\" tag.",
-      "\"Logs\" tab: shows every endpoint as it was tested and a final line summarising the run.",
-      "\"History\" tab: your recent smoke runs with passed and failed counts, pass rate and how long ago each ran."
+      "\"Passed\" and \"Failed\" show how many tests succeeded and how many did not.",
+      "\"Avg Response\" is the average response time in milliseconds across the tests.",
+      "\"N+1 Detected\" counts tests where an N+1 query problem was found.",
+      "\"AI-Powered Insights\" lists recommendations based on the run, when available.",
+      "\"Detailed Test Results\" lists every test with its response time and a green tick or red cross. Failed tests show the error message, and affected tests show an \"N+1 Query Detected\" warning.",
+      "\"Recent Runs\" shows your previous runs for this module."
     ],
     "tips": [
-      "An endpoint passes only if it returns the expected status code and responds within its \"Max Time (ms)\". A slow but successful response counts as a failure.",
-      "Only ticked endpoints with a URL are run. After loading a preset or filling in a URL on one of the default endpoints, tick it or click \"Select all\", otherwise the run button stays disabled.",
-      "A critical endpoint failing gives \"Critical Failure\". Failures on non-critical endpoints alone give \"Some Tests Failed\".",
-      "Your endpoint list and latest results are remembered in the same browser, so they are still there when you come back."
+      "Only the first 5 tests are previewed before the run, but \"Run All Tests\" runs every test in the list.",
+      "An AI-generated query is not added to the test list automatically. You still need to click \"Add Custom Query\".",
+      "Tests added with the \"+\" button are simple starter queries. Use \"Generate AI Tests\" when you want full coverage.",
+      "Your endpoint, schema, tests and results are remembered in your browser, but tokens and passwords are not, so re-enter them or use a saved API. Click \"New Test\" at the top to clear the session.",
+      "The \"Saved APIs\" bar at the top fills in the URL and authentication from an API you saved earlier. Its credentials are encrypted on the server and are not kept in your browser."
     ]
   },
   "performance": {
-    "title": "Performance Testing",
+    "title": "Load: Performance",
+    "area": "Load",
+    "tab": "Performance",
+    "shortTitle": "Performance",
     "route": "/performance",
     "guideHref": "/guides/api-load-testing/",
-    "summary": "Performance Testing sends a large number of requests to one API endpoint and measures how fast and how reliably it responds. You choose from six ready-made test types covering response time, load, stress, spike and endurance.",
+    "summary": "The Performance page of Load sends a large number of requests to one API endpoint and measures how fast and how reliably it responds. You choose from six ready-made test types covering response time, load, stress, spike and endurance.",
     "whenToUse": "Use it when you need to know how an endpoint holds up under heavy or sustained traffic before real users hit it.",
     "before": [
       "The full URL of the single endpoint you want to test",
@@ -249,10 +264,13 @@ export const MODULE_DOCS = {
     ]
   },
   "chaos": {
-    "title": "Chaos Testing",
+    "title": "Load: Resilience (simulated)",
+    "area": "Load",
+    "tab": "Resilience (simulated)",
+    "shortTitle": "Resilience (simulated)",
     "route": "/chaos",
     "guideHref": "/guides/api-chaos-testing/",
-    "summary": "Chaos Testing sends a batch of requests to one API endpoint and deliberately injects failures such as timeouts, server errors, slow responses and network drops into a share of them. It then gives you a resilience score and a breakdown of how the run behaved.",
+    "summary": "The Resilience page of Load sends a batch of requests to one API endpoint and deliberately injects failures such as timeouts, server errors, slow responses and network drops into a share of them. It then gives you a resilience score and a breakdown of how the run behaved.",
     "whenToUse": "Use it when you want to see how an endpoint holds up when a portion of its traffic fails or slows down.",
     "before": [
       "The full URL of the endpoint you want to test",
@@ -304,69 +322,18 @@ export const MODULE_DOCS = {
       "Limits shown on the inputs: \"Total Requests\" 1 to 1000, \"Concurrency\" 1 to 50, and the timeout or latency value 100 to 30000 ms.",
       "Injected timeouts, 500 and 503 errors and network failures are simulated by Flasqo, so those requests are not actually sent to your API. Only \"High Latency\" delays a request and then still sends it.",
       "If \"Custom Headers (JSON)\" is not valid JSON, the test still runs with default headers and a warning is written to the \"Logs\" tab.",
-      "Your settings and last results are remembered in the browser, so they are still there when you come back to the page."
-    ]
-  },
-  "fuzz": {
-    "title": "Fuzz Testing",
-    "route": "/fuzz",
-    "guideHref": "/guides/fuzzing/",
-    "summary": "Fuzz Testing uses AI to generate malformed and unexpected inputs based on a sample of your data, sends them to your API endpoint, and reports which ones the API handled correctly and which ones it did not.",
-    "whenToUse": "Use it when you want to find hidden edge-case failures or input-handling weaknesses that normal tests miss.",
-    "before": [
-      "The full URL of the endpoint you want to fuzz",
-      "A small JSON example of the data the endpoint normally accepts",
-      "An endpoint that can be called without authentication, because this page has no auth or header fields"
-    ],
-    "steps": [
-      {
-        "title": "Enter the endpoint",
-        "detail": "On the \"Configuration\" tab, type the URL into \"API Endpoint URL\"."
-      },
-      {
-        "title": "Provide sample data",
-        "detail": "In \"Sample Data Structure (JSON)\", replace the example with a valid JSON sample of what your endpoint expects. The fuzz inputs are built from this structure."
-      },
-      {
-        "title": "Choose how many tests",
-        "detail": "Drag the \"Number of Fuzz Tests\" slider to a value between 10 and 100. The default is 50."
-      },
-      {
-        "title": "Generate the tests",
-        "detail": "Click \"Generate Fuzz Tests\". The button shows \"Generating\" with a progress bar, and when it finishes the page switches to the \"Generated\" tab automatically."
-      },
-      {
-        "title": "Review the generated tests",
-        "detail": "On the \"Generated\" tab each test shows its method, description, endpoint path and expected status. Click \"View Payload\" on a test to see the exact data that will be sent."
-      },
-      {
-        "title": "Run the tests",
-        "detail": "Click \"Run Fuzz Tests\" at the top of the \"Generated\" tab. The button shows \"Running\" with a progress bar, and the page switches to the \"Results\" tab when the run is complete."
-      },
-      {
-        "title": "Check history and share",
-        "detail": "Open the \"History\" tab to see your recent fuzz runs with pass and fail counts. Click \"Share\" on a run to copy a share link, or \"Refresh\" to reload the list."
-      }
-    ],
-    "results": [
-      "Four summary cards show \"Total Tests\", \"Passed\", \"Failed\" and \"Pass Rate\". The same four numbers also appear under the page heading.",
-      "A green banner reading \"API is robust\" with no fuzz failures detected means every injected payload was handled correctly.",
-      "A red banner showing how many tests failed means the API may be vulnerable to those specific inputs, and you should review them below.",
-      "\"Test Breakdown\" lists every test with its name, details and a PASS or FAIL badge.",
-      "The log panel at the bottom of the \"Results\" tab shows timestamped messages for generation and execution, including any errors."
-    ],
-    "tips": [
-      "The sample data must be valid JSON. If it is not, nothing is generated and an error line appears in the log panel on the \"Results\" tab.",
-      "The number in the \"Results\" tab label counts log entries, not test results.",
-      "\"Run Fuzz Tests\" only appears after tests have been generated, so always generate first.",
-      "Tests are sent without any authentication and each request is given a 10 second timeout."
+      "Your settings and last results are remembered in the browser, so they are still there when you come back to the page.",
+      "The failures are simulated on the client side. Nothing is injected into your API or its infrastructure."
     ]
   },
   "regression": {
-    "title": "Regression Testing",
+    "title": "Changes: Baselines",
+    "area": "Changes",
+    "tab": "Baselines",
+    "shortTitle": "Baselines",
     "route": "/regression",
     "guideHref": "/guides/regression-testing/",
-    "summary": "Regression Testing captures a snapshot of an API response as a baseline, then re-runs the same request whenever you like and tells you whether the status, response body or response time has changed.",
+    "summary": "The Baselines page of Changes captures a snapshot of an API response as a baseline, then re-runs the same request whenever you like and tells you whether the status, response body or response time has changed.",
     "whenToUse": "Use it after a deployment or code change to confirm an endpoint still behaves the way it did before.",
     "before": [
       "The full URL of the endpoint to capture",
@@ -423,10 +390,13 @@ export const MODULE_DOCS = {
     ]
   },
   "contract": {
-    "title": "Contract Testing",
+    "title": "Changes: Contracts",
+    "area": "Changes",
+    "tab": "Contracts",
+    "shortTitle": "Contracts",
     "route": "/contract",
     "guideHref": "/guides/api-contract-testing/",
-    "summary": "Contract Testing lets you write down what a consumer app expects from an API (the request, the expected status and the shape of the response), then checks a live API against that contract.",
+    "summary": "The Contracts page of Changes lets you write down what a consumer app expects from an API (the request, the expected status and the shape of the response), then checks a live API against that contract.",
     "whenToUse": "Use it when one team or app depends on another service's API and you want to catch breaking changes to its response format.",
     "before": [
       "Names for the consumer (your app) and the provider (the API service)",
@@ -483,71 +453,14 @@ export const MODULE_DOCS = {
       "In the contracts list, a green tick or red cross next to the version shows whether that contract's most recent verification passed."
     ]
   },
-  "graphql": {
-    "title": "GraphQL API Testing",
-    "route": "/graphql",
-    "guideHref": "/guides/graphql-api-testing/",
-    "summary": "GraphQL API Testing connects to your GraphQL endpoint, reads its schema, and uses AI to generate and run tests for your queries and mutations. It also measures response times and flags N+1 query problems.",
-    "whenToUse": "Use it when you want broad test coverage of a GraphQL API without writing every query by hand.",
-    "before": [
-      "Your GraphQL endpoint URL (for example https://api.example.com/graphql)",
-      "Credentials if the API needs them: a bearer token, an API key with its header name, or a username and password",
-      "An endpoint that allows schema introspection, since the schema is discovered automatically that way"
-    ],
-    "steps": [
-      {
-        "title": "Enter your endpoint",
-        "detail": "On the \"Configure\" step, type your endpoint into \"GraphQL Endpoint URL\". This field is required."
-      },
-      {
-        "title": "Choose authentication",
-        "detail": "Under \"Authentication\" pick \"No Authentication\", \"Bearer Token\", \"API Key\" or \"Basic Auth\". Fill in the fields that appear: \"Bearer Token\", or \"Header Name\" and \"API Key\", or \"Username\" and \"Password\"."
-      },
-      {
-        "title": "Discover the schema",
-        "detail": "Click \"Discover Schema\". The button shows \"Discovering Schema...\" while it works, then you move to the \"Generate Tests\" step with counts of \"Queries\", \"Mutations\" and \"Types\"."
-      },
-      {
-        "title": "Explore the schema and pick test types",
-        "detail": "Browse the \"Schema Explorer\" and use \"Search operations...\" to filter it. Under \"Select Test Types\" tick or untick \"Query Tests\", \"Mutation Tests\", \"Nested Queries\", \"Fragment Tests\", \"Error Handling\" and \"Performance Tests\"."
-      },
-      {
-        "title": "Generate the tests",
-        "detail": "Click \"Generate AI Tests\" for full coverage. To test only specific operations instead, hover a query or mutation row and click the \"+\" button, then click \"Review Selected\"."
-      },
-      {
-        "title": "Add your own queries (optional)",
-        "detail": "On \"Review & Run Tests\", describe a query in plain English under \"Describe your query\" and click \"Generate GraphQL Query\". The result is filled into \"Add Custom Query\", where you can edit it or write your own, then click \"Add Custom Query\"."
-      },
-      {
-        "title": "Run the tests",
-        "detail": "Check \"Test Preview (First 5)\" and click the \"Run All Tests\" button, which shows the number of tests in brackets. The button shows \"Running Tests...\" until the run finishes."
-      },
-      {
-        "title": "Review and export the results",
-        "detail": "On \"Test Results\", use \"Download JSON\", \"Download PDF\" or \"Save to GitHub\" to keep a copy. Click \"New Test\" to start again."
-      }
-    ],
-    "results": [
-      "\"Passed\" and \"Failed\" show how many tests succeeded and how many did not.",
-      "\"Avg Response\" is the average response time in milliseconds across the tests.",
-      "\"N+1 Detected\" counts tests where an N+1 query problem was found.",
-      "\"AI-Powered Insights\" lists recommendations based on the run, when available.",
-      "\"Detailed Test Results\" lists every test with its response time and a green tick or red cross. Failed tests show the error message, and affected tests show an \"N+1 Query Detected\" warning.",
-      "\"Recent Runs\" shows your previous runs for this module."
-    ],
-    "tips": [
-      "Only the first 5 tests are previewed before the run, but \"Run All Tests\" runs every test in the list.",
-      "An AI-generated query is not added to the test list automatically. You still need to click \"Add Custom Query\".",
-      "Your endpoint, schema, tests and results are remembered in your browser, so you can come back to the page. Click \"New Test\" at the top to clear the session.",
-      "Tests added with the \"+\" button are simple starter queries. Use \"Generate AI Tests\" when you want full coverage."
-    ]
-  },
   "auto-discovery": {
-    "title": "Auto-Discovery",
+    "title": "Scan: Discover",
+    "area": "Scan",
+    "tab": "Discover",
+    "shortTitle": "Discover",
     "route": "/auto-discovery",
     "guideHref": "/guides/auto-discovery/",
-    "summary": "Auto-Discovery finds the endpoints of an API from just a URL, scores its security headers, and generates ready-to-run tests. No setup is needed beyond the URL.",
+    "summary": "The Discover page of Scan finds the endpoints of an API from just a URL, scores its security headers, and generates ready-to-run tests. No setup is needed beyond the URL.",
     "whenToUse": "Use it when you have an API but no list of its endpoints, or you want a quick first look at what it exposes and how secure it is.",
     "before": [
       "The API base URL, or a direct link to its OpenAPI/Swagger spec file",
@@ -560,7 +473,7 @@ export const MODULE_DOCS = {
       },
       {
         "title": "Add authentication (optional)",
-        "detail": "Click \"Auth\" and choose an \"Auth Type\": \"None\", \"Bearer Token\", \"API Key\" or \"Basic Auth\". Fill in the fields that appear, such as \"Bearer Token\", \"Header Name\" and \"API Key\", or \"Username\" and \"Password\"."
+        "detail": "Pick a saved API from the \"Saved APIs\" bar, or click \"Auth\" and choose an \"Auth Type\": \"None\", \"Bearer Token\", \"API Key\" or \"Basic Auth\". Fill in the fields that appear, such as \"Bearer Token\", \"Header Name\" and \"API Key\", or \"Username\" and \"Password\"."
       },
       {
         "title": "Start discovery",
@@ -580,7 +493,7 @@ export const MODULE_DOCS = {
       },
       {
         "title": "Export or continue in another module",
-        "detail": "Click \"Export\" to download everything as a JSON file. Use \"Open in Functional Testing\" or \"Open in Smoke Testing\" to carry the discovered endpoints into those modules, or \"New Discovery\" to start over."
+        "detail": "Click \"Export\" to download everything as a JSON file. Use \"Open in Functional Testing\" to carry the endpoints into API Testing, or \"Run health checks\" to carry them, with their authentication, into the Health checks tab, or \"New Discovery\" to start over."
       }
     ],
     "results": [
@@ -596,11 +509,79 @@ export const MODULE_DOCS = {
       "If you see \"No Endpoints Discovered\", the API may not publish a spec, the URL may be the wrong type, or the server may be blocking the probe paths. The page offers working example URLs you can click to try.",
       "To use a raw spec file, paste the direct URL ending in .json or .yaml.",
       "\"Run Selected\" stays disabled until at least one test is ticked.",
-      "Your last discovery is remembered in your browser, so results are still there when you come back."
+      "Your last discovery is remembered in your browser, so results are still there when you come back.",
+      "Only public addresses can be scanned. Private, local and internal addresses are refused.",
+      "Tokens and API keys you type are not remembered by the browser. Use a saved API to avoid re-entering them."
+    ]
+  },
+  "smoke": {
+    "title": "Scan: Health checks",
+    "area": "Scan",
+    "tab": "Health checks",
+    "shortTitle": "Health checks",
+    "route": "/smoke",
+    "guideHref": "/guides/smoke-testing/",
+    "summary": "Health checks run quick checks against a list of your most important API endpoints. They give a clear go or no-go verdict before a deploy, based on each endpoint's status code and response time.",
+    "whenToUse": "Use it before or right after every deployment to confirm your critical endpoints are up and responding fast enough.",
+    "before": [
+      "The full URL of each endpoint you want to check",
+      "The status code each endpoint should return (200 by default) and the slowest acceptable response time in milliseconds (2000 by default)",
+      "Any headers the endpoints need, such as an authorization token, written as JSON",
+      "Endpoints that are reachable from the public internet. The checks are sent from Flasqo's servers, not from your browser, so browser restrictions (CORS) on your API do not cause false failures"
+    ],
+    "steps": [
+      {
+        "title": "Start from a preset (optional)",
+        "detail": "Under \"Quick Presets\" click \"REST API\" to load three working example endpoints, or \"Microservices\" to load five named services with empty URLs for you to fill in."
+      },
+      {
+        "title": "Add an endpoint",
+        "detail": "In \"Add Endpoint\", fill in \"Endpoint Name\" and \"URL\", which are both required. Choose a \"Method\" (GET, POST, PUT, DELETE or HEAD), then set \"Expected Status\" and \"Max Time (ms)\"."
+      },
+      {
+        "title": "Add headers and mark critical endpoints",
+        "detail": "If the endpoint needs a token, enter it in \"Custom Headers (JSON)\", for example {\"Authorization\": \"Bearer token\"}. Leave the \"Critical endpoint\" box ticked if a failure should block deployment, then click \"Save Endpoint\"."
+      },
+      {
+        "title": "Or let AI draft an endpoint",
+        "detail": "In \"AI Generate from Description\", type what you want to check in plain English and click \"Generate\". The form is filled in for you. Review it, correct the URL and click \"Save Endpoint\"."
+      },
+      {
+        "title": "Select which endpoints to run",
+        "detail": "In the \"Endpoints\" list, tick the checkbox beside each endpoint you want to include, or click \"Select all\". Use the pencil icon to edit an endpoint and the bin icon to remove it. Endpoints showing \"No URL set\" cannot be selected."
+      },
+      {
+        "title": "Run the health checks",
+        "detail": "Click the green run button, which reads like \"Run 3 of 3 health checks\" with your own selected and ready counts. While it runs the button shows \"Running Tests\" and a progress bar with a percentage appears."
+      },
+      {
+        "title": "Read the verdict and logs",
+        "detail": "The \"Results\" tab opens with the verdict, the numbers and a row per endpoint. Open the \"Logs\" tab for a timestamped line-by-line record of the run."
+      },
+      {
+        "title": "Save or share the run",
+        "detail": "Click \"GitHub\" at the top of the results panel to save the results to a GitHub repository. Open the \"History\" tab to see recent runs and click \"Share\" on one to copy a shareable link."
+      }
+    ],
+    "results": [
+      "Verdict banner: \"All Tests Passed\" (system is healthy, deploy ready), \"Some Tests Failed\" (non-critical failures, review before deploy) or \"Critical Failure\" (critical endpoints failed, block deploy), with the pass rate percentage on the right.",
+      "Stat boxes: \"Passed\", \"Failed\", \"Total Time\" in seconds and \"Avg Response\" in milliseconds.",
+      "Endpoint rows: each shows the name, response time, method and URL, plus a message such as OK with the time, the expected versus actual status code, or a timeout.",
+      "Row colours: green is a pass, amber is a failed non-critical endpoint and red is a failed critical endpoint, which also carries a \"CRIT\" tag.",
+      "\"Logs\" tab: shows every endpoint as it was tested and a final line summarising the run.",
+      "\"History\" tab: your recent health-check runs with passed and failed counts, pass rate and how long ago each ran."
+    ],
+    "tips": [
+      "An endpoint passes only if it returns the expected status code and responds within its \"Max Time (ms)\". A slow but successful response counts as a failure.",
+      "Only ticked endpoints with a URL are run. After loading a preset or filling in a URL on one of the default endpoints, tick it or click \"Select all\", otherwise the run button stays disabled.",
+      "A critical endpoint failing gives \"Critical Failure\". Failures on non-critical endpoints alone give \"Some Tests Failed\".",
+      "Endpoints handed over from the Discover tab arrive with their authentication, which is kept for that visit only. Save the API in the \"Saved APIs\" bar to reuse it.",
+      "Your endpoint list and latest results are remembered in the same browser, so they are still there when you come back."
     ]
   },
   "vibe-testing": {
     "title": "Vibe Testing",
+    "area": "Vibe Testing",
     "route": "/vibe-testing",
     "guideHref": "/guides/vibe-testing/",
     "summary": "Vibe Testing uses AI to explore your app and write test scenarios for you, starting from a website URL, a screenshot, a ZIP of source code or an Android APK. It can also compare screenshots of a page over time to catch visual changes.",
@@ -664,11 +645,80 @@ export const MODULE_DOCS = {
       "If a run fails you see \"Analysis failed\" with the reason, and a \"Try again\" link."
     ]
   },
+  "flow-builder": {
+    "title": "Flows: Canvas",
+    "area": "Flows",
+    "tab": "Canvas",
+    "shortTitle": "Canvas",
+    "route": "/flow-builder",
+    "guideHref": "/guides/flow-builder/",
+    "summary": "The Canvas page of Flows lets you build a multi-step API test by dragging request boxes onto a canvas and connecting them, so values from one response (such as a login token) can be passed into later requests. Run the whole chain in one click and see which steps passed or failed.",
+    "whenToUse": "Use it when you need to test a sequence of API calls that depend on each other, such as log in, create a record, then fetch it.",
+    "before": [
+      "The base URL of your API, for example https://api.example.com",
+      "Credentials if the API needs them: a bearer token, a username and password, or an API key with its header name",
+      "The path, method and expected status code of each request in the flow",
+      "For POST, PUT or PATCH requests, a sample request body in JSON",
+      "The location in each response of any value you want to reuse later, written as a JSON path such as $.data.token"
+    ],
+    "steps": [
+      {
+        "title": "Enter the base URL and auth",
+        "detail": "Type your API address in the \"Base URL\" box in the toolbar. Pick a saved API from the \"Saved APIs\" bar, or in the left panel under \"Auth\" pick \"None\", \"Bearer\", \"Basic\" or \"API Key\" and fill in the fields that appear: a token, a username and password, or a header name and API key value."
+      },
+      {
+        "title": "Drag request nodes onto the canvas",
+        "detail": "Under \"Nodes\" in the left panel, drag the \"Request\" block onto the canvas. Each drop creates a node called \"New Request\" set to GET with an expected status of 200."
+      },
+      {
+        "title": "Configure each request",
+        "detail": "Click a node to open it in the \"Inspector\" tab on the right, then fill in \"Label\", \"Method\" (GET, POST, PUT, PATCH or DELETE), \"Endpoint\" and \"Expected Status\". For POST, PUT and PATCH a \"Request Body (JSON)\" box appears, and \"Headers (JSON)\" lets you add custom headers for that request."
+      },
+      {
+        "title": "Extract values to reuse",
+        "detail": "Under \"Variable Extractions\" click \"Add\", then give the variable a name and the JSON path to read from the response, such as $.data.token. Use the variable in later nodes by writing its name in double curly braces, for example {{token}}, in the endpoint, body or headers."
+      },
+      {
+        "title": "Connect the nodes in order",
+        "detail": "Drag from the dot on the right edge of one node to the dot on the left edge of the next to chain the requests. Use \"Delete Node\" in the Inspector to remove a request you no longer need."
+      },
+      {
+        "title": "Run the flow",
+        "detail": "Click \"Run Flow\" in the toolbar. The button changes to \"Running\" and the nodes pulse while they run, then each node gets a green tick or a red cross and the right panel switches to the \"Results\" tab."
+      },
+      {
+        "title": "Save or reopen the flow",
+        "detail": "Click \"Save\", enter a \"Flow Name\" and an optional \"Description\", then click \"Save\" (it reads \"Update\" once the flow has been saved before). Click \"Flows\" to open the \"Saved Flows\" list, load or delete a saved flow, or start over with a new blank flow."
+      },
+      {
+        "title": "Share the flow",
+        "detail": "After saving, a \"Share\" button appears in the toolbar. Set the \"Custom URL\" ending, click \"Generate Link\", then click \"Copy\" to copy the \"Shareable Link\"."
+      }
+    ],
+    "results": [
+      "The \"Results\" tab label shows a passed/total badge, green when nothing failed and red otherwise.",
+      "The \"Summary\" card shows an overall \"PASS\" or \"FAIL\" plus \"Total\", \"Passed\" and \"Failed\" counts. The flow is a PASS only when zero steps failed.",
+      "Below the summary there is one card per step with its PASS or FAIL status, the step name and a details line. Click a card to jump to that node in the Inspector.",
+      "Any values a step extracted are shown as small name=value tags on its card, shortened to the first 20 characters.",
+      "On the canvas, each node shows a green tick or red cross and its details line, so you can see where the chain broke."
+    ],
+    "tips": [
+      "\"Run Flow\" needs a Base URL and at least one node on the canvas, otherwise you get a prompt asking for them.",
+      "The body and headers boxes only accept valid JSON. Your edit is applied only once the text is valid JSON.",
+      "You must save a flow before you can share it. The custom link ending allows letters, numbers, hyphens and underscores only, up to 60 characters.",
+      "People with the share link can view the flow diagram and fork a copy to their own workspace. The link works until you delete the flow, and your credentials and base URL are not shown publicly.",
+      "Each run is recorded in Test History.",
+      "A copy forked from a share link does not include the owner's credentials."
+    ]
+  },
   "integration": {
-    "title": "Integration Testing",
+    "title": "Flows: Multi-service",
+    "area": "Flows",
+    "tab": "Multi-service",
+    "shortTitle": "Multi-service",
     "route": "/integration",
     "guideHref": "/guides/integration-testing/",
-    "summary": "Integration Testing runs a chain of API calls across one or more services in order, passing values from one step into the next. It checks that your services work together as a complete flow.",
+    "summary": "The Multi-service page of Flows runs a chain of API calls across one or more services in order, passing values from one step into the next. It checks that your services work together as a complete flow.",
     "whenToUse": "Use it when a real user journey spans several calls or services, for example logging in and then using the returned token in later requests.",
     "before": [
       "The base URL of each service you want to test",
@@ -679,7 +729,7 @@ export const MODULE_DOCS = {
     "steps": [
       {
         "title": "Add your services",
-        "detail": "In \"Service Registry\" click \"Add Service\". Fill in the service name and base URL (both required), choose \"No Auth\", \"Bearer Token\", \"API Key\" or \"Basic Auth\", enter the matching credentials, then click \"Save Service\". Repeat for each service."
+        "detail": "In \"Service Registry\" click \"Add Service\". Fill in the service name and base URL (both required), choose \"No Auth\", \"Bearer Token\", \"API Key\" or \"Basic Auth\" and enter the matching credentials (or pick a saved API from the \"Saved APIs\" bar), then click \"Save Service\". Repeat for each service."
       },
       {
         "title": "Add the first step",
@@ -722,72 +772,64 @@ export const MODULE_DOCS = {
       "A step is only saved if it has a name and a selected service.",
       "Deleting a service also removes every step that uses it.",
       "A request body that is not valid JSON is not sent, so check your JSON before saving the step.",
-      "Saved scenarios can be reopened with \"Load\", or browsed with \"View All\"."
+      "Saved scenarios can be reopened with \"Load\", or browsed with \"View All\".",
+      "Each run is recorded in Test History."
     ]
   },
-  "flow-builder": {
-    "title": "Visual Flow Builder",
-    "route": "/flow-builder",
-    "guideHref": "/guides/flow-builder/",
-    "summary": "Build a multi-step API test by dragging request boxes onto a canvas and connecting them, so values from one response (such as a login token) can be passed into later requests. Run the whole chain in one click and see which steps passed or failed.",
-    "whenToUse": "Use it when you need to test a sequence of API calls that depend on each other, such as log in, create a record, then fetch it.",
+  "release": {
+    "title": "Release: Overview",
+    "area": "Release",
+    "tab": "Overview",
+    "shortTitle": "Overview",
+    "route": "/release",
+    "summary": "The Release Overview answers one question for each API you have tested: can it ship? It gives a single verdict with its reasons, built from your Test History, Production Gate runs, Shield findings and CI runs.",
+    "whenToUse": "Use it before a release, to see in one place what has passed, what is failing and what has not been tested.",
     "before": [
-      "The base URL of your API, for example https://api.example.com",
-      "Credentials if the API needs them: a bearer token, a username and password, or an API key with its header name",
-      "The path, method and expected status code of each request in the flow",
-      "For POST, PUT or PATCH requests, a sample request body in JSON",
-      "The location in each response of any value you want to reuse later, written as a JSON path such as $.data.token"
+      "At least one run against the API in any module. With nothing run, the page says so and offers \"Start with a scan\" and \"Go to API Testing\"",
+      "Nothing else: this page is read-only and never contacts your API"
     ],
     "steps": [
       {
-        "title": "Enter the base URL and auth",
-        "detail": "Type your API address in the \"Base URL\" box in the toolbar. In the left panel under \"Auth\", pick \"None\", \"Bearer\", \"Basic\" or \"API Key\" and fill in the fields that appear: a token, a username and password, or a header name and API key value."
+        "title": "Open the Overview",
+        "detail": "Open Release from the hub. The \"Overview\" tab is the first tab in the row."
       },
       {
-        "title": "Drag request nodes onto the canvas",
-        "detail": "Under \"Nodes\" in the left panel, drag the \"Request\" block onto the canvas. Each drop creates a node called \"New Request\" set to GET with an expected status of 200."
+        "title": "Choose the API",
+        "detail": "Pick the API to judge in the \"API\" dropdown. It lists the APIs you have tested. The verdict is built from your last 90 days of runs."
       },
       {
-        "title": "Configure each request",
-        "detail": "Click a node to open it in the \"Inspector\" tab on the right, then fill in \"Label\", \"Method\" (GET, POST, PUT, PATCH or DELETE), \"Endpoint\" and \"Expected Status\". For POST, PUT and PATCH a \"Request Body (JSON)\" box appears, and \"Headers (JSON)\" lets you add custom headers for that request."
+        "title": "Read the verdict",
+        "detail": "The banner at the top shows one of four verdicts: \"Ready on everything that was tested\", \"Needs attention before shipping\", \"Do not ship yet\" or \"Nothing has been run against this API yet\". The reasons are listed underneath."
       },
       {
-        "title": "Extract values to reuse",
-        "detail": "Under \"Variable Extractions\" click \"Add\", then give the variable a name and the JSON path to read from the response, such as $.data.token. Use the variable in later nodes by writing its name in double curly braces, for example {{token}}, in the endpoint, body or headers."
+        "title": "Check each test area",
+        "detail": "Under \"Test areas\", each area shows \"Passing\", \"Failing\" or \"Not tested\", with its latest runs, how many checks passed and how long ago. An \"Out of date\" tag marks results that are old."
       },
       {
-        "title": "Connect the nodes in order",
-        "detail": "Drag from the dot on the right edge of one node to the dot on the left edge of the next to chain the requests. Use \"Delete Node\" in the Inspector to remove a request you no longer need."
+        "title": "Fill the gaps",
+        "detail": "Click \"Run it\" on an area that is not tested, or \"Open\" on one that is, to go to that module with the API already chosen."
       },
       {
-        "title": "Run the flow",
-        "detail": "Click \"Run Flow\" in the toolbar. The button changes to \"Running\" and the nodes pulse while they run, then each node gets a green tick or a red cross and the right panel switches to the \"Results\" tab."
-      },
-      {
-        "title": "Save or reopen the flow",
-        "detail": "Click \"Save\", enter a \"Flow Name\" and an optional \"Description\", then click \"Save\" (it reads \"Update\" once the flow has been saved before). Click \"Flows\" to open the \"Saved Flows\" list, load or delete a saved flow, or start over with a new blank flow."
-      },
-      {
-        "title": "Share the flow",
-        "detail": "After saving, a \"Share\" button appears in the toolbar. Set the \"Custom URL\" ending, click \"Generate Link\", then click \"Copy\" to copy the \"Shareable Link\"."
+        "title": "Check the gate and pipeline",
+        "detail": "The \"Production Gate\" and \"CI/CD pipeline\" cards show the last gate decision and the last pipeline run. Click \"Run the gate\" or \"Run the gate again\" to refresh the gate decision."
       }
     ],
     "results": [
-      "The \"Results\" tab label shows a passed/total badge, green when nothing failed and red otherwise.",
-      "The \"Summary\" card shows an overall \"PASS\" or \"FAIL\" plus \"Total\", \"Passed\" and \"Failed\" counts. The flow is a PASS only when zero steps failed.",
-      "Below the summary there is one card per step with its PASS or FAIL status, the step name and a details line. Click a card to jump to that node in the Inspector.",
-      "Any values a step extracted are shown as small name=value tags on its card, shortened to the first 20 characters.",
-      "On the canvas, each node shows a green tick or red cross and its details line, so you can see where the chain broke."
+      "A green verdict means everything that was tested is passing. It does not cover areas marked \"Not tested\".",
+      "Open Shield findings or a \"DO NOT DEPLOY\" gate decision block a release and give \"Do not ship yet\".",
+      "Failing or out-of-date results give \"Needs attention before shipping\".",
+      "Each line under an area shows the run, how many checks passed and when it ran."
     ],
     "tips": [
-      "\"Run Flow\" needs a Base URL and at least one node on the canvas, otherwise you get a prompt asking for them.",
-      "The body and headers boxes only accept valid JSON. Your edit is applied only once the text is valid JSON.",
-      "You must save a flow before you can share it. The custom link ending allows letters, numbers, hyphens and underscores only, up to 60 characters.",
-      "People with the share link can view the flow diagram and fork a copy to their own workspace. The link works until you delete the flow, and your credentials and base URL are not shown publicly."
+      "Nothing is run from this page. To change the verdict, run the relevant module and come back.",
+      "You can also get here from the command bar (Ctrl+K) by typing a question such as \"can I ship api.example.com?\"."
     ]
   },
   "prod-gate": {
-    "title": "Production Gate",
+    "title": "Release: Production Gate",
+    "area": "Release",
+    "tab": "Production Gate",
+    "shortTitle": "Production Gate",
     "route": "/prod-gate",
     "guideHref": "/guides/production-gate/",
     "summary": "Production Gate runs a set of readiness checks against your API (health, security, load, functional, rate limiting and data integrity) and turns them into one score out of 100 with a clear deploy decision.",
@@ -801,7 +843,7 @@ export const MODULE_DOCS = {
     "steps": [
       {
         "title": "Enter the environment details",
-        "detail": "On the \"Run Gate\" tab, under \"Environment Config\", fill in \"Base URL\" (required) and, if you like, \"Profile Name (optional)\". To reuse an earlier setup, open \"Saved Profiles\" and click \"Load\"."
+        "detail": "On the \"Run Gate\" tab, under \"Environment Config\", pick a saved API from the \"Saved APIs\" bar or fill in \"Base URL\" (required) and, if you like, \"Profile Name (optional)\". To reuse an earlier setup, open \"Saved Profiles\" and click \"Load\"."
       },
       {
         "title": "Set authentication and headers",
@@ -845,17 +887,72 @@ export const MODULE_DOCS = {
       "Suite weights in the overall score: Security Probe 30%, Health & Availability 25%, Load Simulation 20%, Functional Check 15%, Rate Limit Validation 7%, Data Integrity 3%.",
       "\"Health & Availability\" is required and cannot be switched off.",
       "A single critical finding forces \"DO NOT DEPLOY\" even if the score is high.",
-      "\"Stop\" takes effect between suites, so the suite that is currently running finishes first."
+      "\"Stop\" takes effect between suites, so the suite that is currently running finishes first.",
+      "Each gate run is recorded in Test History and feeds the verdict on the Release Overview tab."
+    ]
+  },
+  "schedules": {
+    "title": "Release: Schedules",
+    "area": "Release",
+    "tab": "Schedules",
+    "shortTitle": "Schedules",
+    "route": "/schedules",
+    "summary": "Schedules re-run your saved test suites automatically every hour, day or week. Each run is compared test by test with the previous one, so you see what newly failed and what got fixed.",
+    "whenToUse": "Use it to keep watching an API after release without running the tests by hand.",
+    "before": [
+      "At least one saved test suite. Save one from API Testing with \"Save as CI suite\"",
+      "An API reachable from the public internet, because scheduled runs are sent from Flasqo's servers"
+    ],
+    "steps": [
+      {
+        "title": "Open Schedules",
+        "detail": "Open Release from the hub and click the \"Schedules\" tab."
+      },
+      {
+        "title": "Schedule a suite",
+        "detail": "Under \"Schedule a suite\", choose the suite and how often it should run (hourly, daily or weekly), then click \"Add schedule\"."
+      },
+      {
+        "title": "Run it once now (optional)",
+        "detail": "Click \"Run now\" on the schedule to run it immediately instead of waiting. Otherwise the first run happens one interval after you add the schedule."
+      },
+      {
+        "title": "Read what changed",
+        "detail": "After a run, the card shows \"Passing\", \"Failing\" or \"Could not run\", and under \"What changed since the previous run\" it lists \"Newly failing\", \"Fixed\", \"Added tests\" and \"Removed tests\"."
+      },
+      {
+        "title": "Raise a ticket for a failure",
+        "detail": "Click \"Ticket\" on a schedule whose last run failed to create a GitHub or Jira issue from it."
+      },
+      {
+        "title": "Pause, change or delete",
+        "detail": "Use the interval dropdown to change how often it runs, \"Pause\" and \"Resume\" to stop and restart it, and the delete button to remove it. Past runs stay in Test History."
+      }
+    ],
+    "results": [
+      "\"Passing\" means every test in the last run passed, \"Failing\" means at least one failed, and \"Could not run\" means the run itself did not complete.",
+      "The first recorded run has nothing to compare with. The next run is compared with it.",
+      "\"Nothing changed\" can still mean tests are failing: the card says how many are still failing.",
+      "Each card shows when the next run is due, or \"paused\".",
+      "Every scheduled run is also listed in Test History."
+    ],
+    "tips": [
+      "Each suite can have one schedule, and an account can have up to 10 schedules.",
+      "If the suite behind a schedule is deleted, the schedule is switched off.",
+      "Schedules are checked about once a minute, so a run can start up to a minute after its due time."
     ]
   },
   "ci-trigger": {
-    "title": "CI/CD Trigger",
+    "title": "Release: CI/CD",
+    "area": "Release",
+    "tab": "CI/CD",
+    "shortTitle": "CI/CD",
     "route": "/ci-trigger",
     "guideHref": "/guides/ci-cd-api-testing/",
     "summary": "CI/CD Trigger lets your pipeline run a saved Flasqo test suite on every push and block the deploy if any test fails. You create an API key, paste a ready-made snippet into your pipeline, and review the runs here.",
     "whenToUse": "Use it when you want your API tests to run automatically as part of GitHub Actions, GitLab CI, Jenkins or any system that can run curl.",
     "before": [
-      "At least one saved test suite in Flasqo, so you can pick it in the snippet",
+      "At least one saved test suite, so you can pick it in the snippet. Save one from API Testing with \"Save as CI suite\"",
       "Access to your pipeline configuration and its secrets settings",
       "A name for the key that tells you where it is used, for example \"Production CI\""
     ],
@@ -905,6 +1002,7 @@ export const MODULE_DOCS = {
   },
   "shield": {
     "title": "Flasqo Shield",
+    "area": "Flasqo Shield",
     "shortTitle": "Shield",
     "route": "/shield",
     "guideHref": "/guides/api-security-testing/",
@@ -957,17 +1055,139 @@ export const MODULE_DOCS = {
       "Coloured pills count findings by severity: Critical, High, Medium, Low and Info. A green message appears when a scan found nothing.",
       "Each finding card shows a title, a severity, a description, the evidence (the request made and the response status that proves it), a \"Fix:\" line with remediation advice, and the OWASP category.",
       "Authorization findings also show the affected endpoint and which account owned the object versus which account was able to reach it.",
-      "If nothing has been run yet, the Report step says \"No scan yet\" and points you back to the Run step."
+      "If nothing has been run yet, the Report step says \"No scan yet\" and points you back to the Run step.",
+      "The \"Full security report\" panel combines the scans you have run into one report. Share and export options are on that report's own page."
     ],
     "tips": [
       "Staging only: the resource-consumption, SSRF, third-party consumption, money-flow (race, amount, idempotency) and mass-assignment scans cannot be run when the environment is set to production.",
       "Destructive consent: the mass-assignment scan and the write/delete part of the authorization scan need \"Allow destructive tests\". The function-level scan needs it only for operations that are not GET or HEAD.",
       "Safe anywhere: the configuration, authentication and inventory scans are read-only. Money-flow tests carry out real, irreversible transactions, and SSRF and third-party consumption tests make your API send real outbound requests.",
       "Changing the Base URL clears the ownership check, so you must verify again. Every scan except the configuration scan requires verified ownership.",
-      "Account secrets stay in the browser tab and are not saved to local storage. Saving a scan stores the target and accounts with secrets encrypted on the server."
+      "Account secrets stay in the browser tab and are not saved to local storage. Saving a scan stores the target and accounts with secrets encrypted on the server.",
+      "Shield scans also appear in Test History."
+    ]
+  },
+  "shared-tools": {
+    "title": "Saved APIs, command bar and tickets",
+    "area": "Across Flasqo",
+    "shortTitle": "the hub",
+    "route": "/",
+    "summary": "Three tools work across every module: saved APIs (store a URL and its credentials once), the command bar (jump anywhere or type what you want), and tickets (turn a failing run into a GitHub or Jira issue).",
+    "whenToUse": "Use them to stop re-entering credentials, to move around faster, and to hand failures to your team.",
+    "before": [
+      "For tickets: a GitHub account, or a Jira site with your account email, an API token and a project key"
+    ],
+    "steps": [
+      {
+        "title": "Save an API once",
+        "detail": "On a module with the \"Saved APIs\" bar, enter the URL and authentication as usual, click \"Save this API\", give it a name such as \"Orders API (staging)\" and click \"Save\"."
+      },
+      {
+        "title": "Reuse a saved API",
+        "detail": "In any module, open the \"Saved APIs\" dropdown and pick one. The URL and authentication are filled in. Click \"Enter credentials manually\" to stop using it."
+      },
+      {
+        "title": "Open the command bar",
+        "detail": "Press Ctrl+K (Cmd+K on a Mac) on any page. Start typing a place such as \"Schedules\" or \"Shield\", use the arrow keys to choose, and press Enter to go there."
+      },
+      {
+        "title": "Type what you want",
+        "detail": "In the command bar you can also type a sentence, for example \"run the checkout suite\" or \"can I ship api.example.com?\", and press Enter. Anything that runs or schedules something shows what it is about to do and waits for you to click \"Confirm\"."
+      },
+      {
+        "title": "Create a ticket from a failing run",
+        "detail": "In Test History or on a schedule, click \"Ticket\" on a failed run. Choose \"GitHub\" or \"Jira\", connect it the first time, check the title and the \"What will be sent\" preview, then click \"Create GitHub issue\" or \"Create Jira issue\"."
+      }
+    ],
+    "results": [
+      "A saved API shows its name, URL and authentication type in the dropdown. Its secret is never shown again.",
+      "After a command runs a suite, the bar shows how many tests passed and what changed since the previous run, with a link to Test History.",
+      "A created ticket appears as a link next to the run, so the same run is not ticketed twice for the same tracker."
+    ],
+    "tips": [
+      "Saved API credentials are encrypted on the server and added to requests there. They are not stored in your browser.",
+      "Deleting a saved API means flows, suites and scenarios that use it will need new credentials.",
+      "Tickets contain check names, a short reason for each and counts. They never include response bodies or credentials.",
+      "The Jira API token is encrypted and never shown again after you connect.",
+      "Press Esc to close the command bar."
     ]
   }
 };
 
-// Sidebar order: the same order as the cards on the hub.
-export const MODULE_DOC_ORDER = Object.keys(MODULE_DOCS);
+// Sidebar groups: the hub's cards in hub order, each with its tabs in tab order.
+export const MODULE_DOC_GROUPS = [
+  {
+    "area": "FullSend",
+    "ids": [
+      "fullsend"
+    ]
+  },
+  {
+    "area": "API Testing",
+    "ids": [
+      "functional",
+      "graphql"
+    ]
+  },
+  {
+    "area": "Load",
+    "ids": [
+      "performance",
+      "chaos"
+    ]
+  },
+  {
+    "area": "Changes",
+    "ids": [
+      "regression",
+      "contract"
+    ]
+  },
+  {
+    "area": "Scan",
+    "ids": [
+      "auto-discovery",
+      "smoke"
+    ]
+  },
+  {
+    "area": "Vibe Testing",
+    "ids": [
+      "vibe-testing"
+    ]
+  },
+  {
+    "area": "Flows",
+    "ids": [
+      "flow-builder",
+      "integration"
+    ]
+  },
+  {
+    "area": "Release",
+    "ids": [
+      "release",
+      "prod-gate",
+      "schedules",
+      "ci-trigger"
+    ]
+  },
+  {
+    "area": "Flasqo Shield",
+    "ids": [
+      "shield"
+    ]
+  },
+  {
+    "area": "Across Flasqo",
+    "ids": [
+      "shared-tools"
+    ]
+  }
+];
+
+// Flat order, for the small-screen dropdown.
+export const MODULE_DOC_ORDER = MODULE_DOC_GROUPS.flatMap((group) => group.ids);
+
+// Docs ids that no longer have a page of their own.
+export const MODULE_DOC_ALIASES = { fuzz: "functional" };

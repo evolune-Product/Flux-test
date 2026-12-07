@@ -2,14 +2,14 @@ import React, { useEffect } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, BookOpen, CheckCircle2, Lightbulb } from "lucide-react";
 import ModuleLayout from "./components/ModuleLayout.jsx";
-import { MODULE_DOCS, MODULE_DOC_ORDER } from "./docs/moduleDocs.js";
+import { MODULE_DOCS, MODULE_DOC_GROUPS, MODULE_DOC_ALIASES } from "./docs/moduleDocs.js";
 
 /**
  * ModuleDocsApp — /help/:moduleId
  * ────────────────────────────────────────────────────────────────────────────
  * The page behind every "Docs" button on the module hub: step-by-step
- * instructions for using one testing module. All sixteen modules share this
- * layout; the words live in docs/moduleDocs.js.
+ * instructions for using one page of the platform. Every page shares this
+ * layout; the words live in docs/moduleDocs.js, grouped by hub card (area).
  */
 
 function SectionHeading({ children }) {
@@ -46,7 +46,10 @@ export default function ModuleDocsApp({ user, onLogout }) {
     if (doc) document.title = `How to use ${doc.title} | Flasqo Docs`;
   }, [moduleId, doc]);
 
-  if (!doc) return <Navigate to="/" replace />;
+  if (!doc) {
+    const alias = MODULE_DOC_ALIASES[moduleId];
+    return <Navigate to={alias ? `/help/${alias}` : "/"} replace />;
+  }
 
   return (
     <ModuleLayout title="Docs" subtitle={doc.title} user={user} onLogout={onLogout}>
@@ -54,7 +57,7 @@ export default function ModuleDocsApp({ user, onLogout }) {
         {/* Module picker: a dropdown on small screens, a sidebar on large ones */}
         <div className="lg:hidden">
           <label htmlFor="docs-module" className="mb-1.5 block text-xs font-medium text-slate-400">
-            Module
+            Page
           </label>
           <select
             id="docs-module"
@@ -62,10 +65,14 @@ export default function ModuleDocsApp({ user, onLogout }) {
             onChange={(e) => navigate(`/help/${e.target.value}`)}
             className="w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-white"
           >
-            {MODULE_DOC_ORDER.map((id) => (
-              <option key={id} value={id}>
-                {MODULE_DOCS[id].title}
-              </option>
+            {MODULE_DOC_GROUPS.map((group) => (
+              <optgroup key={group.area} label={group.area}>
+                {group.ids.map((id) => (
+                  <option key={id} value={id}>
+                    {MODULE_DOCS[id].tab || MODULE_DOCS[id].title}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </div>
@@ -76,28 +83,43 @@ export default function ModuleDocsApp({ user, onLogout }) {
         >
           <div className="sticky top-[84px]">
             <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Module docs
+              Docs
             </div>
-            <ul className="space-y-0.5">
-              {MODULE_DOC_ORDER.map((id) => {
-                const active = id === moduleId;
+            <div className="max-h-[calc(100vh-140px)] space-y-4 overflow-y-auto pr-1">
+              {MODULE_DOC_GROUPS.map((group) => {
+                const single = group.ids.length === 1;
                 return (
-                  <li key={id}>
-                    <Link
-                      to={`/help/${id}`}
-                      aria-current={active ? "page" : undefined}
-                      className={`block rounded-lg px-3 py-2 text-sm transition-colors duration-200 ${
-                        active
+                  <div key={group.area}>
+                    {!single && (
+                      <div className="px-3 pb-1 text-sm font-semibold text-slate-200">
+                        {group.area}
+                      </div>
+                    )}
+                    <ul className={single ? "" : "ml-3 space-y-0.5 border-l border-white/10 pl-1"}>
+                      {group.ids.map((id) => {
+                        const active = id === moduleId;
+                        const tone = active
                           ? "bg-cyan-400/10 font-medium text-cyan-200"
-                          : "text-slate-400 hover:bg-white/5 hover:text-white"
-                      }`}
-                    >
-                      {MODULE_DOCS[id].title}
-                    </Link>
-                  </li>
+                          : single
+                            ? "font-semibold text-slate-200 hover:bg-white/5 hover:text-white"
+                            : "text-slate-400 hover:bg-white/5 hover:text-white";
+                        return (
+                          <li key={id}>
+                            <Link
+                              to={`/help/${id}`}
+                              aria-current={active ? "page" : undefined}
+                              className={`block rounded-lg px-3 py-1.5 text-sm transition-colors duration-200 ${tone}`}
+                            >
+                              {single ? group.area : MODULE_DOCS[id].tab}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 );
               })}
-            </ul>
+            </div>
           </div>
         </nav>
 

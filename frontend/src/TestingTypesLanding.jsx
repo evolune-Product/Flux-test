@@ -167,7 +167,7 @@ function TestingTypesLanding({ user, onLogout }) {
       ],
       route: "/release",
       launchHref: "/release",
-      docsHref: "/help/prod-gate",
+      docsHref: "/help/release",
       color: "blue",
       badge: "NEW",
     },
