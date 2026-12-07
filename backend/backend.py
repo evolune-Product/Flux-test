@@ -7133,7 +7133,19 @@ except ImportError:
 try:
     from schedules import schedules_router, start_scheduler
     app.include_router(schedules_router, prefix="/schedules", tags=["Schedules"])
-    app.add_event_handler("startup", start_scheduler)
+    # Start the scheduler when the server starts. Done by wrapping the app's
+    # lifespan rather than add_event_handler("startup", ...): newer Starlette
+    # releases removed that method, and requirements.txt does not pin a version.
+    from contextlib import asynccontextmanager as _asynccontextmanager
+    _previous_lifespan = app.router.lifespan_context
+
+    @_asynccontextmanager
+    async def _lifespan_with_scheduler(app_):
+        await start_scheduler()
+        async with _previous_lifespan(app_) as state:
+            yield state
+
+    app.router.lifespan_context = _lifespan_with_scheduler
 except ImportError:
     pass  # Feature disabled if module missing
 
