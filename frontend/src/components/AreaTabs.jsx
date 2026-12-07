@@ -17,7 +17,7 @@ export default function AreaTabs({ tabs, className = '' }) {
 
   return (
     <div role="tablist" aria-label="Area sections"
-         className={`inline-flex items-center gap-1 rounded-xl border border-slate-700/60 bg-slate-900/50 p-1 ${className}`}>
+         className={`inline-flex flex-shrink-0 items-center gap-1 rounded-xl border border-slate-700/60 bg-slate-900/50 p-1 ${className}`}>
       {tabs.map((tab) => {
         const active = isActive(tab);
         return (
@@ -28,7 +28,7 @@ export default function AreaTabs({ tabs, className = '' }) {
             aria-selected={active}
             title={tab.hint}
             onClick={() => { if (!active) navigate(tab.to); }}
-            className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+            className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
               active ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white hover:bg-white/5'
             }`}
           >
