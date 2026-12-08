@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronRight, Check, Settings, Lock, Zap, Play, Download, RefreshCw, FileJson, FileText, Loader, Edit, Trash2, Plus, X, User, Github, Activity, AlertTriangle, CheckCircle, XCircle } from 'lucide-react';
-import Profile from './Profile.jsx';
 import GitHubIntegration from './GitHubIntegration.jsx';
 import AIAnalysisPanel from './AIAnalysisPanel.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
@@ -77,7 +76,6 @@ const TestResultItem = ({ result, idx }) => {
 };
 
 function App({ user, onLogout }) {
-  const [showProfile, setShowProfile] = useState(false);
   const [showGitHub, setShowGitHub] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   // ?url=… (from the command bar) starts the page on that API.
@@ -597,7 +595,6 @@ function App({ user, onLogout }) {
       title="API Testing"
       user={user}
       onLogout={onLogout}
-      onAvatarClick={() => setShowProfile(true)}
       compact
       headerControls={
         <>
@@ -1632,17 +1629,6 @@ function App({ user, onLogout }) {
           )}
 
       </main>
-      {/* Profile Modal */}
-      {showProfile && (
-        <Profile
-          user={user}
-          onClose={() => setShowProfile(false)}
-          onUpdate={(updatedUser) => {
-            localStorage.setItem('user', JSON.stringify(updatedUser));
-          }}
-          onLogout={onLogout}
-        />
-      )}
 
       {/* GitHub Integration Modal */}
       {showGitHub && (

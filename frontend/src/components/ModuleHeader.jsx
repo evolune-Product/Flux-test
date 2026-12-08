@@ -25,7 +25,8 @@ import { openCommandBar } from "../lib/commands.js";
  * @param {boolean} [props.fluid]      Full-width bar for app-shell pages; default is the 7xl column.
  * @param {boolean} [props.compact]    For pages with wide header controls: Log out becomes
  *                                     icon-only and the username text is hidden.
- * @param {Function}[props.onAvatarClick]  Makes the avatar a button (e.g. open the profile panel).
+ * @param {Function}[props.onAvatarClick]  Overrides what the avatar does. By default the avatar
+ *                                     and username open Settings.
  * @param {React.ReactNode} [props.children]  Page-specific controls, placed before the account cluster.
  */
 export default function ModuleHeader({
@@ -118,9 +119,21 @@ export default function ModuleHeader({
                   {initial}
                 </button>
               ) : (
-                <div className={avatarClass}>{initial}</div>
+                <Link
+                  to="/settings"
+                  title={`${user.username} — settings`}
+                  aria-label="Open settings"
+                  className="group flex items-center gap-2.5"
+                >
+                  <span className={`${avatarClass} transition-colors duration-200 group-hover:border-white/30`}>{initial}</span>
+                  {!compact && (
+                    <span className="hidden max-w-[12rem] truncate text-sm font-medium text-slate-200 transition-colors group-hover:text-white md:inline">
+                      {user.username}
+                    </span>
+                  )}
+                </Link>
               )}
-              {!compact && (
+              {!compact && onAvatarClick && (
                 <span className="hidden max-w-[12rem] truncate text-sm font-medium text-slate-200 md:inline">
                   {user.username}
                 </span>

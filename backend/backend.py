@@ -1555,8 +1555,20 @@ async def get_current_user(username: str = Depends(verify_token), db: Session = 
         "linkedin_url": user.linkedin_url,
         "github_url": user.github_url,
         "oauth_provider": user.oauth_provider,
+        "has_password": bool(user.password_hash),      # false for Google/GitHub sign-in accounts
         "created_at": user.created_at.isoformat()
     }
+
+
+def _clean_profile_url(value: str, label: str) -> str:
+    """'' or an http(s) URL. These are shown as links, so nothing else is stored."""
+    value = (value or "").strip()
+    if not value:
+        return ""
+    if len(value) > 300 or not value.lower().startswith(("https://", "http://")):
+        raise HTTPException(status_code=400, detail=f"{label} must be a full link starting with https://")
+    return value
+
 
 @app.put("/auth/profile")
 async def update_profile(
@@ -1571,11 +1583,14 @@ async def update_profile(
         raise HTTPException(status_code=404, detail="User not found")
     
     if request.full_name is not None:
-        user.full_name = request.full_name
+        full_name = " ".join(request.full_name.split())
+        if len(full_name) > 100:
+            raise HTTPException(status_code=400, detail="The name can be at most 100 characters.")
+        user.full_name = full_name
     if request.linkedin_url is not None:
-        user.linkedin_url = request.linkedin_url
+        user.linkedin_url = _clean_profile_url(request.linkedin_url, "The LinkedIn link")
     if request.github_url is not None:
-        user.github_url = request.github_url
+        user.github_url = _clean_profile_url(request.github_url, "The GitHub link")
     
     db.commit()
     db.refresh(user)
@@ -1593,8 +1608,10 @@ async def update_profile(
     }
 
 @app.post("/auth/change-password")
+@limiter.limit("5/minute")
 async def change_password(
-    request: ChangePasswordRequest,
+    request: Request,
+    payload: ChangePasswordRequest,
     username: str = Depends(verify_token),
     db: Session = Depends(get_db)
 ):
@@ -1611,12 +1628,18 @@ async def change_password(
             detail="Cannot change password for OAuth accounts. Please use your OAuth provider."
         )
     
-    # Verify current password
-    if not verify_password(request.current_password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Current password is incorrect")
+    # Verify current password. 400, not 401: the login itself is still valid.
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if len(payload.new_password) < 8:
+        raise HTTPException(status_code=400, detail="The new password must be at least 8 characters.")
+    if len(payload.new_password.encode()) > 72:      # bcrypt reads no further than 72 bytes
+        raise HTTPException(status_code=400, detail="The new password can be at most 72 characters.")
+    if payload.new_password == payload.current_password:
+        raise HTTPException(status_code=400, detail="The new password must be different from the current one.")
     
     # Update password
-    user.password_hash = hash_password(request.new_password)
+    user.password_hash = hash_password(payload.new_password)
     db.commit()
     
     return {"message": "Password changed successfully"}

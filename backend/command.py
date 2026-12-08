@@ -56,6 +56,7 @@ ROUTES: Dict[str, Dict[str, Any]] = {
     "/schedules":          {"label": "Schedules",               "words": ["schedules", "scheduled", "continuous", "monitor"]},
     "/history":            {"label": "Test History",            "words": ["history", "past runs", "previous runs"]},
     "/fullsend":           {"label": "FullSend site scan",      "words": ["fullsend", "full send", "website"]},
+    "/settings":           {"label": "Settings",                "words": ["settings", "profile", "password", "account", "jira", "connect github", "saved apis"]},
 }
 
 _URL_RE = re.compile(r"(https?://[^\s\"'<>]+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:/[^\s\"'<>]*)?)", re.I)

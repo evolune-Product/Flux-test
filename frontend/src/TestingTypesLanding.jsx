@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import DocsButton from "./components/DocsButton.jsx";
 import LaunchButton from "./components/LaunchButton.jsx";
 import ProductHuntBadge from "./components/ProductHuntBadge.jsx";
@@ -232,14 +232,14 @@ function TestingTypesLanding({ user, onLogout }) {
           {/* Account */}
           {user && (
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-sm font-semibold text-white">
+              <Link to="/settings" title={`${user.username} — settings`} aria-label="Open settings" className="group flex items-center gap-2.5">
+                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-sm font-semibold text-white transition-colors group-hover:border-white/30">
                   {user.username?.charAt(0).toUpperCase()}
                 </div>
-                <span className="hidden md:inline max-w-[14rem] truncate text-sm font-medium text-slate-200">
+                <span className="hidden md:inline max-w-[14rem] truncate text-sm font-medium text-slate-200 transition-colors group-hover:text-white">
                   {user.username}
                 </span>
-              </div>
+              </Link>
               <span aria-hidden="true" className="h-5 w-px bg-white/10" />
               <button
                 onClick={onLogout}

@@ -19,5 +19,6 @@ export const COMMAND_PLACES = [
   { label: 'Schedules', to: '/schedules', hint: 'Suites that re-run on a timer' },
   { label: 'CI/CD', to: '/ci-trigger', hint: 'API keys and pipeline snippets' },
   { label: 'Test History', to: '/history', hint: 'Every past run, and tickets' },
+  { label: 'Settings', to: '/settings', hint: 'Profile, password, GitHub and Jira, saved APIs' },
   { label: 'All modules', to: '/', hint: 'The hub' },
 ];

@@ -39,6 +39,7 @@ const ProductionGateApp    = lazy(() => import("./ProductionGateApp.jsx"));
 const CITriggerApp         = lazy(() => import("./CITriggerApp.jsx"));
 const ReleaseApp           = lazy(() => import("./ReleaseApp.jsx"));
 const SchedulesApp         = lazy(() => import("./SchedulesApp.jsx"));
+const SettingsApp          = lazy(() => import("./SettingsApp.jsx"));
 // SHIELD: API security tester (new tab, lazy-loaded like every other module)
 const ShieldApp            = lazy(() => import("./ShieldApp.jsx"));
 // SHIELD: consolidated report (owner page) and its public share-link page
@@ -994,6 +995,25 @@ function AppWrapper() {
               <ErrorBoundary>
                 <AppPageShell>
                   <SchedulesApp user={user} onLogout={handleLogout} />
+                </AppPageShell>
+              </ErrorBoundary>
+            }
+          />
+          {/* SETTINGS: profile, password, GitHub / Jira connections, saved APIs */}
+          <Route
+            path="/settings"
+            element={
+              <ErrorBoundary>
+                <AppPageShell>
+                  <SettingsApp
+                    user={user}
+                    onLogout={handleLogout}
+                    onUserChange={(changes) => setUser((current) => {
+                      const next = { ...current, ...changes };
+                      try { localStorage.setItem('user', JSON.stringify(next)); } catch { /* storage blocked */ }
+                      return next;
+                    })}
+                  />
                 </AppPageShell>
               </ErrorBoundary>
             }
