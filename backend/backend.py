@@ -213,6 +213,10 @@ class UserDB(Base):
     github_token = Column(String, nullable=True)  # GitHub access token for repo access
     github_username = Column(String, nullable=True)  # GitHub username
     github_repo = Column(String, nullable=True)  # Default GitHub repo name
+    # True once the user has proved they own the address: by opening the link
+    # we emailed, or by signing in with Google/GitHub, which vouch for it.
+    email_verified = Column(Boolean, nullable=True, default=False)
+    verification_sent_at = Column(DateTime, nullable=True)   # resend cooldown
     created_at = Column(DateTime, default=datetime.utcnow)
 
 # Single active session per account. One row per user: the session id that is
@@ -553,6 +557,29 @@ try:
 except Exception:
     pass
 
+
+def migrate_email_verification() -> None:
+    """Add the email-verification columns to an existing users table.
+
+    Accounts that exist when the column is first added are marked verified:
+    they were created before verification existed and must not be locked out
+    or nagged. Only accounts created afterwards start unverified.
+    """
+    from sqlalchemy import inspect as _inspect, text as _sql
+    columns = {c["name"] for c in _inspect(engine).get_columns("users")}
+    with engine.begin() as conn:
+        if "email_verified" not in columns:
+            conn.execute(_sql("ALTER TABLE users ADD COLUMN email_verified BOOLEAN"))
+            conn.execute(_sql("UPDATE users SET email_verified = :yes"), {"yes": True})
+        if "verification_sent_at" not in columns:
+            conn.execute(_sql("ALTER TABLE users ADD COLUMN verification_sent_at TIMESTAMP"))
+
+
+try:
+    migrate_email_verification()
+except Exception as _exc:      # e.g. two workers starting at once; the columns then exist
+    print(f"⚠️  Email-verification migration: {_exc}")
+
 def get_db():
     db = SessionLocal()
     try:
@@ -822,11 +849,67 @@ def ensure_local_user():
                 email="local@flasqo.desktop",
                 full_name="Local Workspace",
                 oauth_provider=None,
+                email_verified=True,          # the desktop app has no email
             )
             db.add(user)
             db.commit()
+        elif not user.email_verified:
+            user.email_verified = True
+            db.commit()
     finally:
         db.close()
+
+# ── Email verification ─────────────────────────────────────────────────────────
+# The link in the email carries a signed token (user id + the address it was sent
+# to, valid for a day). Opening it proves the address reaches this person.
+
+VERIFY_EMAIL_HOURS = 24
+VERIFY_RESEND_SECONDS = 60
+# Operators can set FLASQO_EMAIL_LOG to a file path to have verification emails
+# written there instead of sent (local development and tests).
+_EMAIL_LOG = os.getenv("FLASQO_EMAIL_LOG", "")
+
+
+def email_delivery_available() -> bool:
+    return bool(_EMAIL_LOG) or bool(RESEND_API_KEY and resend and not FLASQO_LOCAL)
+
+
+def make_email_verification_token(user_id: str, email: str) -> str:
+    return jwt.encode({"purpose": "verify-email", "uid": user_id, "email": email.lower(),
+                       "exp": datetime.utcnow() + timedelta(hours=VERIFY_EMAIL_HOURS)},
+                      SECRET_KEY, algorithm=ALGORITHM)
+
+
+async def send_verification_email(user_id: str, email: str, username: str) -> bool:
+    """Email the confirmation link. Returns False when it could not be sent."""
+    if not email_delivery_available():
+        return False
+    import html as _html
+    link = f"{FRONTEND_URL.rstrip('/')}/?verify_email={make_email_verification_token(user_id, email)}"
+    params = {
+        "from": "Flasqo Team <team@flasqo.com>",
+        "to": [email],
+        "subject": "Confirm your email address for Flasqo",
+        "html": f"""<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1f2937">
+<h2 style="margin:0 0 12px">Confirm your email address</h2>
+<p>Hi {_html.escape(username)},</p>
+<p>Please confirm that this address belongs to you. The link works for {VERIFY_EMAIL_HOURS} hours.</p>
+<p style="margin:24px 0"><a href="{link}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600">Confirm email address</a></p>
+<p style="font-size:13px;color:#6b7280">If the button does not work, copy this link into your browser:<br>{link}</p>
+<p style="font-size:13px;color:#6b7280">If you did not create a Flasqo account, you can ignore this email.</p>
+</div>""",
+    }
+    try:
+        if _EMAIL_LOG:
+            with open(_EMAIL_LOG, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"to": email, "subject": params["subject"], "link": link}) + "\n")
+        else:
+            await asyncio.to_thread(resend.Emails.send, params)
+        return True
+    except Exception as exc:
+        print(f"❌ Verification email could not be sent: {type(exc).__name__}")
+        return False
+
 
 async def send_welcome_email(email: str, username: str):
     """
@@ -1018,7 +1101,8 @@ Need help? Reply to this email or visit our documentation.
 
 def get_or_create_oauth_user(db: Session, email: str, username: str, provider: str, oauth_id: str):
     """
-    Get or create user from OAuth login.
+    Get or create user from OAuth login. Callers pass only an address the
+    provider has verified, so signing in this way proves ownership of it.
     Returns: (user, is_new_user) tuple
     """
     # Check if user exists by email
@@ -1029,7 +1113,14 @@ def get_or_create_oauth_user(db: Session, email: str, username: str, provider: s
         if not user.oauth_provider:
             user.oauth_provider = provider
             user.oauth_id = oauth_id
-            db.commit()
+        if not user.email_verified:
+            # The account was registered with this address but nobody ever
+            # confirmed it, so whoever chose its password may not be the owner.
+            # The owner has now proved themselves: the account is theirs, and
+            # the unproven password stops working.
+            user.email_verified = True
+            user.password_hash = None
+        db.commit()
         return user, False  # Existing user
 
     # Create new user
@@ -1049,6 +1140,7 @@ def get_or_create_oauth_user(db: Session, email: str, username: str, provider: s
         password_hash=None,  # OAuth users don't have password
         oauth_provider=provider,
         oauth_id=oauth_id,
+        email_verified=True,
         created_at=datetime.utcnow()
     )
 
@@ -1081,6 +1173,11 @@ class UserResponse(BaseModel):
     user_id: str
     username: str
     email: str
+    token: str
+    email_verified: bool = True
+
+
+class VerifyEmailRequest(BaseModel):
     token: str
 
 class GenerateTestsRequest(BaseModel):
@@ -1308,6 +1405,8 @@ async def signup(request: SignupRequest, db: Session = Depends(get_db)):
             password_hash=hashed_password,
             oauth_provider=None,
             oauth_id=None,
+            email_verified=False,
+            verification_sent_at=datetime.utcnow(),
             created_at=datetime.utcnow()
         )
         
@@ -1317,6 +1416,7 @@ async def signup(request: SignupRequest, db: Session = Depends(get_db)):
 
         # Send welcome email asynchronously (don't block response)
         asyncio.create_task(send_welcome_email(new_user.email, new_user.username))
+        asyncio.create_task(send_verification_email(new_user.user_id, new_user.email, new_user.username))
 
         sid = start_session(db, new_user.username, force=True)
         access_token = create_access_token(data={"sub": request.username, "sid": sid})
@@ -1325,7 +1425,8 @@ async def signup(request: SignupRequest, db: Session = Depends(get_db)):
             user_id=new_user.user_id,
             username=new_user.username,
             email=new_user.email,
-            token=access_token
+            token=access_token,
+            email_verified=False,
         )
     
     except IntegrityError:
@@ -1365,7 +1466,8 @@ async def login(request: Request, credentials: LoginRequest, db: Session = Depen
         user_id=user.user_id,
         username=user.username,
         email=user.email,
-        token=access_token
+        token=access_token,
+        email_verified=bool(user.email_verified),
     )
 
 # ============================================
@@ -1409,6 +1511,8 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
             raise HTTPException(status_code=400, detail="Failed to get user info from Google")
 
         email = user_info.get('email')
+        if not email or user_info.get('email_verified') is False:
+            raise HTTPException(status_code=400, detail="Google has not verified this email address")
         name = user_info.get('name', email.split('@')[0])
         google_id = user_info.get('sub')
 
@@ -1478,15 +1582,16 @@ async def github_callback(request: Request, db: Session = Depends(get_db)):
             user_response = await client.get('https://api.github.com/user', headers=headers)
             user_info = user_response.json()
 
-            email = user_info.get('email')
-            if not email:
-                email_response = await client.get('https://api.github.com/user/emails', headers=headers)
-                emails = email_response.json()
-                primary_email = next((e for e in emails if e['primary']), None)
-                email = primary_email['email'] if primary_email else None
+            # Only an address GitHub itself has verified: the profile email is
+            # not enough to hand someone an existing account.
+            email_response = await client.get('https://api.github.com/user/emails', headers=headers)
+            emails = email_response.json() if email_response.status_code == 200 else []
+            verified = [e for e in emails if isinstance(e, dict) and e.get('verified') and e.get('email')]
+            chosen = next((e for e in verified if e.get('primary')), verified[0] if verified else None)
+            email = chosen['email'] if chosen else None
 
             if not email:
-                raise HTTPException(status_code=400, detail="Could not get email from GitHub")
+                raise HTTPException(status_code=400, detail="GitHub has no verified email for this account")
 
         username  = user_info.get('login', email.split('@')[0])
         github_id = str(user_info.get('id'))
@@ -1556,6 +1661,8 @@ async def get_current_user(username: str = Depends(verify_token), db: Session = 
         "github_url": user.github_url,
         "oauth_provider": user.oauth_provider,
         "has_password": bool(user.password_hash),      # false for Google/GitHub sign-in accounts
+        "email_verified": bool(user.email_verified),
+        "email_verification_available": email_delivery_available(),
         "created_at": user.created_at.isoformat()
     }
 
@@ -1606,6 +1713,48 @@ async def update_profile(
             "github_url": user.github_url
         }
     }
+
+@app.post("/auth/verify-email")
+@limiter.limit("20/minute")
+async def verify_email(request: Request, payload: VerifyEmailRequest, db: Session = Depends(get_db)):
+    """Confirm an address from the emailed link. No login needed: the link may
+    be opened on another device. It only ever marks the address as verified."""
+    invalid = HTTPException(status_code=400, detail="This link is not valid or has expired. Ask for a new one from Settings.")
+    try:
+        claims = jwt.decode(payload.token, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        raise invalid
+    if claims.get("purpose") != "verify-email":
+        raise invalid
+    user = db.query(UserDB).filter(UserDB.user_id == claims.get("uid")).first()
+    if not user or (user.email or "").lower() != claims.get("email"):
+        raise invalid
+    if not user.email_verified:
+        user.email_verified = True
+        db.commit()
+    return {"verified": True, "email": user.email, "username": user.username}
+
+
+@app.post("/auth/resend-verification")
+@limiter.limit("5/minute")
+async def resend_verification(request: Request, username: str = Depends(verify_token), db: Session = Depends(get_db)):
+    user = db.query(UserDB).filter(UserDB.username == username).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.email_verified:
+        return {"sent": False, "already_verified": True}
+    if not email_delivery_available():
+        raise HTTPException(status_code=503, detail="Email sending is not set up on this server.")
+    if user.verification_sent_at:
+        wait = VERIFY_RESEND_SECONDS - (datetime.utcnow() - user.verification_sent_at).total_seconds()
+        if wait > 0:
+            raise HTTPException(status_code=429, detail=f"An email was just sent. Try again in {int(wait) + 1} seconds.")
+    user.verification_sent_at = datetime.utcnow()
+    db.commit()
+    if not await send_verification_email(user.user_id, user.email, user.username):
+        raise HTTPException(status_code=502, detail="The email could not be sent. Try again in a moment.")
+    return {"sent": True, "email": user.email}
+
 
 @app.post("/auth/change-password")
 @limiter.limit("5/minute")

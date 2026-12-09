@@ -7,6 +7,7 @@ import {
 } from "react-router-dom";
 
 import CommandBar from "./components/CommandBar.jsx";
+import { VerifyEmailBanner, VerifyEmailLanding } from "./components/EmailVerification.jsx";
 
 // ── Lazy-loaded route components ────────────────────────────────────────────
 // Each testing app is only downloaded when the user first visits that route.
@@ -774,6 +775,8 @@ function AppWrapper() {
     return (
       <AppPageShell>
         <LandingPage onLoginSuccess={handleLogin} authError={authError} />
+        {/* The link in the verification email, opened while logged out */}
+        <VerifyEmailLanding />
         {takeover && (
           <SessionDialog
             title="This account is already signed in"
@@ -812,6 +815,8 @@ function AppWrapper() {
     <Router>
       {/* Ctrl/Cmd+K anywhere in the app */}
       <CommandBar />
+      <VerifyEmailLanding />
+      <VerifyEmailBanner />
       <Routes>
           <Route
             path="/"

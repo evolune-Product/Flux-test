@@ -4,6 +4,7 @@ import { CheckCircle2, Github, KeyRound, Link2, Loader2, Server, Trash2, User } 
 import ModuleLayout from './components/ModuleLayout';
 import { apiFetch } from './lib/api.js';
 import { deleteApiProfile, listApiProfiles } from './lib/apiProfiles.js';
+import { resendVerification } from './lib/emailVerification.js';
 
 // Settings: the account itself (name, links, password), the trackers Flasqo is
 // connected to (GitHub, Jira) and the saved APIs. Everything here is the
@@ -78,18 +79,29 @@ function useAction() {
 
 function ProfileTab({ me, onSaved }) {
   const [form, setForm] = useState({ full_name: me.full_name || '', linkedin_url: me.linkedin_url || '', github_url: me.github_url || '' });
-  const { busy, notice, run } = useAction();
+  const { busy, notice, run, setNotice } = useAction();
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const save = (e) => {
     e.preventDefault();
     run(async () => { onSaved((await sendJson('/auth/profile', 'PUT', form)).user); }, 'Saved.');
   };
+  const resend = () => run(async () => { setNotice({ ok: true, text: await resendVerification() }); });
+  const emailHint = me.email_verified
+    ? <span className="text-emerald-300">Confirmed.</span>
+    : (
+      <>
+        <span className="text-amber-300">Not confirmed yet.</span>{' '}
+        {me.email_verification_available && (
+          <button type="button" onClick={resend} disabled={busy} className="underline hover:text-white disabled:opacity-50">Send the link again</button>
+        )}
+      </>
+    );
   return (
     <Card title="Profile" description="Your name and links. Teammates see the name on shared suites." testId="settings-profile">
       <form onSubmit={save} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Username" hint="Used to sign in. It cannot be changed."><input className={inputClass} value={me.username} disabled readOnly /></Field>
-          <Field label="Email" hint={me.oauth_provider ? `Signed in with ${me.oauth_provider === 'github' ? 'GitHub' : 'Google'}.` : 'It cannot be changed here.'}>
+          <Field label="Email" hint={emailHint}>
             <input className={inputClass} value={me.email} disabled readOnly />
           </Field>
         </div>
