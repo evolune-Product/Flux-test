@@ -217,6 +217,7 @@ class UserDB(Base):
     # we emailed, or by signing in with Google/GitHub, which vouch for it.
     email_verified = Column(Boolean, nullable=True, default=False)
     verification_sent_at = Column(DateTime, nullable=True)   # resend cooldown
+    password_reset_sent_at = Column(DateTime, nullable=True) # forgot-password cooldown
     created_at = Column(DateTime, default=datetime.utcnow)
 
 # Single active session per account. One row per user: the session id that is
@@ -573,6 +574,8 @@ def migrate_email_verification() -> None:
             conn.execute(_sql("UPDATE users SET email_verified = :yes"), {"yes": True})
         if "verification_sent_at" not in columns:
             conn.execute(_sql("ALTER TABLE users ADD COLUMN verification_sent_at TIMESTAMP"))
+        if "password_reset_sent_at" not in columns:
+            conn.execute(_sql("ALTER TABLE users ADD COLUMN password_reset_sent_at TIMESTAMP"))
 
 
 try:
@@ -911,6 +914,57 @@ async def send_verification_email(user_id: str, email: str, username: str) -> bo
         return False
 
 
+# ── Forgot password ────────────────────────────────────────────────────────────
+# The emailed link carries a signed token valid for an hour. It is tied to the
+# password it replaces, so it stops working as soon as the password changes:
+# each link can be used once, and a newer password is never undone by an old link.
+
+RESET_PASSWORD_MINUTES = 60
+RESET_RESEND_SECONDS = 60
+
+
+def _password_stamp(user) -> str:
+    import hashlib, hmac
+    return hmac.new(SECRET_KEY.encode(), (user.password_hash or "").encode(), hashlib.sha256).hexdigest()[:24]
+
+
+def make_password_reset_token(user) -> str:
+    return jwt.encode({"purpose": "reset-password", "uid": user.user_id, "stamp": _password_stamp(user),
+                       "exp": datetime.utcnow() + timedelta(minutes=RESET_PASSWORD_MINUTES)},
+                      SECRET_KEY, algorithm=ALGORITHM)
+
+
+async def send_password_reset_email(email: str, username: str, token: str) -> bool:
+    """Email the reset link. Returns False when it could not be sent."""
+    if not email_delivery_available():
+        return False
+    import html as _html
+    link = f"{FRONTEND_URL.rstrip('/')}/?reset_password={token}"
+    params = {
+        "from": "Flasqo Team <team@flasqo.com>",
+        "to": [email],
+        "subject": "Reset your Flasqo password",
+        "html": f"""<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1f2937">
+<h2 style="margin:0 0 12px">Reset your password</h2>
+<p>Hi {_html.escape(username)},</p>
+<p>Someone asked to reset the password for your Flasqo account. Your username is <strong>{_html.escape(username)}</strong>. The link works for {RESET_PASSWORD_MINUTES} minutes and can be used once.</p>
+<p style="margin:24px 0"><a href="{link}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600">Choose a new password</a></p>
+<p style="font-size:13px;color:#6b7280">If the button does not work, copy this link into your browser:<br>{link}</p>
+<p style="font-size:13px;color:#6b7280">If this was not you, ignore this email. Your password stays as it is.</p>
+</div>""",
+    }
+    try:
+        if _EMAIL_LOG:
+            with open(_EMAIL_LOG, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"to": email, "subject": params["subject"], "link": link}) + "\n")
+        else:
+            await asyncio.to_thread(resend.Emails.send, params)
+        return True
+    except Exception as exc:
+        print(f"❌ Password reset email could not be sent: {type(exc).__name__}")
+        return False
+
+
 async def send_welcome_email(email: str, username: str):
     """
     Send a welcome email to newly registered users.
@@ -1179,6 +1233,13 @@ class UserResponse(BaseModel):
 
 class VerifyEmailRequest(BaseModel):
     token: str
+
+class ForgotPasswordRequest(BaseModel):
+    identifier: str          # email address or username
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
 
 class GenerateTestsRequest(BaseModel):
     api_url: str
@@ -1754,6 +1815,57 @@ async def resend_verification(request: Request, username: str = Depends(verify_t
     if not await send_verification_email(user.user_id, user.email, user.username):
         raise HTTPException(status_code=502, detail="The email could not be sent. Try again in a moment.")
     return {"sent": True, "email": user.email}
+
+
+@app.post("/auth/forgot-password")
+@limiter.limit("5/minute")
+async def forgot_password(request: Request, payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    """Email a password-reset link. The answer is the same whether or not the
+    account exists, so this cannot be used to find out who has an account."""
+    if not email_delivery_available():
+        raise HTTPException(status_code=503, detail="Password reset by email is not set up on this server.")
+    ident = (payload.identifier or "").strip()
+    if not ident or len(ident) > 320:
+        raise HTTPException(status_code=400, detail="Enter your email address or username.")
+    from sqlalchemy import func as _func
+    if "@" in ident:
+        user = db.query(UserDB).filter(_func.lower(UserDB.email) == ident.lower()).first()
+    else:
+        user = db.query(UserDB).filter(UserDB.username == ident).first()
+    now = datetime.utcnow()
+    if user and user.email and (not user.password_reset_sent_at or
+                                (now - user.password_reset_sent_at).total_seconds() >= RESET_RESEND_SECONDS):
+        user.password_reset_sent_at = now
+        db.commit()
+        # In the background: the time a send takes must not reveal that the account exists.
+        asyncio.create_task(send_password_reset_email(user.email, user.username, make_password_reset_token(user)))
+    return {"message": "If an account matches, a reset link is on its way. It works for "
+                       f"{RESET_PASSWORD_MINUTES} minutes."}
+
+
+@app.post("/auth/reset-password")
+@limiter.limit("10/minute")
+async def reset_password(request: Request, payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Set a new password from the emailed link, and sign the account out everywhere."""
+    invalid = HTTPException(status_code=400, detail="This link is not valid, has expired or was already used. Ask for a new one.")
+    try:
+        claims = jwt.decode(payload.token, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        raise invalid
+    if claims.get("purpose") != "reset-password":
+        raise invalid
+    user = db.query(UserDB).filter(UserDB.user_id == claims.get("uid")).first()
+    if not user or not secrets.compare_digest(str(claims.get("stamp", "")), _password_stamp(user)):
+        raise invalid
+    if len(payload.new_password) < 8:
+        raise HTTPException(status_code=400, detail="The new password must be at least 8 characters.")
+    if len(payload.new_password.encode()) > 72:      # bcrypt reads no further than 72 bytes
+        raise HTTPException(status_code=400, detail="The new password can be at most 72 characters.")
+    user.password_hash = hash_password(payload.new_password)
+    user.email_verified = True                       # the link reached this address
+    db.query(UserSessionDB).filter(UserSessionDB.username == user.username).delete()
+    db.commit()
+    return {"message": "Password changed. Sign in with your new password.", "username": user.username}
 
 
 @app.post("/auth/change-password")

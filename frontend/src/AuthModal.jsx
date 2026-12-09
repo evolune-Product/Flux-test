@@ -3,6 +3,7 @@ import { X, Zap, Github, Loader, AlertCircle, ArrowRight } from 'lucide-react';
 
 import { API_BASE_URL } from './lib/api.js';
 import SessionDialog from './components/SessionDialog.jsx';
+import { ForgotPasswordDialog } from './components/PasswordReset.jsx';
 
 function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode }) {
   const [isLogin, setIsLogin] = useState(initialMode === 'login');
@@ -18,6 +19,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
   // True when the account is already signed in elsewhere and we are asking
   // whether to use it here instead (one active session per account).
   const [sessionConflict, setSessionConflict] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   useEffect(() => {
     setIsLogin(initialMode === 'login');
@@ -146,6 +148,9 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-modalBackdrop">
+      {forgotOpen && (
+        <ForgotPasswordDialog initialValue={formData.username} onClose={() => setForgotOpen(false)} />
+      )}
       {sessionConflict && (
         <SessionDialog
           title="This account is already signed in"
@@ -347,7 +352,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
                   <input type="checkbox" className="w-4 h-4 text-blue-600 rounded" />
                   <span className="text-gray-600">Remember me</span>
                 </label>
-                <button type="button" className="text-blue-600 hover:text-blue-700 font-medium">
+                <button type="button" onClick={() => setForgotOpen(true)} className="text-blue-600 hover:text-blue-700 font-medium">
                   Forgot password?
                 </button>
               </div>
