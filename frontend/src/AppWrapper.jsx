@@ -7,6 +7,8 @@ import {
 } from "react-router-dom";
 
 import CommandBar from "./components/CommandBar.jsx";
+import AppShell from "./shell/AppShell.jsx";
+import { useInShell } from "./shell/ShellContext.js";
 import { EmailGate, VerifyEmailLanding } from "./components/EmailVerification.jsx";
 import { ResetPasswordLanding } from "./components/PasswordReset.jsx";
 
@@ -42,6 +44,7 @@ const CITriggerApp         = lazy(() => import("./CITriggerApp.jsx"));
 const ReleaseApp           = lazy(() => import("./ReleaseApp.jsx"));
 const SchedulesApp         = lazy(() => import("./SchedulesApp.jsx"));
 const SettingsApp          = lazy(() => import("./SettingsApp.jsx"));
+const UiKitApp             = lazy(() => import("./UiKitApp.jsx"));
 // SHIELD: API security tester (new tab, lazy-loaded like every other module)
 const ShieldApp            = lazy(() => import("./ShieldApp.jsx"));
 // SHIELD: consolidated report (owner page) and its public share-link page
@@ -102,6 +105,10 @@ function NoIndex({ children }) {
 }
 
 function AppPageShell({ children }) {
+  // Inside the app shell the frame sets the height; a full-window minimum
+  // here would make every page scroll by the height of the frame.
+  const inShell = useInShell();
+  if (inShell) return children;
   return (
     <div className="relative min-h-screen">
       <div className="min-h-screen">{children}</div>
@@ -823,6 +830,9 @@ function AppWrapper() {
       <EmailGate onLogout={handleLogout}>
       {/* Ctrl/Cmd+K anywhere in the app */}
       <CommandBar />
+      {/* The frame around every signed-in page: header, rail, sidebar, tabs, status bar */}
+      <AppShell user={user} onLogout={handleLogout}>
+      <Suspense fallback={<div className="min-h-[var(--fq-page-h)]" aria-busy="true" />}>
       <Routes>
           <Route
             path="/"
@@ -1064,8 +1074,12 @@ function AppWrapper() {
               </ErrorBoundary>
             }
           />
+          {/* Internal reference: shared interface parts in both themes */}
+          <Route path="/ui-kit" element={<ErrorBoundary><UiKitApp /></ErrorBoundary>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+      </Suspense>
+      </AppShell>
       </EmailGate>
       </Router>
     </Suspense>

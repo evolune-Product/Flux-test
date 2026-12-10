@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useInShell } from '../shell/ShellContext';
 
 /**
  * AreaTabs — the tab row at the top of a merged testing area.
@@ -14,6 +15,9 @@ export default function AreaTabs({ tabs, className = '' }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isActive = (tab) => pathname === tab.to || (tab.match || []).includes(pathname);
+  // In the app shell the sidebar already lists an area's pages.
+  const inShell = useInShell();
+  if (inShell) return null;
 
   return (
     <div role="tablist" aria-label="Area sections"

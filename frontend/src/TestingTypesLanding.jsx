@@ -28,7 +28,7 @@ const MODULE_SAMPLES = {
   shield: ["API1 · user B read A's order", "confirmed · proof attached"],
 };
 
-function TestingTypesLanding({ user, onLogout }) {
+function TestingTypesLanding() {
   const navigate = useNavigate();
   useHubScrollRestore();
   const testingTypes = [
@@ -211,58 +211,7 @@ function TestingTypesLanding({ user, onLogout }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
-      {/* Header — flat app bar, matches the public landing nav */}
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-slate-950/80 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-          {/* Brand */}
-          <div className="flex items-center gap-2.5 flex-shrink-0">
-            <img
-              src="/flasqo-logo.png"
-              alt="Flasqo"
-              className="mix-blend-screen"
-              style={{
-                height: "56px",
-                width: "auto",
-                objectFit: "contain",
-                transform: "scale(1.5)",
-                transformOrigin: "center center",
-              }}
-            />
-            <div className="hidden sm:block">
-              <div className="text-[17px] font-bold leading-none text-white">
-                Flasqo
-              </div>
-              <div className="mt-1 text-[10px] font-medium tracking-wide text-gray-500">
-                by EvoluneEdgeTech
-              </div>
-            </div>
-          </div>
-
-          {/* Account */}
-          {user && (
-            <div className="flex items-center gap-3">
-              <Link to="/settings" title={`${user.username} — settings`} aria-label="Open settings" className="group flex items-center gap-2.5">
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-sm font-semibold text-white transition-colors group-hover:border-white/30">
-                  {user.username?.charAt(0).toUpperCase()}
-                </div>
-                <span className="hidden md:inline max-w-[14rem] truncate text-sm font-medium text-slate-200 transition-colors group-hover:text-white">
-                  {user.username}
-                </span>
-              </Link>
-              <span aria-hidden="true" className="h-5 w-px bg-white/10" />
-              <button
-                onClick={onLogout}
-                aria-label="Log out"
-                className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm font-medium text-slate-300 transition-colors duration-200 hover:border-white/25 hover:text-white"
-              >
-                <LogOut size={15} />
-                <span className="hidden sm:inline">Log out</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
+    <div className="min-h-[var(--fq-page-h)] bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">

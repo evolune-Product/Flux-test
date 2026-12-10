@@ -468,7 +468,7 @@ export default function FullSendApp({ user, onLogout }) {
       {/* ── Scanning state ── */}
       {scanning && (
         <div
-          className="relative flex flex-col items-center justify-center min-h-[calc(100vh-60px)] px-6 pt-8"
+          className="relative flex flex-col items-center justify-center min-h-[calc(var(--fq-page-h)_-_var(--fq-pagebar-h))] px-6 pt-8"
           style={{ animation: "fadeIn 0.4s ease-out" }}
         >
           <div className="w-full max-w-xl">
@@ -483,7 +483,7 @@ export default function FullSendApp({ user, onLogout }) {
       {/* ── Done state ── */}
       {done && !scanning && (
         <div
-          className="relative px-6 pt-8 pb-24 min-h-[calc(100vh-60px)]"
+          className="relative px-6 pt-8 pb-24 min-h-[calc(var(--fq-page-h)_-_var(--fq-pagebar-h))]"
           style={{ animation: "fadeInDown 0.5s ease-out" }}
         >
           <div className="w-full max-w-4xl mx-auto">
@@ -797,7 +797,7 @@ export default function FullSendApp({ user, onLogout }) {
 
       {/* ── Idle / Input state ── */}
       {!scanning && !done && (
-        <div className="relative min-h-[calc(100vh-60px)] flex flex-col">
+        <div className="relative min-h-[calc(var(--fq-page-h)_-_var(--fq-pagebar-h))] flex flex-col">
           {/* Split layout — sized to fit one screen on desktop without scrolling */}
           <div className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-8 xl:gap-12 items-center py-3">
             {/* LEFT — Branding */}

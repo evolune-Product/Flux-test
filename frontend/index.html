@@ -138,7 +138,9 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <!-- Theme: dark unless the user chose light. Set before first paint so there is no flash. -->
+    <script>try{document.documentElement.dataset.theme=localStorage.getItem("flasqo_theme")==="light"?"light":"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
     <style>
       *, *::before, *::after { box-sizing: border-box; }
       body { font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif; margin: 0; background: #020617; }

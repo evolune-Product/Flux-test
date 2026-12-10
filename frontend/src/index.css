@@ -43,3 +43,118 @@
     border-color: #e5e7eb;
   }
 }
+
+/* ── Flasqo design tokens ────────────────────────────────────────────────
+   One set of names, two themes. Dark is the default; light applies when
+   <html data-theme="light">. Components use the Tailwind names generated
+   below (bg-fq-panel, text-fq-muted, border-fq-line …) and never a raw hex,
+   so a page built from them follows the theme with no extra work. */
+:root {
+  /* Frame sizes (see shell/AppShell.jsx). --fq-page-h is the height left for a page. */
+  --fq-header-h: 48px;
+  --fq-tabs-h: 34px;
+  --fq-status-h: 26px;
+  --fq-rail-w: 68px;
+  --fq-sidebar-w: 216px;
+  --fq-pagebar-h: 36px;
+  --fq-page-h: calc(100vh - var(--fq-header-h) - var(--fq-tabs-h) - var(--fq-status-h));
+  color-scheme: dark;
+  --fq-app: #0F1114;
+  --fq-panel: #15181C;
+  --fq-raised: #1B1F25;
+  --fq-selected: #232831;
+  --fq-line: #23272E;
+  --fq-line-strong: #2A2F37;
+  --fq-text: #E6E8EC;
+  --fq-soft: #C3C9D2;
+  --fq-muted: #9BA3AF;
+  --fq-disabled: #7C8490;
+  --fq-action: #2A62F0;
+  --fq-action-hover: #3B73F2;
+  --fq-on-action: #FFFFFF;
+  --fq-focus: #5B93FF;
+  --fq-ring: #1D3566;
+  --fq-link: #8FB4FF;
+  --fq-pass: #4CC38A;
+  --fq-pass-bg: #14271F;
+  --fq-warn: #E5A53B;
+  --fq-warn-bg: #2B2414;
+  --fq-fail: #FF8A84;
+  --fq-fail-bg: #2A1B1D;
+  --fq-fail-line: #5A2A2C;
+  --fq-info: #8FB4FF;
+  --fq-info-bg: #16233D;
+  --fq-put: #6CA8FF;
+  --fq-shield: #C4A1FF;
+  --fq-scrim: rgba(0, 0, 0, 0.6);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --fq-app: #F6F7F9;
+  --fq-panel: #FFFFFF;
+  --fq-raised: #F0F2F5;
+  --fq-selected: #E4EAF5;
+  --fq-line: #E3E6EB;
+  --fq-line-strong: #D0D5DC;
+  --fq-text: #1B1F26;
+  --fq-soft: #3C4350;
+  --fq-muted: #5C6470;
+  --fq-disabled: #8A919C;
+  --fq-action: #2A62F0;
+  --fq-action-hover: #1F54D6;
+  --fq-on-action: #FFFFFF;
+  --fq-focus: #3B73F2;
+  --fq-ring: #C9DBFF;
+  --fq-link: #1F54D6;
+  --fq-pass: #157F4F;
+  --fq-pass-bg: #E3F5EC;
+  --fq-warn: #9A5B00;
+  --fq-warn-bg: #FFF3D6;
+  --fq-fail: #C7362F;
+  --fq-fail-bg: #FDECEB;
+  --fq-fail-line: #F2B8B4;
+  --fq-info: #1F54D6;
+  --fq-info-bg: #E5EEFF;
+  --fq-put: #1F5FD0;
+  --fq-shield: #6D3FD1;
+  --fq-scrim: rgba(20, 24, 31, 0.45);
+}
+
+@theme inline {
+  --color-fq-app: var(--fq-app);
+  --color-fq-panel: var(--fq-panel);
+  --color-fq-raised: var(--fq-raised);
+  --color-fq-selected: var(--fq-selected);
+  --color-fq-line: var(--fq-line);
+  --color-fq-line-strong: var(--fq-line-strong);
+  --color-fq-text: var(--fq-text);
+  --color-fq-soft: var(--fq-soft);
+  --color-fq-muted: var(--fq-muted);
+  --color-fq-disabled: var(--fq-disabled);
+  --color-fq-action: var(--fq-action);
+  --color-fq-action-hover: var(--fq-action-hover);
+  --color-fq-on-action: var(--fq-on-action);
+  --color-fq-focus: var(--fq-focus);
+  --color-fq-ring: var(--fq-ring);
+  --color-fq-link: var(--fq-link);
+  --color-fq-pass: var(--fq-pass);
+  --color-fq-pass-bg: var(--fq-pass-bg);
+  --color-fq-warn: var(--fq-warn);
+  --color-fq-warn-bg: var(--fq-warn-bg);
+  --color-fq-fail: var(--fq-fail);
+  --color-fq-fail-bg: var(--fq-fail-bg);
+  --color-fq-fail-line: var(--fq-fail-line);
+  --color-fq-info: var(--fq-info);
+  --color-fq-info-bg: var(--fq-info-bg);
+  --color-fq-put: var(--fq-put);
+  --color-fq-shield: var(--fq-shield);
+  --color-fq-scrim: var(--fq-scrim);
+  /* font-fq for the interface, font-fq-mono for anything a machine wrote. */
+  --font-fq: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-fq-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+/* The logo file has a black background: screen it away on dark, and on light
+   flip it (keeping its hues) and multiply the white away. */
+.fq-logo { mix-blend-mode: screen; }
+:root[data-theme="light"] .fq-logo { filter: invert(1) hue-rotate(180deg); mix-blend-mode: multiply; }

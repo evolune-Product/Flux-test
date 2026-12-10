@@ -161,10 +161,10 @@ export default function TestHistoryApp({ user, onLogout }) {
   const totalPages = Math.ceil(total / 20);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white">
+    <div className="min-h-[var(--fq-page-h)] bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white">
 
       {/* ── Header ── */}
-      <div className="sticky top-0 z-50 backdrop-blur-xl border-b border-white/10 bg-slate-900/70">
+      <div className="sticky top-[calc(var(--fq-header-h)+var(--fq-tabs-h))] z-30 backdrop-blur-xl border-b border-white/10 bg-slate-900/70">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button

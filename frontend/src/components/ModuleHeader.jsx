@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, LogOut, Search } from "lucide-react";
 import { openCommandBar } from "../lib/commands.js";
+import { useInShell } from "../shell/ShellContext";
 
 /**
  * ModuleHeader
@@ -37,8 +38,24 @@ export default function ModuleHeader({
   fluid = false,
   compact = false,
   onAvatarClick,
+  pinned = true,
   children,
 }) {
+  // Inside the app shell the logo, Back, search and account controls belong to
+  // the shell. What is left is the page's own bar: its name, status and controls.
+  const inShell = useInShell();
+  if (inShell) {
+    return (
+      <div className={`${pinned ? "sticky top-[calc(var(--fq-header-h)+var(--fq-tabs-h))] z-30" : ""} flex min-h-[var(--fq-pagebar-h)] flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-white/10 bg-slate-950/80 px-4 py-1 backdrop-blur-xl`}>
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <span className="flex-shrink-0 text-sm font-semibold text-white">{title}</span>
+          {subtitle && <span className="hidden truncate text-xs text-slate-400 md:inline">{subtitle}</span>}
+        </div>
+        {children && <div className="flex min-w-0 items-center gap-3">{children}</div>}
+      </div>
+    );
+  }
+
   const hasUser = Boolean(user?.username);
   const avatarClass =
     "flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-sm font-semibold text-white";

@@ -243,7 +243,7 @@ function ConnectionsTab({ justConnected }) {
   const setJ = (key) => (e) => setJira((j) => ({ ...j, [key]: e.target.value }));
 
   return (
-    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[2fr_3fr]">
       <Card title="GitHub" description="Lets Flasqo open issues from failing runs and save results to a repository you choose." testId="settings-github">
         {!settings ? (github.notice ? null : <p className="text-sm text-slate-400">Loading…</p>) : settings.github.connected ? (
           <div className="space-y-4">
@@ -280,7 +280,7 @@ function ConnectionsTab({ justConnected }) {
             <Field label="Jira site"><input className={inputClass} value={jira.site_url} onChange={setJ('site_url')} placeholder="https://yourteam.atlassian.net" /></Field>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Account email"><input className={inputClass} value={jira.email} onChange={setJ('email')} autoComplete="off" /></Field>
-              <Field label="API token" hint="Create one in your Atlassian account under Security → API tokens.">
+              <Field label="API token" hint="From Atlassian: Security → API tokens.">
                 <input className={inputClass} type="password" value={jira.api_token} onChange={setJ('api_token')} autoComplete="off" />
               </Field>
               <Field label="Project key"><input className={inputClass} value={jira.project_key} onChange={setJ('project_key')} placeholder="API" /></Field>
@@ -354,7 +354,7 @@ export default function SettingsApp({ user, onLogout, onUserChange }) {
 
   return (
     <ModuleLayout title="Settings" subtitle="Your account and connections" user={user} onLogout={onLogout} className="text-white">
-      <main className="mx-auto max-w-6xl px-6 py-4">
+      <main className="mx-auto max-w-6xl px-6 py-3">
         <div className="flex flex-col gap-6 md:flex-row">
           <nav role="tablist" aria-label="Settings sections" className="flex flex-shrink-0 gap-1 md:w-48 md:flex-col">
             {TABS.map((t) => { const { id, label } = t; return (

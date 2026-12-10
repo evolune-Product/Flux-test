@@ -1,5 +1,6 @@
 import React from "react";
 import ModuleHeader from "./ModuleHeader";
+import { useInShell } from "../shell/ShellContext";
 
 /**
  * ModuleLayout
@@ -38,9 +39,14 @@ export default function ModuleLayout({
   style,
   children,
 }) {
+  // Inside the app shell the page gets the height the frame leaves, not the
+  // whole window.
+  const inShell = useInShell();
+  const minHeight = inShell ? "min-h-[var(--fq-page-h)]" : "min-h-screen";
+  const pageClass = inShell ? className.replace("h-screen", "h-[var(--fq-page-h)]") : className;
   return (
     <div
-      className={`min-h-screen ${MODULE_BACKGROUND} ${className}`}
+      className={`${minHeight} ${MODULE_BACKGROUND} ${pageClass}`}
       style={style}
     >
       <ModuleHeader
@@ -51,6 +57,7 @@ export default function ModuleLayout({
         fluid={fluid}
         compact={compact}
         onAvatarClick={onAvatarClick}
+        pinned={!className.includes("h-screen")}
       >
         {headerControls}
       </ModuleHeader>
