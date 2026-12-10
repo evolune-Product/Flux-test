@@ -53,7 +53,7 @@ MODULE_LABELS = {
     "smoke": "Scan (health checks)", "auto-discovery": "Scan (discover)", "flow-builder": "Flows (canvas)",
     "integration": "Flows (multi-service)", "regression": "Changes (baseline)", "contract": "Changes (contract)",
     "performance": "Load", "chaos": "Load (resilience, simulated)", "shield": "Shield",
-    "production-gate": "Production Gate", "scheduled": "Saved suite", "vibe-testing": "Vibe testing",
+    "production-gate": "Production Gate", "scheduled": "Saved suite", "ci": "CI run", "vibe-testing": "Vibe testing",
 }
 
 
@@ -297,7 +297,8 @@ def _ticket_out(t: TicketDB, existing: bool = False) -> Dict[str, Any]:
 
 
 async def _create_github(user: UserDB, row: Optional[TicketSettingsDB], title: str, body: str) -> Dict[str, str]:
-    if not user.github_token:
+    github_token = target_auth.open_text(user.github_token)
+    if not github_token:
         raise HTTPException(status_code=400, detail="Connect GitHub first.")
     if not row or not row.github_repo:
         raise HTTPException(status_code=400, detail="Choose the repository tickets should go to.")
@@ -305,7 +306,7 @@ async def _create_github(user: UserDB, row: Optional[TicketSettingsDB], title: s
         async with httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
             resp = await client.post(
                 f"{GITHUB_API}/repos/{row.github_repo}/issues",
-                headers={"Authorization": f"Bearer {user.github_token}", "Accept": "application/vnd.github+json",
+                headers={"Authorization": f"Bearer {github_token}", "Accept": "application/vnd.github+json",
                          "User-Agent": "flasqo"},
                 json={"title": title, "body": body})
     except httpx.HTTPError:

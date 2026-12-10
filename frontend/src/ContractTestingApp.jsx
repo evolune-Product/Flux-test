@@ -26,6 +26,7 @@ import ModuleLayout from './components/ModuleLayout';
 import AreaTabs from './components/AreaTabs.jsx';
 import { CHANGES_AREA_TABS } from './lib/areas.js';
 import { redactHeadersText } from './lib/apiProfiles.js';
+import ApiProfileBar from './components/ApiProfileBar.jsx';
 
 const ContractTestingApp = ({ user, onLogout }) => {
 
@@ -53,6 +54,8 @@ const ContractTestingApp = ({ user, onLogout }) => {
   });
 
   // Provider verification form
+  // A saved API chosen in the Saved APIs bar: its credentials are added on the server.
+  const [savedApi, setSavedApi] = useState(null);
   const [providerForm, setProviderForm] = useState({
     provider_url: '',
     custom_headers: ''
@@ -368,7 +371,8 @@ const ContractTestingApp = ({ user, onLogout }) => {
         contract_id: selectedContract.contract_id,
         provider_url: providerForm.provider_url,
         timeout: 10,
-        custom_headers: customHeaders
+        custom_headers: customHeaders,
+        auth_config: savedApi
       };
 
       const response = await apiFetch('/contract/verify-provider', {
@@ -1032,6 +1036,17 @@ const ContractTestingApp = ({ user, onLogout }) => {
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <ApiProfileBar
+                      baseUrl={providerForm.provider_url}
+                      auth={savedApi || { type: 'none' }}
+                      urlLabel="Provider Base URL"
+                      saveable={false}
+                      onUse={({ baseUrl, auth }) => {
+                        setSavedApi(auth);
+                        if (baseUrl && !providerForm.provider_url.trim()) setProviderForm((f) => ({ ...f, provider_url: baseUrl }));
+                      }}
+                      onClear={() => setSavedApi(null)}
+                    />
                     <div>
                       <label style={labelStyle}>Provider Base URL *</label>
                       <input
@@ -1047,7 +1062,7 @@ const ContractTestingApp = ({ user, onLogout }) => {
                     </div>
 
                     <div>
-                      <label style={labelStyle}>Custom Headers (JSON) — optional</label>
+                      <label style={labelStyle}>{savedApi ? 'Extra Headers (JSON) — optional, the saved API already adds its credentials' : 'Custom Headers (JSON) — optional'}</label>
                       <textarea
                         value={providerForm.custom_headers}
                         onChange={(e) => setProviderForm({ ...providerForm, custom_headers: e.target.value })}

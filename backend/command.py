@@ -50,6 +50,8 @@ ROUTES: Dict[str, Dict[str, Any]] = {
     "/regression":         {"label": "Changes: baselines",      "words": ["regression", "baseline", "changes", "diff"]},
     "/contract":           {"label": "Changes: contracts",      "words": ["contract", "schema"]},
     "/performance":        {"label": "Load",                    "words": ["load", "performance", "stress", "spike", "latency"]},
+    "/chaos":              {"label": "Chaos Testing",           "words": ["chaos", "resilience", "failure injection"]},
+    "/vibe-testing":       {"label": "Vibe Testing",            "words": ["vibe", "exploratory", "screenshot", "apk"]},
     "/shield":             {"label": "Shield security scans",   "words": ["shield", "security", "owasp", "bola", "idor", "ssrf", "pentest", "vulnerability", "vulnerabilities"]},
     "/prod-gate":          {"label": "Production Gate",         "words": ["gate", "production gate", "pre-deploy"]},
     "/ci-trigger":         {"label": "CI/CD",                   "words": ["ci", "cd", "pipeline", "api key", "github actions"]},

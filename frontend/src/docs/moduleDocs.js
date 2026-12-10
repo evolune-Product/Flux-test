@@ -199,13 +199,12 @@ export const MODULE_DOCS = {
     ]
   },
   "performance": {
-    "title": "Load: Performance",
+    "title": "Load",
     "area": "Load",
-    "tab": "Performance",
-    "shortTitle": "Performance",
+    "shortTitle": "Load",
     "route": "/performance",
     "guideHref": "/guides/api-load-testing/",
-    "summary": "The Performance page of Load sends a large number of requests to one API endpoint and measures how fast and how reliably it responds. You choose from six ready-made test types covering response time, load, stress, spike and endurance.",
+    "summary": "Load sends a large number of requests to one API endpoint and measures how fast and how reliably it responds. You choose from six ready-made test types covering response time, load, stress, spike and endurance.",
     "whenToUse": "Use it when you need to know how an endpoint holds up under heavy or sustained traffic before real users hit it.",
     "before": [
       "The full URL of the single endpoint you want to test",
@@ -264,13 +263,12 @@ export const MODULE_DOCS = {
     ]
   },
   "chaos": {
-    "title": "Load: Resilience (simulated)",
-    "area": "Load",
-    "tab": "Resilience (simulated)",
-    "shortTitle": "Resilience (simulated)",
+    "title": "Chaos Testing",
+    "area": "Chaos Testing",
+    "shortTitle": "Chaos Testing",
     "route": "/chaos",
     "guideHref": "/guides/api-chaos-testing/",
-    "summary": "The Resilience page of Load sends a batch of requests to one API endpoint and deliberately injects failures such as timeouts, server errors, slow responses and network drops into a share of them. It then gives you a resilience score and a breakdown of how the run behaved.",
+    "summary": "Chaos Testing sends a batch of requests to one API endpoint from your browser and simulates failures such as timeouts, server errors, slow responses and network drops on a share of them. It then gives you a resilience score and a breakdown of how the run behaved.",
     "whenToUse": "Use it when you want to see how an endpoint holds up when a portion of its traffic fails or slows down.",
     "before": [
       "The full URL of the endpoint you want to test",
@@ -791,7 +789,7 @@ export const MODULE_DOCS = {
     "steps": [
       {
         "title": "Open the Overview",
-        "detail": "Open Release from the hub. The \"Overview\" tab is the first tab in the row."
+        "detail": "Open Release from the hub. The \"Overview\" tab is the first tab in the row. Once you have run something, signing in takes you straight here."
       },
       {
         "title": "Choose the API",
@@ -822,7 +820,8 @@ export const MODULE_DOCS = {
     ],
     "tips": [
       "Nothing is run from this page. To change the verdict, run the relevant module and come back.",
-      "You can also get here from the command bar (Ctrl+K) by typing a question such as \"can I ship api.example.com?\"."
+      "You can also get here from the command bar (Ctrl+K) by typing a question such as \"can I ship api.example.com?\".",
+      "After signing in you land on this page if you have run anything in the last 90 days, and on the hub if you have not. The hub is always one click away through \"Back\"."
     ]
   },
   "prod-gate": {
@@ -914,7 +913,11 @@ export const MODULE_DOCS = {
       },
       {
         "title": "Run it once now (optional)",
-        "detail": "Click \"Run now\" on the schedule to run it immediately instead of waiting. Otherwise the first run happens one interval after you add the schedule."
+        "detail": "Click \"Run now\" on the schedule to run it immediately instead of waiting. The button changes to \"Running…\" and the result appears on the card by itself when the run ends, so you can leave the page. Otherwise the first run happens one interval after you add the schedule."
+      },
+      {
+        "title": "Choose whether to get email alerts",
+        "detail": "Each schedule has an \"Email alerts on\" switch, on by default. Click it to turn alerts off for that schedule. The line under the page title shows which address the alerts go to."
       },
       {
         "title": "Read what changed",
@@ -934,12 +937,16 @@ export const MODULE_DOCS = {
       "The first recorded run has nothing to compare with. The next run is compared with it.",
       "\"Nothing changed\" can still mean tests are failing: the card says how many are still failing.",
       "Each card shows when the next run is due, or \"paused\".",
-      "Every scheduled run is also listed in Test History."
+      "Every scheduled run is also listed in Test History.",
+      "An alert email is sent when a scheduled run starts failing, when more tests break on a schedule that was already failing, when a run could not start, and when it is passing again. It lists the failing test names and links back to Schedules."
     ],
     "tips": [
       "Each suite can have one schedule, and an account can have up to 10 schedules.",
       "If the suite behind a schedule is deleted, the schedule is switched off.",
-      "Schedules are checked about once a minute, so a run can start up to a minute after its due time."
+      "Schedules are checked about once a minute, so a run can start up to a minute after its due time.",
+      "A schedule that stays broken does not email you on every run: only a change sends an alert.",
+      "A run you start yourself with \"Run now\" never sends an alert email.",
+      "Alerts go to the email address on your account. Change it under Settings."
     ]
   },
   "ci-trigger": {
@@ -979,7 +986,7 @@ export const MODULE_DOCS = {
       },
       {
         "title": "Push and check the runs",
-        "detail": "After your pipeline runs, open the \"Run History\" tab and click \"Refresh\" to see the latest runs. Click a run to expand its details."
+        "detail": "After your pipeline runs, open the \"Run History\" tab and click \"Refresh\" to see the latest runs. Click a run to expand its details. Finished runs are also listed in Test History as \"CI run\", with the suite, branch and commit."
       },
       {
         "title": "Revoke keys you no longer need",
@@ -991,7 +998,8 @@ export const MODULE_DOCS = {
       "Next to the status you see the run ID, the branch, the short commit ID and what triggered it, plus the time it started.",
       "On the right are the passed count, the failed count, the pass rate as a percentage (green at 100%, amber from 70%, red below) and how long the run took.",
       "Expanding a run shows \"Suite ID\", \"Completed\" and \"Environment\", a \"Failures\" list with each failed test and its details, any error message, and a \"View full report\" link when a report is available.",
-      "The key list shows each key's name, its first few characters, when it was created, when it was last used and when it expires. Revoked keys are greyed out and tagged \"revoked\"."
+      "The key list shows each key's name, its first few characters, when it was created, when it was last used and when it expires. Revoked keys are greyed out and tagged \"revoked\".",
+      "In Test History, a failed \"CI run\" has a \"Ticket\" button to create a GitHub or Jira issue from it."
     ],
     "tips": [
       "The full key is shown only once. Flasqo stores only a hash, so a lost key cannot be recovered and you must create a new one.",
@@ -1067,9 +1075,71 @@ export const MODULE_DOCS = {
       "Shield scans also appear in Test History."
     ]
   },
+  "account": {
+    "title": "Your account: sign-in, email and Settings",
+    "area": "Across Flasqo",
+    "tab": "Account and Settings",
+    "shortTitle": "Settings",
+    "route": "/settings",
+    "summary": "How to get into Flasqo and manage your account: confirming your email address, resetting a forgotten password, and the Settings page where you change your name, email address and password and connect GitHub and Jira.",
+    "whenToUse": "Use it when you sign up, cannot sign in, or want to change something about your account.",
+    "before": [
+      "Access to the inbox of the email address you signed up with",
+      "For a password change: your current password, or access to that inbox to reset it"
+    ],
+    "steps": [
+      {
+        "title": "Confirm your email address after signing up",
+        "detail": "When you sign up with a username and password, Flasqo emails you a link and shows \"Please verify your email address\" in place of the app. Open the link (it works for 24 hours, on any device) and the app opens by itself. Click \"Send the link again\" if the email did not arrive. Signing up with Google or GitHub skips this step."
+      },
+      {
+        "title": "Reset a forgotten password",
+        "detail": "On the sign-in form click \"Forgot password?\", enter your email address or username and click \"Email me a reset link\". Open the link in the email, type a new password twice and click \"Save new password\". The link works for 60 minutes and only once."
+      },
+      {
+        "title": "Open Settings",
+        "detail": "Click your name or initial at the top right of any page. Settings has four sections: \"Profile\", \"Password\", \"Connections\" and \"Saved APIs\"."
+      },
+      {
+        "title": "Change your name and links",
+        "detail": "Under \"Profile\", edit \"Full name\", \"LinkedIn link\" and \"GitHub link\" and click \"Save profile\". The username cannot be changed."
+      },
+      {
+        "title": "Change your email address",
+        "detail": "Under \"Profile\", in the \"Email address\" card, enter the \"New email address\" and your \"Current password\" and click \"Send confirmation link\". The change happens only when you open the link sent to the new address."
+      },
+      {
+        "title": "Change your password",
+        "detail": "Under \"Password\", enter the \"Current password\" and the new one twice, then click \"Change password\". If you do not remember the current one, click \"Forgot your current password?\" to get a reset link by email."
+      },
+      {
+        "title": "Connect GitHub or Jira",
+        "detail": "Under \"Connections\", click \"Connect GitHub\" and enter the \"Repository for tickets\", or fill in the Jira site, account email, API token and project key. These are used for tickets and for saving results to a repository."
+      },
+      {
+        "title": "Review your saved APIs",
+        "detail": "\"Saved APIs\" lists the APIs you saved from the testing pages. You can delete one here; to change its credentials, save the API again from a testing page."
+      }
+    ],
+    "results": [
+      "Under \"Profile\", the email field shows \"Confirmed.\" once your address is verified.",
+      "After an email change, your old address receives a notice that the address was changed.",
+      "Resetting a password through the emailed link signs the account out on every device, and you sign in again with the new password.",
+      "Changing your password from Settings keeps you signed in on the device you used."
+    ],
+    "tips": [
+      "Until the email address is confirmed, no part of Flasqo can be used.",
+      "An account created with Google or GitHub has no Flasqo password: it cannot reset one, and its email address comes from that provider.",
+      "If \"Forgot password?\" is used for a Google or GitHub account, the email explains how to sign in instead of sending a reset link.",
+      "For privacy, \"Forgot password?\" shows the same message whether or not an account exists, so no email simply means no matching account.",
+      "An account can be signed in from one place at a time. Signing in somewhere else asks before it replaces the other session.",
+      "GitHub and Jira tokens are stored encrypted."
+    ]
+  },
   "shared-tools": {
     "title": "Saved APIs, command bar and tickets",
     "area": "Across Flasqo",
+    "tab": "Saved APIs, command bar, tickets",
     "shortTitle": "the hub",
     "route": "/",
     "summary": "Three tools work across every module: saved APIs (store a URL and its credentials once), the command bar (jump anywhere or type what you want), and tickets (turn a failing run into a GitHub or Jira issue).",
@@ -1096,7 +1166,7 @@ export const MODULE_DOCS = {
       },
       {
         "title": "Create a ticket from a failing run",
-        "detail": "In Test History or on a schedule, click \"Ticket\" on a failed run. Choose \"GitHub\" or \"Jira\", connect it the first time, check the title and the \"What will be sent\" preview, then click \"Create GitHub issue\" or \"Create Jira issue\"."
+        "detail": "In Test History (including scheduled and CI runs) or on a schedule, click \"Ticket\" on a failed run. Choose \"GitHub\" or \"Jira\", connect it the first time, check the title and the \"What will be sent\" preview, then click \"Create GitHub issue\" or \"Create Jira issue\"."
       }
     ],
     "results": [
@@ -1108,7 +1178,7 @@ export const MODULE_DOCS = {
       "Saved API credentials are encrypted on the server and added to requests there. They are not stored in your browser.",
       "Deleting a saved API means flows, suites and scenarios that use it will need new credentials.",
       "Tickets contain check names, a short reason for each and counts. They never include response bodies or credentials.",
-      "The Jira API token is encrypted and never shown again after you connect.",
+      "The Jira API token and the GitHub connection are stored encrypted, and the Jira token is never shown again after you connect. Both are managed under Settings, in \"Connections\".",
       "Press Esc to close the command bar."
     ]
   }
@@ -1132,8 +1202,7 @@ export const MODULE_DOC_GROUPS = [
   {
     "area": "Load",
     "ids": [
-      "performance",
-      "chaos"
+      "performance"
     ]
   },
   {
@@ -1148,12 +1217,6 @@ export const MODULE_DOC_GROUPS = [
     "ids": [
       "auto-discovery",
       "smoke"
-    ]
-  },
-  {
-    "area": "Vibe Testing",
-    "ids": [
-      "vibe-testing"
     ]
   },
   {
@@ -1179,9 +1242,22 @@ export const MODULE_DOC_GROUPS = [
     ]
   },
   {
+    "area": "Chaos Testing",
+    "ids": [
+      "chaos"
+    ]
+  },
+  {
+    "area": "Vibe Testing",
+    "ids": [
+      "vibe-testing"
+    ]
+  },
+  {
     "area": "Across Flasqo",
     "ids": [
-      "shared-tools"
+      "shared-tools",
+      "account"
     ]
   }
 ];

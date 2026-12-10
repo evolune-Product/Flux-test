@@ -14,7 +14,7 @@ const MODULE_SAMPLES = {
   functional: ["POST /users · missing email", "→ 422 as expected"],
   smoke: ["GET /health → 200 · 5ms", "12 / 12 critical checks pass"],
   performance: ["500 users · 60s", "p95 212ms · 0.4% errors"],
-  chaos: ["inject: 2s latency", "retried ok · no data lost"],
+  chaos: ["inject: 20% timeouts", "resilience score 84%"],
   fuzz: ["payload: ' OR 1=1 --", "→ 400 handled · 0 crashes"],
   regression: ["baseline vs current", "2 fields changed · 1 removed"],
   contract: ["consumer: billing-ui", "provider meets 14 / 14 terms"],
@@ -71,12 +71,12 @@ function TestingTypesLanding({ user, onLogout }) {
       id: "performance",
       title: "Load",
       description:
-        "See how an API behaves under pressure: response-time percentiles, load, stress, spike and endurance runs, plus simulated failure scenarios to check how clients cope.",
+        "See how an API behaves under pressure: response-time percentiles, load, stress, spike and endurance runs, with a throughput and error breakdown.",
       features: [
         "P50 / P95 / P99 Response Times",
         "Load, Stress and Spike Runs",
         "Throughput and Error Breakdown",
-        "Simulated Failure Scenarios",
+        "Endurance Runs",
         "Shareable Reports",
       ],
       route: "/performance",
@@ -117,23 +117,6 @@ function TestingTypesLanding({ user, onLogout }) {
       launchHref: "/auto-discovery",
       docsHref: "/help/auto-discovery",
       color: "emerald",
-    },
-    {
-      id: "vibe-testing",
-      title: "Vibe Testing",
-      description:
-        "AI-powered exploratory testing from real artifacts. Crawl web apps, analyze screenshots, upload source code, or drop an APK to instantly generate test scenarios.",
-      features: [
-        "Web App Crawler + AI",
-        "Screenshot UI Analysis",
-        "ZIP/Source Code Upload",
-        "APK Manifest Analysis",
-        "Instant Test Scenarios",
-      ],
-      route: "/vibe-testing",
-      launchHref: "/vibe-testing",
-      docsHref: "/help/vibe-testing",
-      color: "fuchsia",
     },
     {
       id: "flow-builder",
@@ -189,6 +172,33 @@ function TestingTypesLanding({ user, onLogout }) {
       color: "cyan",
       badge: "SECURITY",
       newTab: true,
+    },
+  ];
+
+  // Other kinds of testing teams do, kept apart from the main modules so the
+  // hub leads with the ones most APIs need.
+  const exploreTypes = [
+    {
+      id: "chaos",
+      title: "Chaos Testing",
+      description:
+        "See how an endpoint holds up when part of its traffic fails. Timeouts, server errors, slow responses and network drops are simulated on a share of the requests, and the run is scored for resilience.",
+      features: ["Simulated Failures", "Resilience Score", "Failure Breakdown"],
+      route: "/chaos",
+      launchHref: "/chaos",
+      docsHref: "/help/chaos",
+      color: "orange",
+    },
+    {
+      id: "vibe-testing",
+      title: "Vibe Testing",
+      description:
+        "AI-powered exploratory testing from real artifacts. Crawl web apps, analyze screenshots, upload source code, or drop an APK to instantly generate test scenarios.",
+      features: ["Web App Crawler", "Screenshot UI Analysis", "Source Code Upload"],
+      route: "/vibe-testing",
+      launchHref: "/vibe-testing",
+      docsHref: "/help/vibe-testing",
+      color: "fuchsia",
     },
   ];
 
@@ -282,8 +292,23 @@ function TestingTypesLanding({ user, onLogout }) {
 
         {/* Testing modules — each card leads with a sample of the module's
             output instead of an icon */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-          {testingTypes.map((testType) => {
+        {[{ key: "main", items: testingTypes }, { key: "explore", items: exploreTypes }].map((section) => (
+        <React.Fragment key={section.key}>
+        {section.key === "explore" && (
+          <div className="mb-3 mt-10" data-testid="hub-explore-heading">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-blue-300">
+              More ways to test
+            </p>
+            <h2 className="mt-2 text-lg font-semibold leading-tight text-white">
+              Explore other kinds of testing
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-gray-400">
+              Not part of every release, but worth a look when you want to go further.
+            </p>
+          </div>
+        )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3" data-testid={`hub-${section.key}-cards`}>
+          {section.items.map((testType) => {
             const sample = MODULE_SAMPLES[testType.id];
             return (
               <div
@@ -302,9 +327,9 @@ function TestingTypesLanding({ user, onLogout }) {
                 )}
 
                 <div className="mb-1.5 flex items-start justify-between gap-2">
-                  <h2 className="text-sm font-semibold leading-tight text-white">
+                  <h3 className="text-sm font-semibold leading-tight text-white">
                     {testType.title}
-                  </h2>
+                  </h3>
                   {testType.badge && (
                     <span className="flex-shrink-0 rounded border border-blue-400/30 bg-blue-500/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-blue-300">
                       {testType.badge}
@@ -345,8 +370,8 @@ function TestingTypesLanding({ user, onLogout }) {
             );
           })}
         </div>
-
-        
+        </React.Fragment>
+        ))}
       </div>
 
       {/* Footer — single slim row */}

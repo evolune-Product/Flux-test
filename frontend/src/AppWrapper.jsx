@@ -7,7 +7,7 @@ import {
 } from "react-router-dom";
 
 import CommandBar from "./components/CommandBar.jsx";
-import { VerifyEmailBanner, VerifyEmailLanding } from "./components/EmailVerification.jsx";
+import { EmailGate, VerifyEmailLanding } from "./components/EmailVerification.jsx";
 import { ResetPasswordLanding } from "./components/PasswordReset.jsx";
 
 // ── Lazy-loaded route components ────────────────────────────────────────────
@@ -52,7 +52,8 @@ const SharedShieldReportApp = lazy(() => import("./SharedShieldReportApp.jsx"));
 import ErrorBoundary from "./ErrorBoundary.jsx";
 import { setPageMeta, NOINDEX_META } from "./seo.js";
 import { API_BASE_URL } from './lib/api.js';
-import { consumePostLoginRedirect, clearPostLoginRedirect } from './lib/postLoginRedirect.js';
+import { consumePostLoginRedirect, clearPostLoginRedirect, markFreshLogin } from './lib/postLoginRedirect.js';
+import HomeRoute from './components/HomeRoute.jsx';
 import { clearHubScroll } from './hooks/useHubScrollRestore.js';
 import useSingleSession from './hooks/useSingleSession.js';
 import SessionDialog from './components/SessionDialog.jsx';
@@ -299,11 +300,9 @@ function AppWrapper() {
         // Strip the token from the URL; land on the page the visitor asked
         // for before logging in (e.g. /shield), else the hub. The Router
         // mounts after this and reads the path.
-        window.history.replaceState(
-          {},
-          document.title,
-          consumePostLoginRedirect() || "/",
-        );
+        const oauthRedirect = consumePostLoginRedirect();
+        markFreshLogin(!oauthRedirect);
+        window.history.replaceState({}, document.title, oauthRedirect || "/");
         setLoading(false);
         return;
       }
@@ -338,6 +337,7 @@ function AppWrapper() {
     // there instead of on the hub.
     const redirectTo = consumePostLoginRedirect();
     if (redirectTo) window.history.replaceState({}, document.title, redirectTo);
+    markFreshLogin(!redirectTo);
     setSessionNotice(null);
     setUser(userData);
     setTimeout(() => {
@@ -361,6 +361,7 @@ function AppWrapper() {
       // Set the destination before the Router mounts (it mounts on setUser).
       const redirectTo = consumePostLoginRedirect();
       if (redirectTo) window.history.replaceState({}, document.title, redirectTo);
+      markFreshLogin(!redirectTo);
       await applyOAuthToken({
         token: data.token,
         userId: data.user_id,
@@ -816,19 +817,22 @@ function AppWrapper() {
   return (
     <Suspense fallback={<PageSkeleton />}>
     <Router>
-      {/* Ctrl/Cmd+K anywhere in the app */}
-      <CommandBar />
       <VerifyEmailLanding />
       <ResetPasswordLanding />
-      <VerifyEmailBanner />
+      {/* Nothing in the app is reachable until the email address is confirmed */}
+      <EmailGate onLogout={handleLogout}>
+      {/* Ctrl/Cmd+K anywhere in the app */}
+      <CommandBar />
       <Routes>
           <Route
             path="/"
             element={
               <ErrorBoundary>
-                <AppPageShell>
-                  <TestingTypesLanding user={user} onLogout={handleLogout} />
-                </AppPageShell>
+                <HomeRoute fallback={<PageSkeleton />}>
+                  <AppPageShell>
+                    <TestingTypesLanding user={user} onLogout={handleLogout} />
+                  </AppPageShell>
+                </HomeRoute>
               </ErrorBoundary>
             }
           />
@@ -1062,6 +1066,7 @@ function AppWrapper() {
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+      </EmailGate>
       </Router>
     </Suspense>
   );

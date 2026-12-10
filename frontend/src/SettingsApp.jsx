@@ -97,6 +97,7 @@ function ProfileTab({ me, onSaved }) {
       </>
     );
   return (
+    <div className="space-y-6">
     <Card title="Profile" description="Your name and links. Teammates see the name on shared suites." testId="settings-profile">
       <form onSubmit={save} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -111,6 +112,44 @@ function ProfileTab({ me, onSaved }) {
           <Field label="GitHub link"><input className={inputClass} value={form.github_url} onChange={set('github_url')} maxLength={300} placeholder="https://github.com/…" /></Field>
         </div>
         <button type="submit" disabled={busy} className={primaryButton}>{busy && <Loader2 size={14} className="animate-spin" />} Save profile</button>
+      </form>
+      <Notice state={notice} />
+    </Card>
+    <ChangeEmailCard me={me} />
+    </div>
+  );
+}
+
+function ChangeEmailCard({ me }) {
+  const [form, setForm] = useState({ email: '', password: '' });
+  const { busy, notice, run } = useAction();
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  if (!me.has_password) {
+    return (
+      <Card title="Email address" testId="settings-email">
+        <p className="text-sm text-slate-400">
+          This account signs in with Google or GitHub, so its email address (<span className="text-slate-200">{me.email}</span>) comes from there and cannot be changed here.
+        </p>
+      </Card>
+    );
+  }
+  const submit = (e) => {
+    e.preventDefault();
+    run(async () => {
+      const sent = await sendJson('/auth/change-email', 'POST', { new_email: form.email.trim(), current_password: form.password });
+      setForm({ email: '', password: '' });
+      return sent;
+    }, `We sent a link to ${form.email.trim()}. Your address changes when you open it; until then it stays ${me.email}.`);
+  };
+  return (
+    <Card title="Email address" description={`Currently ${me.email}. A link is sent to the new address, and the change happens only when you open it.`} testId="settings-email">
+      <form onSubmit={submit} className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="New email address"><input type="email" required className={inputClass} value={form.email} onChange={set('email')} maxLength={254} placeholder="you@example.com" autoComplete="email" /></Field>
+          <Field label="Current password" hint="To confirm it is you."><input type="password" required className={inputClass} value={form.password} onChange={set('password')} autoComplete="current-password" /></Field>
+        </div>
+        <button type="submit" disabled={busy || !form.email || !form.password} className={primaryButton}>{busy && <Loader2 size={14} className="animate-spin" />} Send confirmation link</button>
       </form>
       <Notice state={notice} />
     </Card>
@@ -143,11 +182,22 @@ function SecurityTab({ me }) {
       setForm({ current: '', next: '', again: '' });
     }, 'Password changed.');
   };
+  // Same emailed link as "Forgot password?" on the sign-in form, without signing out first.
+  const forgot = () => run(async () => {
+    await sendJson('/auth/forgot-password', 'POST', { identifier: me.username });
+  }, `We emailed a reset link to ${me.email}. It works for 60 minutes; using it signs you out everywhere. If you asked a moment ago, use that email.`);
 
   return (
     <Card title="Password" description="At least 8 characters. You stay signed in here after changing it." testId="settings-security">
       <form onSubmit={save} className="max-w-md space-y-4">
-        <Field label="Current password"><input className={inputClass} type="password" autoComplete="current-password" value={form.current} onChange={set('current')} required /></Field>
+        <Field label="Current password"
+               hint={me.email_verification_available && (
+                 <button type="button" onClick={forgot} disabled={busy} className="underline hover:text-white disabled:opacity-50">
+                   Forgot your current password?
+                 </button>
+               )}>
+          <input className={inputClass} type="password" autoComplete="current-password" value={form.current} onChange={set('current')} required />
+        </Field>
         <Field label="New password"><input className={inputClass} type="password" autoComplete="new-password" value={form.next} onChange={set('next')} maxLength={72} required /></Field>
         <Field label="New password again"><input className={inputClass} type="password" autoComplete="new-password" value={form.again} onChange={set('again')} maxLength={72} required /></Field>
         <button type="submit" disabled={busy || !form.current || !form.next || !form.again} className={primaryButton}>

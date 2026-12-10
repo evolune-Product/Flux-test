@@ -7,8 +7,6 @@ import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 import ModuleLayout from './components/ModuleLayout';
-import AreaTabs from './components/AreaTabs.jsx';
-import { LOAD_AREA_TABS } from './lib/areas.js';
 import { redactHeadersText } from './lib/apiProfiles.js';
 
 const PerformanceTestingApp = ({ onLogout }) => {
@@ -340,7 +338,6 @@ const PerformanceTestingApp = ({ onLogout }) => {
     <ModuleLayout
       title="Load"
       subtitle="Performance · load, stress and endurance"
-      headerControls={<AreaTabs tabs={LOAD_AREA_TABS} />}
       user={user}
       onLogout={onLogout}
       style={{

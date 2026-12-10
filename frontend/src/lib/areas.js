@@ -20,13 +20,9 @@ export const CHANGES_AREA_TABS = [
   { label: 'Contracts', to: '/contract', hint: 'Verify a provider still honours the contract its consumers rely on' },
 ];
 
-// How the API behaves under pressure. Both currently send their requests from
-// the browser; the Resilience tab simulates failures on the client side and does
-// not inject anything into the target.
-export const LOAD_AREA_TABS = [
-  { label: 'Performance', to: '/performance', hint: 'Response time, load, stress, spike and endurance runs' },
-  { label: 'Resilience (simulated)', to: '/chaos', hint: 'Simulated latency, errors and timeouts to see how a client copes' },
-];
+// Load (/performance) is a single page, so it has no tabs. Chaos (/chaos) and
+// Vibe Testing (/vibe-testing) are standalone pages listed under "More ways to
+// test" on the hub.
 
 // Two views of the same engine: an ordered chain of requests passing variables forward.
 export const FLOW_AREA_TABS = [

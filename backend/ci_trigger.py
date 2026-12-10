@@ -44,7 +44,7 @@ import target_auth  # noqa: E402
 # "CI/CD TRIGGER MODULE" block near the bottom of backend.py) *after* all of
 # these names are already bound at module scope. Do not add a top-level
 # `import ci_trigger` anywhere in backend.py itself, or this becomes circular.
-from backend import Base, engine, get_db, security, verify_token, JSONB  # noqa: E402
+from backend import Base, engine, get_db, security, verify_token, JSONB, TestRunSessionDB  # noqa: E402
 
 _KEY_PREFIX  = "flq_live_"
 _BACKEND_URL = os.getenv("BACKEND_URL", "https://flasqo.com")
@@ -395,6 +395,59 @@ def _run_suite(suite: Dict[str, Any], req: TriggerRequest) -> Dict[str, Any]:
     }
 
 
+# ── Test History ───────────────────────────────────────────────────────────────
+# A finished pipeline run is also written to Test History (module "ci"), so it
+# sits beside every other run and can be turned into a ticket. Only test names,
+# pass/fail and a short reason are kept there: never response bodies.
+
+HISTORY_MODULE = "ci"
+MAX_TESTS_KEPT = 300              # per run, in history
+
+
+def short_reason(details: Any) -> str:
+    """Why a test failed, without the response the runner appends to it."""
+    text_ = " ".join(str(details or "").split())
+    for marker in ("Response:", "Response body:", "Body:"):
+        text_ = text_.split(marker, 1)[0]
+    return text_.strip()[:200]
+
+
+def tests_of(results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Name + status (+ a short reason for failures). Response bodies are not kept."""
+    seen: Dict[str, int] = {}
+    out = []
+    for r in results[:MAX_TESTS_KEPT]:
+        name = str(r.get("test") or "Unnamed test")[:200]
+        seen[name] = seen.get(name, 0) + 1
+        if seen[name] > 1:                           # keep duplicate names apart
+            name = f"{name} #{seen[name]}"
+        row = {"name": name, "status": "PASS" if r.get("status") == "PASS" else "FAIL"}
+        if row["status"] == "FAIL":
+            row["details"] = short_reason(r.get("details"))
+        out.append(row)
+    return out
+
+
+def record_in_history(db: Session, run: "CIRunDB", suite: Dict[str, Any], data: Dict[str, Any]) -> None:
+    """Add a finished CI run to Test History. Never raises: the pipeline's
+    answer must not depend on this bookkeeping."""
+    try:
+        db.add(TestRunSessionDB(
+            session_id=secrets.token_urlsafe(16), user_id=run.user_id, module=HISTORY_MODULE,
+            api_url=run.base_url_override or suite["api_url"],
+            total_tests=data["total"], passed=data["passed"], failed=data["failed"],
+            duration_ms=data["duration_ms"], overall_status="PASS" if data["failed"] == 0 else "FAIL",
+            result_json={"source": "ci", "run_id": run.run_id, "suite_id": run.suite_id,
+                         "suite_name": suite["suite_name"], "branch": run.branch,
+                         "commit_sha": (run.commit_sha or "")[:40] or None, "environment": run.environment,
+                         "triggered_by": run.triggered_by, "tests": tests_of(data["results"])},
+            executed_at=datetime.utcnow(),
+        ))
+        db.commit()
+    except Exception:
+        db.rollback()
+
+
 def _background_run(run_id: str, suite: Dict[str, Any], req: TriggerRequest) -> None:
     """Background task: runs outside request context — owns its own DB session."""
     from backend import SessionLocal
@@ -413,6 +466,8 @@ def _background_run(run_id: str, suite: Dict[str, Any], req: TriggerRequest) -> 
         run.duration_ms  = data["duration_ms"]
         run.results      = data["results"]
         run.completed_at = datetime.utcnow()
+        db.commit()
+        record_in_history(db, run, suite, data)
 
     except Exception as exc:
         run = db.query(CIRunDB).filter(CIRunDB.run_id == run_id).first()
@@ -630,6 +685,7 @@ async def trigger_sync(
     ci_run.results      = data["results"]
     ci_run.completed_at = finished
     db.commit()
+    record_in_history(db, ci_run, suite, data)
 
     pass_rate = round(data["passed"] / data["total"] * 100, 1) if data["total"] else 0.0
     failures  = [FailureItem(**f) for f in data["failures"]]

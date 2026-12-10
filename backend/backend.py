@@ -210,7 +210,7 @@ class UserDB(Base):
     full_name = Column(String, nullable=True)  # User's full name
     linkedin_url = Column(String, nullable=True)  # LinkedIn profile
     github_url = Column(String, nullable=True)  # GitHub profile
-    github_token = Column(String, nullable=True)  # GitHub access token for repo access
+    github_token = Column(String, nullable=True)  # GitHub access token, sealed (target_auth.seal_text)
     github_username = Column(String, nullable=True)  # GitHub username
     github_repo = Column(String, nullable=True)  # Default GitHub repo name
     # True once the user has proved they own the address: by opening the link
@@ -299,6 +299,7 @@ class RegressionBaselineDB(Base):
     http_method = Column(String, nullable=False, default='GET')
     request_body = Column(JSONB, nullable=True)
     custom_headers = Column(JSONB, nullable=True)
+    auth_config = Column(JSONB, nullable=True)   # reference to a saved API profile, never a secret
     baseline_response = Column(JSONB, nullable=False)  # Stores baseline response data
     expected_status = Column(Integer, nullable=False, default=200)
     expected_response_time_ms = Column(Integer, nullable=True)  # Max acceptable response time
@@ -583,6 +584,65 @@ try:
 except Exception as _exc:      # e.g. two workers starting at once; the columns then exist
     print(f"⚠️  Email-verification migration: {_exc}")
 
+
+def migrate_baseline_auth() -> None:
+    """Add regression_baselines.auth_config to a database that predates it."""
+    from sqlalchemy import inspect as _inspect, text as _sql
+    if "auth_config" not in {c["name"] for c in _inspect(engine).get_columns("regression_baselines")}:
+        kind = "JSONB" if engine.dialect.name == "postgresql" else "JSON"
+        with engine.begin() as conn:
+            conn.execute(_sql(f"ALTER TABLE regression_baselines ADD COLUMN auth_config {kind}"))
+
+
+try:
+    migrate_baseline_auth()
+except Exception as _exc:      # e.g. two workers starting at once; the column then exists
+    print(f"⚠️  Baseline migration: {_exc}")
+
+
+def saved_api_ref(cfg: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The saved-API reference in an auth config, or None. Pages that take
+    credentials as headers accept only a reference here, so nothing secret is
+    ever stored with a baseline."""
+    if not isinstance(cfg, dict) or target_auth.auth_type(cfg) != "profile" or not cfg.get("profile_id"):
+        return None
+    return {"type": "profile", "profile_id": str(cfg["profile_id"]),
+            "profile_name": str(cfg.get("profile_name") or "")[:80], "auth_type": str(cfg.get("auth_type") or "")[:20]}
+
+
+def headers_with_saved_api(custom_headers: Optional[Dict[str, Any]], ref: Optional[Dict[str, Any]],
+                           db, user_id: str) -> Dict[str, Any]:
+    """Request headers: the saved API's credentials first, then the headers
+    typed on the page, which win on a clash. The saved API must belong to user_id."""
+    headers: Dict[str, Any] = {}
+    if ref:
+        headers.update(target_auth.auth_headers(target_auth.resolve_auth(ref, db, user_id=user_id)))
+    headers.update(custom_headers or {})
+    return headers
+
+
+def seal_stored_github_tokens() -> int:
+    """Encrypt GitHub tokens saved before they were sealed. Returns how many.
+    Safe to run again: a sealed token is left as it is."""
+    db = SessionLocal()
+    try:
+        rows = db.query(UserDB).filter(UserDB.github_token.isnot(None), UserDB.github_token != "",
+                                       ~UserDB.github_token.like("enc:v1:%")).all()
+        for row in rows:
+            row.github_token = target_auth.seal_text(row.github_token)
+        db.commit()
+        return len(rows)
+    finally:
+        db.close()
+
+
+try:
+    _sealed = seal_stored_github_tokens()
+    if _sealed:
+        print(f"🔐 Sealed {_sealed} stored GitHub token(s)")
+except Exception as _exc:
+    print(f"⚠️  GitHub token sealing: {type(_exc).__name__}")
+
 def get_db():
     db = SessionLocal()
     try:
@@ -734,6 +794,39 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
 LOCAL_USERNAME = "local"
 
 def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """A signed-in user whose email address is confirmed. This is the check
+    every feature uses, so an unconfirmed account can reach nothing but the
+    few account routes that use verify_token_unverified_ok instead."""
+    username = verify_token_unverified_ok(credentials)
+    require_verified_email(username)
+    return username
+
+
+EMAIL_UNVERIFIED = {"code": "email_unverified",
+                    "message": "Please verify your email address to use Flasqo. Check your inbox for the link."}
+# Usernames already seen as verified. An address never becomes unverified again,
+# so remembering a yes is safe and saves a query on every request.
+_verified_usernames: set = set()
+
+
+def require_verified_email(username: str) -> None:
+    # Only enforced where the link can actually be delivered: without a mail
+    # provider nobody could ever get past it.
+    if FLASQO_LOCAL or username in _verified_usernames or not email_delivery_available():
+        return
+    db = SessionLocal()
+    try:
+        row = db.query(UserDB.email_verified).filter(UserDB.username == username).first()
+    finally:
+        db.close()
+    if row is not None and not row[0]:
+        raise HTTPException(status_code=403, detail=EMAIL_UNVERIFIED)
+    _verified_usernames.add(username)
+
+
+def verify_token_unverified_ok(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """A signed-in user, confirmed or not. Only for the routes an unconfirmed
+    account needs in order to confirm: its own profile and resending the link."""
     if FLASQO_LOCAL:
         return LOCAL_USERNAME
     try:
@@ -914,6 +1007,24 @@ async def send_verification_email(user_id: str, email: str, username: str) -> bo
         return False
 
 
+def deliver_email(to: str, subject: str, html_body: str, link: str = "") -> bool:
+    """Send one email (blocking; call it from a worker thread). Returns False
+    when it could not be sent. With FLASQO_EMAIL_LOG set it is written there."""
+    if not email_delivery_available():
+        return False
+    try:
+        if _EMAIL_LOG:
+            with open(_EMAIL_LOG, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"to": to, "subject": subject, "link": link}) + "\n")
+        else:
+            resend.Emails.send({"from": "Flasqo Team <team@flasqo.com>", "to": [to],
+                                "subject": subject, "html": html_body})
+        return True
+    except Exception as exc:
+        print(f"❌ Email could not be sent: {type(exc).__name__}")
+        return False
+
+
 # ── Forgot password ────────────────────────────────────────────────────────────
 # The emailed link carries a signed token valid for an hour. It is tied to the
 # password it replaces, so it stops working as soon as the password changes:
@@ -932,6 +1043,38 @@ def make_password_reset_token(user) -> str:
     return jwt.encode({"purpose": "reset-password", "uid": user.user_id, "stamp": _password_stamp(user),
                        "exp": datetime.utcnow() + timedelta(minutes=RESET_PASSWORD_MINUTES)},
                       SECRET_KEY, algorithm=ALGORITHM)
+
+
+async def send_no_password_email(email: str, username: str, provider: Optional[str]) -> bool:
+    """Answer a reset request for an account that has no password: it signs in
+    with Google or GitHub. Nothing is reset; the email only says how to sign in."""
+    if not email_delivery_available():
+        return False
+    import html as _html
+    how = {"google": "Google", "github": "GitHub"}.get((provider or "").lower(), "Google or GitHub")
+    site = FRONTEND_URL.rstrip("/")
+    params = {
+        "from": "Flasqo Team <team@flasqo.com>",
+        "to": [email],
+        "subject": "How to sign in to Flasqo",
+        "html": f"""<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1f2937">
+<h2 style="margin:0 0 12px">Your account has no password</h2>
+<p>Hi {_html.escape(username)},</p>
+<p>Someone asked to reset the password for your Flasqo account. This account signs in with <strong>{how}</strong>, so there is no password to reset.</p>
+<p>To sign in, open <a href="{site}">{site}</a> and choose <strong>Continue with {how}</strong>.</p>
+<p style="font-size:13px;color:#6b7280">If this was not you, ignore this email. Nothing has changed.</p>
+</div>""",
+    }
+    try:
+        if _EMAIL_LOG:
+            with open(_EMAIL_LOG, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"to": email, "subject": params["subject"], "link": ""}) + "\n")
+        else:
+            await asyncio.to_thread(resend.Emails.send, params)
+        return True
+    except Exception as exc:
+        print(f"❌ Sign-in reminder email could not be sent: {type(exc).__name__}")
+        return False
 
 
 async def send_password_reset_email(email: str, username: str, token: str) -> bool:
@@ -1234,6 +1377,13 @@ class UserResponse(BaseModel):
 class VerifyEmailRequest(BaseModel):
     token: str
 
+class ChangeEmailRequest(BaseModel):
+    new_email: EmailStr
+    current_password: str
+
+class ConfirmEmailChangeRequest(BaseModel):
+    token: str
+
 class ForgotPasswordRequest(BaseModel):
     identifier: str          # email address or username
 
@@ -1310,6 +1460,7 @@ class CreateBaselineRequest(BaseModel):
     http_method: str = 'GET'
     request_body: Optional[Dict[str, Any]] = None
     custom_headers: Optional[Dict[str, Any]] = None
+    auth_config: Optional[Dict[str, Any]] = None     # a saved API reference: {type: 'profile', profile_id}
     expected_status: int = 200
     expected_response_time_ms: Optional[int] = None
     team_id: Optional[str] = None
@@ -1347,6 +1498,7 @@ class VerifyProviderRequest(BaseModel):
     provider_url: str
     timeout: int = 10
     custom_headers: Optional[Dict[str, Any]] = None
+    auth_config: Optional[Dict[str, Any]] = None     # a saved API reference: {type: 'profile', profile_id}
 
 class CheckCompatibilityRequest(BaseModel):
     old_contract_id: str
@@ -1706,7 +1858,7 @@ async def local_login(db: Session = Depends(get_db)):
     }
 
 @app.get("/auth/me")
-async def get_current_user(username: str = Depends(verify_token), db: Session = Depends(get_db)):
+async def get_current_user(username: str = Depends(verify_token_unverified_ok), db: Session = Depends(get_db)):
     """Get current user info"""
     user = db.query(UserDB).filter(UserDB.username == username).first()
     
@@ -1798,7 +1950,7 @@ async def verify_email(request: Request, payload: VerifyEmailRequest, db: Sessio
 
 @app.post("/auth/resend-verification")
 @limiter.limit("5/minute")
-async def resend_verification(request: Request, username: str = Depends(verify_token), db: Session = Depends(get_db)):
+async def resend_verification(request: Request, username: str = Depends(verify_token_unverified_ok), db: Session = Depends(get_db)):
     user = db.query(UserDB).filter(UserDB.username == username).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -1815,6 +1967,97 @@ async def resend_verification(request: Request, username: str = Depends(verify_t
     if not await send_verification_email(user.user_id, user.email, user.username):
         raise HTTPException(status_code=502, detail="The email could not be sent. Try again in a moment.")
     return {"sent": True, "email": user.email}
+
+
+# ── Changing the email address ─────────────────────────────────────────────────
+# Asked for from Settings with the current password. Nothing changes until the
+# link sent to the NEW address is opened, which proves it reaches this person.
+# The token names the address it replaces, so it works once and goes stale if
+# the address has changed in the meantime.
+
+CHANGE_EMAIL_HOURS = 24
+
+
+@app.post("/auth/change-email")
+@limiter.limit("5/minute")
+async def change_email(request: Request, payload: ChangeEmailRequest,
+                       username: str = Depends(verify_token), db: Session = Depends(get_db)):
+    user = db.query(UserDB).filter(UserDB.username == username).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if not user.password_hash:
+        raise HTTPException(status_code=400, detail="This account signs in with Google or GitHub, so its email address comes from there.")
+    if not email_delivery_available():
+        raise HTTPException(status_code=503, detail="Email sending is not set up on this server.")
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    new_email = str(payload.new_email).strip()
+    if new_email.lower() == (user.email or "").lower():
+        raise HTTPException(status_code=400, detail="That is already your email address.")
+    from sqlalchemy import func as _func
+    if db.query(UserDB).filter(_func.lower(UserDB.email) == new_email.lower()).first():
+        raise HTTPException(status_code=400, detail="That email address is already used by another account.")
+    if user.verification_sent_at:
+        wait = VERIFY_RESEND_SECONDS - (datetime.utcnow() - user.verification_sent_at).total_seconds()
+        if wait > 0:
+            raise HTTPException(status_code=429, detail=f"An email was just sent. Try again in {int(wait) + 1} seconds.")
+    user.verification_sent_at = datetime.utcnow()
+    db.commit()
+    token = jwt.encode({"purpose": "change-email", "uid": user.user_id, "old": (user.email or "").lower(),
+                        "new": new_email, "exp": datetime.utcnow() + timedelta(hours=CHANGE_EMAIL_HOURS)},
+                       SECRET_KEY, algorithm=ALGORITHM)
+    import html as _html
+    link = f"{FRONTEND_URL.rstrip('/')}/?change_email={token}"
+    page = f"""<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1f2937">
+<h2 style="margin:0 0 12px">Confirm your new email address</h2>
+<p>Hi {_html.escape(user.username)},</p>
+<p>You asked to use this address for your Flasqo account. Nothing changes until you confirm. The link works for {CHANGE_EMAIL_HOURS} hours.</p>
+<p style="margin:24px 0"><a href="{link}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600">Use this address</a></p>
+<p style="font-size:13px;color:#6b7280">If the button does not work, copy this link into your browser:<br>{link}</p>
+<p style="font-size:13px;color:#6b7280">If you did not ask for this, ignore this email.</p>
+</div>"""
+    if not await asyncio.to_thread(deliver_email, new_email, "Confirm your new email address for Flasqo", page, link):
+        raise HTTPException(status_code=502, detail="The email could not be sent. Try again in a moment.")
+    return {"sent": True, "email": new_email}
+
+
+@app.post("/auth/confirm-email-change")
+@limiter.limit("20/minute")
+async def confirm_email_change(request: Request, payload: ConfirmEmailChangeRequest, db: Session = Depends(get_db)):
+    """Apply an email change from the emailed link. No login needed: the link
+    may be opened on another device."""
+    invalid = HTTPException(status_code=400, detail="This link is not valid, has expired or was already used. Ask for a new one from Settings.")
+    try:
+        claims = jwt.decode(payload.token, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        raise invalid
+    new_email = str(claims.get("new") or "")
+    if claims.get("purpose") != "change-email" or not new_email:
+        raise invalid
+    user = db.query(UserDB).filter(UserDB.user_id == claims.get("uid")).first()
+    if not user or (user.email or "").lower() != claims.get("old"):
+        raise invalid
+    from sqlalchemy import func as _func
+    taken = HTTPException(status_code=400, detail="That email address is now used by another account.")
+    if db.query(UserDB).filter(_func.lower(UserDB.email) == new_email.lower(), UserDB.user_id != user.user_id).first():
+        raise taken
+    old_email = user.email
+    user.email = new_email
+    user.email_verified = True                       # the link reached the new address
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise taken
+    import html as _html
+    notice = f"""<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1f2937">
+<h2 style="margin:0 0 12px">Your Flasqo email address was changed</h2>
+<p>Hi {_html.escape(user.username)},</p>
+<p>The email address on your Flasqo account is now <strong>{_html.escape(new_email)}</strong>. Emails will no longer come to this address.</p>
+<p style="font-size:13px;color:#6b7280">If you did not do this, someone else has your password. Reply to this email so we can help.</p>
+</div>"""
+    asyncio.create_task(asyncio.to_thread(deliver_email, old_email, "Your Flasqo email address was changed", notice))
+    return {"changed": True, "email": user.email, "username": user.username}
 
 
 @app.post("/auth/forgot-password")
@@ -1838,8 +2081,13 @@ async def forgot_password(request: Request, payload: ForgotPasswordRequest, db: 
         user.password_reset_sent_at = now
         db.commit()
         # In the background: the time a send takes must not reveal that the account exists.
-        asyncio.create_task(send_password_reset_email(user.email, user.username, make_password_reset_token(user)))
-    return {"message": "If an account matches, a reset link is on its way. It works for "
+        if user.password_hash:
+            asyncio.create_task(send_password_reset_email(user.email, user.username, make_password_reset_token(user)))
+        else:
+            # A Google/GitHub account has no password and does not get one this
+            # way; the email tells its owner how to sign in instead.
+            asyncio.create_task(send_no_password_email(user.email, user.username, user.oauth_provider))
+    return {"message": "If an account matches, an email is on its way. A reset link works for "
                        f"{RESET_PASSWORD_MINUTES} minutes."}
 
 
@@ -1855,14 +2103,16 @@ async def reset_password(request: Request, payload: ResetPasswordRequest, db: Se
     if claims.get("purpose") != "reset-password":
         raise invalid
     user = db.query(UserDB).filter(UserDB.user_id == claims.get("uid")).first()
-    if not user or not secrets.compare_digest(str(claims.get("stamp", "")), _password_stamp(user)):
-        raise invalid
+    if not user or not user.password_hash or \
+            not secrets.compare_digest(str(claims.get("stamp", "")), _password_stamp(user)):
+        raise invalid                                # accounts without a password never get one here
     if len(payload.new_password) < 8:
         raise HTTPException(status_code=400, detail="The new password must be at least 8 characters.")
     if len(payload.new_password.encode()) > 72:      # bcrypt reads no further than 72 bytes
         raise HTTPException(status_code=400, detail="The new password can be at most 72 characters.")
     user.password_hash = hash_password(payload.new_password)
     user.email_verified = True                       # the link reached this address
+    _verified_usernames.add(user.username)
     db.query(UserSessionDB).filter(UserSessionDB.username == user.username).delete()
     db.commit()
     return {"message": "Password changed. Sign in with your new password.", "username": user.username}
@@ -3332,7 +3582,7 @@ async def github_repo_callback(
         # Store token in database using username from OAuth state
         user = db.query(UserDB).filter(UserDB.username == stored_username).first()
         if user:
-            user.github_token = access_token
+            user.github_token = target_auth.seal_text(access_token)
             user.github_username = github_username
             db.commit()
 
@@ -3358,7 +3608,8 @@ async def save_results_to_github(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
-    if not user.github_token:
+    github_token = target_auth.open_text(user.github_token)
+    if not github_token:
         raise HTTPException(
             status_code=400, 
             detail="GitHub not connected. Please connect your GitHub account first."
@@ -3366,7 +3617,7 @@ async def save_results_to_github(
     
     try:
         # Initialize GitHub client
-        g = Github(user.github_token)
+        g = Github(github_token)
         github_user = g.get_user()
         
         # Get or create repository
@@ -3523,9 +3774,12 @@ async def create_baseline(
         print(f"❌ User not found: {username}")
         raise HTTPException(status_code=404, detail="User not found")
 
+    saved_api = saved_api_ref(baseline_request.auth_config)
+    # Outside the try below, so "that saved API no longer exists" reaches the page as it is.
+    headers = headers_with_saved_api(baseline_request.custom_headers, saved_api, db, user.user_id)
+
     try:
         # Make the API call to capture baseline response
-        headers = baseline_request.custom_headers.copy() if baseline_request.custom_headers else {}
         if 'Content-Type' not in headers:
             headers['Content-Type'] = 'application/json'
 
@@ -3576,6 +3830,7 @@ async def create_baseline(
             http_method=baseline_request.http_method,
             request_body=baseline_request.request_body,
             custom_headers=baseline_request.custom_headers,
+            auth_config=saved_api,
             baseline_response=baseline_response,
             expected_status=baseline_request.expected_status,
             expected_response_time_ms=baseline_request.expected_response_time_ms,
@@ -3676,6 +3931,7 @@ async def get_baseline_details(
         "http_method": baseline.http_method,
         "request_body": baseline.request_body,
         "custom_headers": baseline.custom_headers,
+        "saved_api": saved_api_ref(baseline.auth_config),
         "baseline_response": baseline.baseline_response,
         "expected_status": baseline.expected_status,
         "expected_response_time_ms": baseline.expected_response_time_ms,
@@ -3746,9 +4002,11 @@ async def run_regression_test(
         print(f"❌ Access denied for user {username} to baseline {test_request.baseline_id}")
         raise HTTPException(status_code=403, detail="Access denied")
 
+    # The saved API belongs to whoever created the baseline, as its headers do.
+    headers = headers_with_saved_api(baseline.custom_headers, saved_api_ref(baseline.auth_config), db, baseline.created_by)
+
     try:
         # Make the API call
-        headers = baseline.custom_headers.copy() if baseline.custom_headers else {}
         if 'Content-Type' not in headers:
             headers['Content-Type'] = 'application/json'
 
@@ -4332,12 +4590,13 @@ async def verify_provider(
     if contract.created_by != user.user_id and not contract.is_shared:
         raise HTTPException(status_code=403, detail="Access denied")
 
+    headers = headers_with_saved_api(request.custom_headers, saved_api_ref(request.auth_config), db, user.user_id)
+
     try:
         # Build request URL
         full_url = request.provider_url.rstrip('/') + contract.request_path
 
         # Prepare headers
-        headers = request.custom_headers or {}
         if contract.request_headers_schema:
             # Add default headers from schema if needed
             for header_name in contract.request_headers_schema.get('properties', {}):

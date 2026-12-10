@@ -8,6 +8,31 @@
 
 const KEY = "post_login_redirect";
 
+// Set by a login that had nowhere particular to go. The "/" route reads it
+// once to choose between the Release overview and the hub (see HomeRoute).
+const FRESH_KEY = "fresh_login";
+
+export function markFreshLogin(fresh) {
+  try {
+    if (fresh) sessionStorage.setItem(FRESH_KEY, "1");
+    else sessionStorage.removeItem(FRESH_KEY);
+  } catch {
+    /* storage blocked — login simply lands on the hub */
+  }
+}
+
+export function isFreshLogin() {
+  try {
+    return sessionStorage.getItem(FRESH_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function clearFreshLogin() {
+  markFreshLogin(false);
+}
+
 // Only same-origin, relative paths — a stored value can never become an
 // open redirect to another site.
 const isSafePath = (path) =>
@@ -25,6 +50,7 @@ export function setPostLoginRedirect(path) {
 export function clearPostLoginRedirect() {
   try {
     sessionStorage.removeItem(KEY);
+    sessionStorage.removeItem(FRESH_KEY);
   } catch {
     /* storage blocked */
   }

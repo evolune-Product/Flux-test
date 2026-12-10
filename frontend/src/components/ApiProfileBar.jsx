@@ -19,8 +19,10 @@ import {
  *   onClear   () => void — stop using the saved API; the module goes back to manual auth
  *   urlLabel  what the module calls its URL field, for the hint text (default "URL")
  *   compact   stack the controls vertically, for narrow side panels
+ *   saveable  false on pages with no authentication fields of their own (they take
+ *             headers), where there would be nothing but a URL to save
  */
-export default function ApiProfileBar({ baseUrl, auth, onUse, onClear, urlLabel = 'URL', compact = false, className = '' }) {
+export default function ApiProfileBar({ baseUrl, auth, onUse, onClear, urlLabel = 'URL', compact = false, saveable = true, className = '' }) {
   const [profiles, setProfiles] = useState([]);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
@@ -138,13 +140,15 @@ export default function ApiProfileBar({ baseUrl, auth, onUse, onClear, urlLabel 
               </option>
             ))}
           </select>
-          <button
-            type="button" className={ghost} disabled={!canSave}
-            onClick={() => { setNaming(true); setError(''); }}
-            title={canSave ? 'Save this URL and authentication for every module' : `Enter the ${urlLabel} first`}
-          >
-            <Save size={12} /> Save this API
-          </button>
+          {saveable && (
+            <button
+              type="button" className={ghost} disabled={!canSave}
+              onClick={() => { setNaming(true); setError(''); }}
+              title={canSave ? 'Save this URL and authentication for every module' : `Enter the ${urlLabel} first`}
+            >
+              <Save size={12} /> Save this API
+            </button>
+          )}
         </div>
       )}
       {error && <p className="mt-2 text-xs text-red-300">{error}</p>}

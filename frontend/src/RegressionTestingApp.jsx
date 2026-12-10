@@ -26,6 +26,7 @@ import ModuleLayout from './components/ModuleLayout';
 import AreaTabs from './components/AreaTabs.jsx';
 import { CHANGES_AREA_TABS } from './lib/areas.js';
 import { redactHeadersText } from './lib/apiProfiles.js';
+import ApiProfileBar from './components/ApiProfileBar.jsx';
 
 const RegressionTestingApp = ({ user, onLogout }) => {
 
@@ -51,6 +52,8 @@ const RegressionTestingApp = ({ user, onLogout }) => {
     expected_status: 200,
     expected_response_time_ms: ''
   });
+  // A saved API chosen in the Saved APIs bar: its credentials are added on the server.
+  const [savedApi, setSavedApi] = useState(null);
   const [nlTestInput, setNlTestInput] = useState('');
   const [nlGenerating, setNlGenerating] = useState(false);
 
@@ -175,6 +178,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
         http_method: baselineForm.http_method,
         request_body: requestBody,
         custom_headers: customHeaders,
+        auth_config: savedApi,
         expected_status: parseInt(baselineForm.expected_status),
         expected_response_time_ms: baselineForm.expected_response_time_ms ? parseInt(baselineForm.expected_response_time_ms) : null,
         is_shared: false
@@ -637,6 +641,11 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                             fontFamily: '"JetBrains Mono","Fira Code",monospace',
                             wordBreak: 'break-all',
                           }}>{selectedBaseline.api_url}</div>
+                          {selectedBaseline.saved_api && (
+                            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 6 }}>
+                              Uses saved API <span style={{ color: '#fff', fontWeight: 600 }}>{selectedBaseline.saved_api.profile_name || 'saved API'}</span> for its credentials
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -752,6 +761,18 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                       />
                     </div>
 
+                    <ApiProfileBar
+                      baseUrl={baselineForm.api_url}
+                      auth={savedApi || { type: 'none' }}
+                      urlLabel="API URL"
+                      saveable={false}
+                      onUse={({ baseUrl, auth }) => {
+                        setSavedApi(auth);
+                        if (baseUrl && !baselineForm.api_url.trim()) setBaselineForm((f) => ({ ...f, api_url: baseUrl }));
+                      }}
+                      onClear={() => setSavedApi(null)}
+                    />
+
                     <div>
                       <label style={labelStyle}>API URL *</label>
                       <input
@@ -812,7 +833,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                     )}
 
                     <div>
-                      <label style={labelStyle}>Custom Headers (JSON) — optional</label>
+                      <label style={labelStyle}>{savedApi ? 'Extra Headers (JSON) — optional, the saved API already adds its credentials' : 'Custom Headers (JSON) — optional'}</label>
                       <textarea
                         value={baselineForm.custom_headers}
                         onChange={(e) => setBaselineForm({ ...baselineForm, custom_headers: e.target.value })}

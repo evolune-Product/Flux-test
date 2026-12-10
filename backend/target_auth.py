@@ -78,6 +78,35 @@ def encrypt_json(value: Dict[str, Any]) -> str:
     return _fernet().encrypt(json.dumps(value).encode()).decode()
 
 
+# A single secret string kept in an ordinary text column (the user's GitHub
+# token). The prefix tells a sealed value from one written before sealing existed.
+_SEALED_TEXT_PREFIX = "enc:v1:"
+
+
+def is_sealed_text(stored: Optional[str]) -> bool:
+    return bool(stored) and stored.startswith(_SEALED_TEXT_PREFIX)
+
+
+def seal_text(value: Optional[str]) -> Optional[str]:
+    """Ciphertext for a secret string; empty stays empty, sealed stays as it is."""
+    if not value or is_sealed_text(value):
+        return value or None
+    return _SEALED_TEXT_PREFIX + _fernet().encrypt(value.encode()).decode()
+
+
+def open_text(stored: Optional[str]) -> Optional[str]:
+    """The secret back. A value from before sealing is returned unchanged; one
+    that cannot be decrypted (the SECRET_KEY changed) gives None."""
+    if not stored:
+        return None
+    if not is_sealed_text(stored):
+        return stored
+    try:
+        return _fernet().decrypt(stored[len(_SEALED_TEXT_PREFIX):].encode()).decode()
+    except Exception:
+        return None
+
+
 # ── One shape ──────────────────────────────────────────────────────────────────
 
 def auth_type(cfg: Optional[Dict[str, Any]]) -> str:

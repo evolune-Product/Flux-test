@@ -22,6 +22,7 @@ const MODULE_META = {
   'production-gate':{ label: 'Production Gate',  color: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },
   shield:           { label: 'Shield',           color: 'bg-rose-500/20 text-rose-300 border-rose-500/30' },
   scheduled:        { label: 'Saved suite',      color: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
+  ci:               { label: 'CI run',           color: 'bg-lime-500/20 text-lime-300 border-lime-500/30' },
 };
 
 function moduleMeta(mod) {
@@ -379,6 +380,7 @@ function RunRow({ run, tickets = [] }) {
         </p>
         <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
           <Clock size={11} /> {relativeTime(run.executed_at)}
+          {run.module === 'ci' && run.result_json?.branch ? <span className="ml-2 font-mono text-slate-400">{run.result_json.branch}{run.result_json.commit_sha ? ` @ ${run.result_json.commit_sha.slice(0, 7)}` : ''}</span> : null}
         </p>
       </div>
 

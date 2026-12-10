@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarClock, CheckCircle2, Loader2, Pause, Play, Trash2, XCircle, AlertTriangle } from 'lucide-react';
+import { Bell, BellOff, CalendarClock, CheckCircle2, Loader2, Pause, Play, Trash2, XCircle, AlertTriangle } from 'lucide-react';
 import ModuleLayout from './components/ModuleLayout';
 import AreaTabs from './components/AreaTabs.jsx';
 import TicketButton from './components/TicketButton.jsx';
@@ -44,7 +44,8 @@ function ChangeList({ title, names, tone }) {
   );
 }
 
-function ScheduleCard({ schedule, tickets, busy, onRun, onToggle, onInterval, onDelete, intervals }) {
+function ScheduleCard({ schedule, tickets, busy, onRun, onToggle, onInterval, onDelete, onNotify, alertsAvailable, intervals }) {
+  const running = schedule.running;
   const status = STATUS[schedule.last_status];
   const summary = schedule.last_summary || {};
   const change = summary.change;
@@ -61,9 +62,9 @@ function ScheduleCard({ schedule, tickets, busy, onRun, onToggle, onInterval, on
                   className="px-2 py-1.5 bg-slate-950/60 border border-slate-700 rounded-lg text-xs text-white capitalize">
             {intervals.map((i) => <option key={i} value={i}>{i}</option>)}
           </select>
-          <button type="button" onClick={onRun} disabled={busy}
+          <button type="button" onClick={onRun} disabled={busy || running}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white disabled:opacity-50">
-            {busy ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />} Run now
+            {busy || running ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />} {running ? 'Running…' : 'Run now'}
           </button>
           <button type="button" onClick={onToggle} disabled={busy} title={schedule.enabled ? 'Pause' : 'Resume'}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-600/60 text-xs font-semibold text-slate-300 hover:bg-white/5 disabled:opacity-50">
@@ -81,6 +82,13 @@ function ScheduleCard({ schedule, tickets, busy, onRun, onToggle, onInterval, on
         {summary.total != null && <span className="text-slate-400">{summary.passed}/{summary.total} passed</span>}
         {schedule.last_run_at && <span className="text-slate-500">last run {when(schedule.last_run_at)}</span>}
         <span className="text-slate-500">{schedule.enabled ? `next run ${when(schedule.next_run_at)}` : 'paused'}</span>
+        {alertsAvailable && (
+          <button type="button" onClick={onNotify} disabled={busy} role="switch" aria-checked={schedule.notify}
+                  title={schedule.notify ? 'Email alerts are on. Click to turn them off.' : 'Email alerts are off. Click to turn them on.'}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-semibold disabled:opacity-50 ${schedule.notify ? 'border-blue-400/40 text-blue-200 hover:bg-blue-400/10' : 'border-slate-600/60 text-slate-500 hover:text-slate-300'}`}>
+            {schedule.notify ? <Bell size={12} /> : <BellOff size={12} />} {schedule.notify ? 'Email alerts on' : 'Email alerts off'}
+          </button>
+        )}
         {schedule.last_status === 'failed' && schedule.last_session_id && (
           <TicketButton sessionId={schedule.last_session_id} tickets={tickets} />
         )}
@@ -134,6 +142,14 @@ export default function SchedulesApp({ user, onLogout }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // "Run now" returns at once; keep refreshing while any run is in progress.
+  const anyRunning = Boolean(data?.schedules?.some((s) => s.running));
+  useEffect(() => {
+    if (!anyRunning) return undefined;
+    const timer = setInterval(load, 3000);
+    return () => clearInterval(timer);
+  }, [anyRunning, load]);
+
   const act = async (id, work) => {
     setBusyId(id); setError('');
     try { await work(); await load(); } catch (err) { setError(err.message); } finally { setBusyId(''); }
@@ -161,6 +177,13 @@ export default function SchedulesApp({ user, onLogout }) {
           <p className="mt-1 text-sm text-slate-400">
             A saved suite is re-run by the server every hour, day or week. Each run is compared with the one before it and recorded in Test History.
           </p>
+          {data && (
+            <p className="mt-1 text-sm text-slate-400" data-testid="schedule-alert-note">
+              {data.alerts_available
+                ? <>When a scheduled run starts failing, cannot run, or passes again, an email goes to <span className="text-slate-200">{data.alert_email}</span>.</>
+                : 'Email alerts are not available on this server, so check this page for failures.'}
+            </p>
+          )}
         </div>
 
         {error && <p className="text-sm text-red-300" role="alert">{error}</p>}
@@ -210,6 +233,8 @@ export default function SchedulesApp({ user, onLogout }) {
                   busy={busyId === s.schedule_id}
                   onRun={() => act(s.schedule_id, () => send(`/schedules/${s.schedule_id}/run`, 'POST'))}
                   onToggle={() => act(s.schedule_id, () => send(`/schedules/${s.schedule_id}`, 'PATCH', { enabled: !s.enabled }))}
+                  alertsAvailable={data.alerts_available}
+                  onNotify={() => act(s.schedule_id, () => send(`/schedules/${s.schedule_id}`, 'PATCH', { notify: !s.notify }))}
                   onInterval={(value) => act(s.schedule_id, () => send(`/schedules/${s.schedule_id}`, 'PATCH', { interval: value }))}
                   onDelete={() => { if (window.confirm(`Delete the schedule for “${s.suite_name}”? Past runs stay in Test History.`)) act(s.schedule_id, () => send(`/schedules/${s.schedule_id}`, 'DELETE')); }}
                 />
