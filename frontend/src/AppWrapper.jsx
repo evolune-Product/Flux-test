@@ -45,6 +45,7 @@ const ReleaseApp           = lazy(() => import("./ReleaseApp.jsx"));
 const SchedulesApp         = lazy(() => import("./SchedulesApp.jsx"));
 const SettingsApp          = lazy(() => import("./SettingsApp.jsx"));
 const UiKitApp             = lazy(() => import("./UiKitApp.jsx"));
+const WorkbenchApp         = lazy(() => import("./workbench/WorkbenchApp.jsx"));
 // SHIELD: API security tester (new tab, lazy-loaded like every other module)
 const ShieldApp            = lazy(() => import("./ShieldApp.jsx"));
 // SHIELD: consolidated report (owner page) and its public share-link page
@@ -1076,6 +1077,8 @@ function AppWrapper() {
           />
           {/* Internal reference: shared interface parts in both themes */}
           <Route path="/ui-kit" element={<ErrorBoundary><UiKitApp /></ErrorBoundary>} />
+          {/* WORKBENCH: build, send and save requests; collections and environments */}
+          <Route path="/workbench" element={<ErrorBoundary><WorkbenchApp /></ErrorBoundary>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

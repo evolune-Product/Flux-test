@@ -1,10 +1,16 @@
-import { FlaskConical, History, Home, Rocket, ShieldCheck } from 'lucide-react';
+import { FlaskConical, History, Home, Rocket, Send, ShieldCheck } from 'lucide-react';
 
 // The app's navigation, in one place. The rail shows the sections; the sidebar
 // shows the groups and pages of the section you are in; the tab strip names
 // each open page with its `tab` label. A page keeps the route it always had.
 export const SECTIONS = [
   { id: 'home', label: 'Home', Icon: Home, to: '/', groups: [] },
+  {
+    // The workbench fills the sidebar itself, with collections and history.
+    id: 'requests', label: 'Requests', Icon: Send, to: '/workbench',
+    groups: [],
+    pages: [{ label: 'Requests', tab: 'Requests', to: '/workbench' }],
+  },
   {
     id: 'testing', label: 'Testing', Icon: FlaskConical, to: '/functional',
     groups: [

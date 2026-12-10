@@ -2,8 +2,14 @@
 """
 Request Builder — the manual API client (Postman-style core).
 
-Self-contained module following the same pattern as auto_discovery / full_send:
-own router, own storage (stdlib sqlite3), no coupling to backend.py internals.
+Every collection, saved request, environment and history entry belongs to
+one user, and nothing is readable or changeable by anyone else. Request
+definitions, environment variables and history carry credentials, so they are
+encrypted at rest (target_auth.seal_text). The send engine only calls public
+addresses (every redirect hop is checked) unless the app runs in desktop mode.
+
+Follows api_profiles.py: reuses backend.py's Base / engine / get_db and is
+included near the bottom of backend.py behind require_login.
 
 Provides:
   POST   /rb/send                        proxy-send any HTTP request, returns full response + timing
@@ -34,10 +40,16 @@ import sqlite3
 import time
 import uuid
 from typing import Any, Dict, List, Optional
+from urllib.parse import urljoin, urlparse
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
+from sqlalchemy import Boolean, Column, Float, Integer, String, Text
+from sqlalchemy.orm import Session
+
+from backend import Base, engine, get_db, limiter, FLASQO_LOCAL, LOCAL_USERNAME  # noqa: E402
+import target_auth
 
 request_builder_router = APIRouter()
 
@@ -45,57 +57,123 @@ request_builder_router = APIRouter()
 # Storage
 # ──────────────────────────────────────────────────────────
 
-_DATA_DIR = os.getenv("FLASQO_DATA_DIR", os.path.expanduser("~/.flasqo"))
-os.makedirs(_DATA_DIR, exist_ok=True)
-_DB_PATH = os.path.join(_DATA_DIR, "request_builder.db")
+MAX_COLLECTIONS = 100          # per user
+MAX_REQUESTS = 2000            # per user, across collections
+MAX_ENVIRONMENTS = 50          # per user
+MAX_HISTORY = 200              # per user; older entries are dropped
+MAX_DEFINITION_BYTES = 512_000
+MAX_RESPONSE_BYTES = 5_000_000
+MAX_REDIRECTS = 10
+MAX_TIMEOUT_SECONDS = 60.0
 
 
-def _db():
-    conn = sqlite3.connect(_DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    return conn
+class RbCollection(Base):
+    __tablename__ = "rb_collections"
+    id = Column(String, primary_key=True)
+    owner = Column(String, nullable=False, index=True)          # users.username
+    name = Column(String, nullable=False)
+    created_at = Column(Float, nullable=False)
 
 
-def _init_db():
-    with _db() as conn:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS collections (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                created_at REAL NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS requests (
-                id TEXT PRIMARY KEY,
-                collection_id TEXT NOT NULL,
-                name TEXT NOT NULL,
-                sort INTEGER NOT NULL DEFAULT 0,
-                definition TEXT NOT NULL,
-                created_at REAL NOT NULL,
-                updated_at REAL NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS environments (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                variables TEXT NOT NULL DEFAULT '[]',
-                is_active INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE TABLE IF NOT EXISTS history (
-                id TEXT PRIMARY KEY,
-                method TEXT NOT NULL,
-                url TEXT NOT NULL,
-                status INTEGER,
-                time_ms REAL,
-                size_bytes INTEGER,
-                definition TEXT NOT NULL,
-                created_at REAL NOT NULL
-            );
-            """
-        )
+class RbRequest(Base):
+    __tablename__ = "rb_requests"
+    id = Column(String, primary_key=True)
+    owner = Column(String, nullable=False, index=True)
+    collection_id = Column(String, nullable=False, index=True)
+    name = Column(String, nullable=False)
+    sort = Column(Integer, nullable=False, default=0)
+    definition_enc = Column(Text, nullable=False)               # sealed RequestDefinition json
+    created_at = Column(Float, nullable=False)
+    updated_at = Column(Float, nullable=False)
 
 
-_init_db()
+class RbEnvironment(Base):
+    __tablename__ = "rb_environments"
+    id = Column(String, primary_key=True)
+    owner = Column(String, nullable=False, index=True)
+    name = Column(String, nullable=False)
+    variables_enc = Column(Text, nullable=False)                # sealed [KV] json
+    is_active = Column(Boolean, nullable=False, default=False)
+    created_at = Column(Float, nullable=False)
+
+
+class RbHistory(Base):
+    __tablename__ = "rb_history"
+    id = Column(String, primary_key=True)
+    owner = Column(String, nullable=False, index=True)
+    method = Column(String, nullable=False)
+    url_enc = Column(Text, nullable=False)                      # sealed: a URL can carry a key
+    status = Column(Integer, nullable=True)
+    time_ms = Column(Float, nullable=True)
+    size_bytes = Column(Integer, nullable=True)
+    definition_enc = Column(Text, nullable=False)
+    created_at = Column(Float, nullable=False, index=True)
+
+
+Base.metadata.create_all(bind=engine)
+
+
+def _owner(request: Request) -> str:
+    """The signed-in user; set by backend.require_login for every /rb route."""
+    return request.state.username
+
+
+def _seal(value: Any) -> str:
+    return target_auth.seal_text(json.dumps(value))
+
+
+def _open(stored: str, default: Any) -> Any:
+    try:
+        return json.loads(target_auth.open_text(stored))
+    except Exception:
+        return default
+
+
+def _clean_name(name: Optional[str], fallback: str) -> str:
+    return ((name or "").strip() or fallback)[:200]
+
+
+def _seal_definition(definition: "RequestDefinition") -> str:
+    raw = definition.model_dump_json()
+    if len(raw.encode()) > MAX_DEFINITION_BYTES:
+        raise HTTPException(status_code=413, detail="This request is too large to save.")
+    return target_auth.seal_text(raw)
+
+
+def _import_desktop_store() -> None:
+    """Desktop mode only, once: bring the old single-user sqlite store into the database."""
+    old_path = os.path.join(os.getenv("FLASQO_DATA_DIR", os.path.expanduser("~/.flasqo")), "request_builder.db")
+    if not FLASQO_LOCAL or not os.path.exists(old_path):
+        return
+    from backend import SessionLocal
+    db = SessionLocal()
+    try:
+        if db.query(RbCollection).filter(RbCollection.owner == LOCAL_USERNAME).first() \
+                or db.query(RbEnvironment).filter(RbEnvironment.owner == LOCAL_USERNAME).first():
+            return
+        old = sqlite3.connect(old_path)
+        old.row_factory = sqlite3.Row
+        try:
+            for c in old.execute("SELECT * FROM collections"):
+                db.add(RbCollection(id=c["id"], owner=LOCAL_USERNAME, name=c["name"], created_at=c["created_at"]))
+            for r in old.execute("SELECT * FROM requests"):
+                db.add(RbRequest(id=r["id"], owner=LOCAL_USERNAME, collection_id=r["collection_id"], name=r["name"],
+                                 sort=r["sort"], definition_enc=target_auth.seal_text(r["definition"]),
+                                 created_at=r["created_at"], updated_at=r["updated_at"]))
+            for e in old.execute("SELECT * FROM environments"):
+                db.add(RbEnvironment(id=e["id"], owner=LOCAL_USERNAME, name=e["name"],
+                                     variables_enc=target_auth.seal_text(e["variables"]),
+                                     is_active=bool(e["is_active"]), created_at=time.time()))
+            db.commit()
+        finally:
+            old.close()
+    except Exception:
+        db.rollback()      # the old file stays as it is; nothing is lost
+    finally:
+        db.close()
+
+
+_import_desktop_store()
 
 # ──────────────────────────────────────────────────────────
 # Models
@@ -231,22 +309,66 @@ def _build_httpx_kwargs(d: RequestDefinition) -> Dict[str, Any]:
     return kwargs
 
 
+async def _send_once(client: httpx.AsyncClient, method: str, url: str, kwargs: Dict[str, Any]):
+    """One hop. Returns (response, body bytes, truncated?) with the body capped."""
+    async with client.stream(method, url, **kwargs) as resp:
+        chunks, size, truncated = [], 0, False
+        async for chunk in resp.aiter_bytes():
+            size += len(chunk)
+            if size > MAX_RESPONSE_BYTES:
+                chunks.append(chunk[: len(chunk) - (size - MAX_RESPONSE_BYTES)])
+                truncated = True
+                break
+            chunks.append(chunk)
+        return resp, b"".join(chunks), truncated
+
+
 @request_builder_router.post("/send")
-async def send_request(body: SendRequest):
+@limiter.limit("120/minute")
+async def send_request(request: Request, body: SendRequest, db: Session = Depends(get_db)):
+    owner = _owner(request)
     d = body.request
     kwargs = _build_httpx_kwargs(d)
+    method = d.method.upper()
+    url = d.url
     started = time.perf_counter()
-    error = None
     result: Dict[str, Any] = {}
 
     try:
+        # The server sends this request, so it may only reach public addresses
+        # (desktop mode allows local ones). Redirects are followed by hand so
+        # that every hop is checked, not just the first.
+        await target_auth.guard_url(url)
         async with httpx.AsyncClient(
-            timeout=d.timeout, follow_redirects=d.follow_redirects, verify=d.verify_ssl
+            timeout=min(max(d.timeout, 1.0), MAX_TIMEOUT_SECONDS), follow_redirects=False, verify=d.verify_ssl
         ) as client:
-            resp = await client.request(d.method.upper(), d.url, **kwargs)
+            hops = 0
+            while True:
+                resp, raw, truncated = await _send_once(client, method, url, kwargs)
+                if not (d.follow_redirects and resp.is_redirect and resp.headers.get("location")):
+                    break
+                hops += 1
+                if hops > MAX_REDIRECTS:
+                    raise HTTPException(status_code=400, detail="Too many redirects.")
+                next_url = urljoin(str(resp.url), resp.headers["location"])
+                await target_auth.guard_url(next_url)
+                headers = dict(kwargs.get("headers") or {})
+                if urlparse(next_url).netloc != urlparse(str(resp.url)).netloc:
+                    # Credentials are for the host they were typed for.
+                    for name in list(headers):
+                        if name.lower() in ("authorization", "cookie", "proxy-authorization"):
+                            headers.pop(name)
+                if resp.status_code == 303 or (resp.status_code in (301, 302) and method not in ("GET", "HEAD")):
+                    method = "GET"
+                    for name in list(headers):
+                        if name.lower() in ("content-type", "content-length"):
+                            headers.pop(name)
+                    kwargs = {"headers": headers}
+                else:
+                    kwargs = {**kwargs, "headers": headers, "params": None}
+                url = next_url
         elapsed_ms = (time.perf_counter() - started) * 1000
 
-        raw = resp.content
         is_text = True
         try:
             text = raw.decode(resp.encoding or "utf-8")
@@ -265,34 +387,33 @@ async def send_request(body: SendRequest):
             "body": text,
             "body_base64": base64.b64encode(raw).decode() if not is_text else None,
             "size_bytes": len(raw),
+            "truncated": truncated,
             "time_ms": round(elapsed_ms, 2),
             "final_url": str(resp.url),
         }
+    except HTTPException as e:
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        result = {"ok": False, "error": str(e.detail), "time_ms": round(elapsed_ms, 2)}
     except Exception as e:
         elapsed_ms = (time.perf_counter() - started) * 1000
-        error = f"{type(e).__name__}: {e}"
-        result = {"ok": False, "error": error, "time_ms": round(elapsed_ms, 2)}
+        result = {"ok": False, "error": f"{type(e).__name__}: {e}", "time_ms": round(elapsed_ms, 2)}
 
     if body.save_history:
-        with _db() as conn:
-            conn.execute(
-                "INSERT INTO history (id, method, url, status, time_ms, size_bytes, definition, created_at)"
-                " VALUES (?,?,?,?,?,?,?,?)",
-                (
-                    uuid.uuid4().hex,
-                    d.method.upper(),
-                    d.url,
-                    result.get("status"),
-                    result.get("time_ms"),
-                    result.get("size_bytes"),
-                    d.model_dump_json(),
-                    time.time(),
-                ),
-            )
-            # Keep history bounded
-            conn.execute(
-                "DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY created_at DESC LIMIT 500)"
-            )
+        try:
+            db.add(RbHistory(
+                id=uuid.uuid4().hex, owner=owner, method=d.method.upper(), url_enc=_seal(d.url),
+                status=result.get("status"), time_ms=result.get("time_ms"), size_bytes=result.get("size_bytes"),
+                definition_enc=_seal_definition(d), created_at=time.time(),
+            ))
+            db.flush()
+            # Keep each user's history bounded.
+            stale = (db.query(RbHistory.id).filter(RbHistory.owner == owner)
+                     .order_by(RbHistory.created_at.desc()).offset(MAX_HISTORY).all())
+            if stale:
+                db.query(RbHistory).filter(RbHistory.id.in_([row[0] for row in stale])).delete(synchronize_session=False)
+            db.commit()
+        except Exception:
+            db.rollback()      # a history write must never fail the send
 
     return result
 
@@ -302,93 +423,99 @@ async def send_request(body: SendRequest):
 # ──────────────────────────────────────────────────────────
 
 
+def _collection(db: Session, owner: str, cid: str) -> RbCollection:
+    col = db.query(RbCollection).filter(RbCollection.id == cid, RbCollection.owner == owner).first()
+    if not col:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    return col
+
+
+def _create_collection(db: Session, owner: str, name: str) -> RbCollection:
+    if db.query(RbCollection).filter(RbCollection.owner == owner).count() >= MAX_COLLECTIONS:
+        raise HTTPException(status_code=400, detail=f"You can keep up to {MAX_COLLECTIONS} collections.")
+    col = RbCollection(id=uuid.uuid4().hex, owner=owner, name=_clean_name(name, "New Collection"), created_at=time.time())
+    db.add(col)
+    return col
+
+
+def _check_request_room(db: Session, owner: str, adding: int = 1) -> None:
+    if db.query(RbRequest).filter(RbRequest.owner == owner).count() + adding > MAX_REQUESTS:
+        raise HTTPException(status_code=400, detail=f"You can keep up to {MAX_REQUESTS} saved requests.")
+
+
 @request_builder_router.get("/collections")
-async def list_collections():
-    with _db() as conn:
-        cols = conn.execute("SELECT * FROM collections ORDER BY created_at").fetchall()
-        reqs = conn.execute("SELECT * FROM requests ORDER BY sort, created_at").fetchall()
+async def list_collections(request: Request, db: Session = Depends(get_db)):
+    owner = _owner(request)
+    cols = db.query(RbCollection).filter(RbCollection.owner == owner).order_by(RbCollection.created_at).all()
+    reqs = (db.query(RbRequest).filter(RbRequest.owner == owner)
+            .order_by(RbRequest.sort, RbRequest.created_at).all())
     by_col: Dict[str, List[Dict]] = {}
     for r in reqs:
-        by_col.setdefault(r["collection_id"], []).append(
-            {
-                "id": r["id"],
-                "name": r["name"],
-                "sort": r["sort"],
-                "definition": json.loads(r["definition"]),
-            }
+        by_col.setdefault(r.collection_id, []).append(
+            {"id": r.id, "name": r.name, "sort": r.sort, "definition": _open(r.definition_enc, {})}
         )
-    return [
-        {"id": c["id"], "name": c["name"], "requests": by_col.get(c["id"], [])}
-        for c in cols
-    ]
+    return [{"id": c.id, "name": c.name, "requests": by_col.get(c.id, [])} for c in cols]
 
 
 @request_builder_router.post("/collections")
-async def create_collection(body: CollectionBody):
-    cid = uuid.uuid4().hex
-    with _db() as conn:
-        conn.execute(
-            "INSERT INTO collections (id, name, created_at) VALUES (?,?,?)",
-            (cid, body.name.strip() or "New Collection", time.time()),
-        )
-    return {"id": cid, "name": body.name, "requests": []}
+async def create_collection(request: Request, body: CollectionBody, db: Session = Depends(get_db)):
+    col = _create_collection(db, _owner(request), body.name)
+    db.commit()
+    return {"id": col.id, "name": col.name, "requests": []}
 
 
 @request_builder_router.put("/collections/{cid}")
-async def rename_collection(cid: str, body: CollectionBody):
-    with _db() as conn:
-        cur = conn.execute("UPDATE collections SET name=? WHERE id=?", (body.name, cid))
-        if cur.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Collection not found")
+async def rename_collection(cid: str, request: Request, body: CollectionBody, db: Session = Depends(get_db)):
+    col = _collection(db, _owner(request), cid)
+    col.name = _clean_name(body.name, col.name)
+    db.commit()
     return {"ok": True}
 
 
 @request_builder_router.delete("/collections/{cid}")
-async def delete_collection(cid: str):
-    with _db() as conn:
-        conn.execute("DELETE FROM requests WHERE collection_id=?", (cid,))
-        conn.execute("DELETE FROM collections WHERE id=?", (cid,))
+async def delete_collection(cid: str, request: Request, db: Session = Depends(get_db)):
+    owner = _owner(request)
+    col = _collection(db, owner, cid)
+    db.query(RbRequest).filter(RbRequest.owner == owner, RbRequest.collection_id == cid).delete(synchronize_session=False)
+    db.delete(col)
+    db.commit()
     return {"ok": True}
 
 
 @request_builder_router.post("/collections/{cid}/requests")
-async def save_request(cid: str, body: SaveRequestBody):
-    with _db() as conn:
-        col = conn.execute("SELECT id FROM collections WHERE id=?", (cid,)).fetchone()
-        if not col:
-            raise HTTPException(status_code=404, detail="Collection not found")
-        rid = uuid.uuid4().hex
-        sort = body.sort
-        if sort is None:
-            row = conn.execute(
-                "SELECT COALESCE(MAX(sort),0)+1 AS s FROM requests WHERE collection_id=?", (cid,)
-            ).fetchone()
-            sort = row["s"]
-        now = time.time()
-        conn.execute(
-            "INSERT INTO requests (id, collection_id, name, sort, definition, created_at, updated_at)"
-            " VALUES (?,?,?,?,?,?,?)",
-            (rid, cid, body.name, sort, body.definition.model_dump_json(), now, now),
-        )
-    return {"id": rid, "name": body.name, "sort": sort, "definition": body.definition.model_dump()}
+async def save_request(cid: str, request: Request, body: SaveRequestBody, db: Session = Depends(get_db)):
+    owner = _owner(request)
+    _collection(db, owner, cid)
+    _check_request_room(db, owner)
+    sort = body.sort
+    if sort is None:
+        last = (db.query(RbRequest.sort).filter(RbRequest.owner == owner, RbRequest.collection_id == cid)
+                .order_by(RbRequest.sort.desc()).first())
+        sort = (last[0] if last else 0) + 1
+    now = time.time()
+    row = RbRequest(id=uuid.uuid4().hex, owner=owner, collection_id=cid, name=_clean_name(body.name, "Untitled Request"),
+                    sort=sort, definition_enc=_seal_definition(body.definition), created_at=now, updated_at=now)
+    db.add(row)
+    db.commit()
+    return {"id": row.id, "name": row.name, "sort": sort, "definition": body.definition.model_dump()}
 
 
 @request_builder_router.put("/requests/{rid}")
-async def update_request(rid: str, body: SaveRequestBody):
-    with _db() as conn:
-        cur = conn.execute(
-            "UPDATE requests SET name=?, definition=?, updated_at=? WHERE id=?",
-            (body.name, body.definition.model_dump_json(), time.time(), rid),
-        )
-        if cur.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Request not found")
+async def update_request(rid: str, request: Request, body: SaveRequestBody, db: Session = Depends(get_db)):
+    row = db.query(RbRequest).filter(RbRequest.id == rid, RbRequest.owner == _owner(request)).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Request not found")
+    row.name = _clean_name(body.name, row.name)
+    row.definition_enc = _seal_definition(body.definition)
+    row.updated_at = time.time()
+    db.commit()
     return {"ok": True}
 
 
 @request_builder_router.delete("/requests/{rid}")
-async def delete_request(rid: str):
-    with _db() as conn:
-        conn.execute("DELETE FROM requests WHERE id=?", (rid,))
+async def delete_request(rid: str, request: Request, db: Session = Depends(get_db)):
+    db.query(RbRequest).filter(RbRequest.id == rid, RbRequest.owner == _owner(request)).delete(synchronize_session=False)
+    db.commit()
     return {"ok": True}
 
 
@@ -398,58 +525,53 @@ async def delete_request(rid: str):
 
 
 @request_builder_router.get("/environments")
-async def list_environments():
-    with _db() as conn:
-        rows = conn.execute("SELECT * FROM environments ORDER BY rowid").fetchall()
-    return [
-        {
-            "id": r["id"],
-            "name": r["name"],
-            "variables": json.loads(r["variables"]),
-            "is_active": bool(r["is_active"]),
-        }
-        for r in rows
-    ]
+async def list_environments(request: Request, db: Session = Depends(get_db)):
+    rows = (db.query(RbEnvironment).filter(RbEnvironment.owner == _owner(request))
+            .order_by(RbEnvironment.created_at).all())
+    return [{"id": r.id, "name": r.name, "variables": _open(r.variables_enc, []), "is_active": bool(r.is_active)}
+            for r in rows]
 
 
 @request_builder_router.post("/environments")
-async def create_environment(body: EnvironmentBody):
-    eid = uuid.uuid4().hex
+async def create_environment(request: Request, body: EnvironmentBody, db: Session = Depends(get_db)):
+    owner = _owner(request)
+    if db.query(RbEnvironment).filter(RbEnvironment.owner == owner).count() >= MAX_ENVIRONMENTS:
+        raise HTTPException(status_code=400, detail=f"You can keep up to {MAX_ENVIRONMENTS} environments.")
     variables = [v.model_dump() for v in (body.variables or [])]
-    with _db() as conn:
-        conn.execute(
-            "INSERT INTO environments (id, name, variables, is_active) VALUES (?,?,?,0)",
-            (eid, body.name or "New Environment", json.dumps(variables)),
-        )
-    return {"id": eid, "name": body.name or "New Environment", "variables": variables, "is_active": False}
+    row = RbEnvironment(id=uuid.uuid4().hex, owner=owner, name=_clean_name(body.name, "New Environment"),
+                        variables_enc=_seal(variables), is_active=False, created_at=time.time())
+    db.add(row)
+    db.commit()
+    return {"id": row.id, "name": row.name, "variables": variables, "is_active": False}
 
 
 @request_builder_router.put("/environments/{eid}")
-async def update_environment(eid: str, body: EnvironmentBody):
-    with _db() as conn:
-        row = conn.execute("SELECT * FROM environments WHERE id=?", (eid,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Environment not found")
-        name = body.name if body.name is not None else row["name"]
-        variables = (
-            json.dumps([v.model_dump() for v in body.variables])
-            if body.variables is not None
-            else row["variables"]
-        )
+async def update_environment(eid: str, request: Request, body: EnvironmentBody, db: Session = Depends(get_db)):
+    owner = _owner(request)
+    row = db.query(RbEnvironment).filter(RbEnvironment.id == eid, RbEnvironment.owner == owner).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Environment not found")
+    if body.name is not None:
+        row.name = _clean_name(body.name, row.name)
+    if body.variables is not None:
+        variables = [v.model_dump() for v in body.variables]
+        if len(json.dumps(variables).encode()) > MAX_DEFINITION_BYTES:
+            raise HTTPException(status_code=413, detail="This environment is too large to save.")
+        row.variables_enc = _seal(variables)
+    if body.is_active is not None:
         if body.is_active:
-            conn.execute("UPDATE environments SET is_active=0")
-        is_active = (1 if body.is_active else 0) if body.is_active is not None else row["is_active"]
-        conn.execute(
-            "UPDATE environments SET name=?, variables=?, is_active=? WHERE id=?",
-            (name, variables, is_active, eid),
-        )
+            # One active environment per user.
+            db.query(RbEnvironment).filter(RbEnvironment.owner == owner, RbEnvironment.id != eid).update(
+                {RbEnvironment.is_active: False}, synchronize_session=False)
+        row.is_active = bool(body.is_active)
+    db.commit()
     return {"ok": True}
 
 
 @request_builder_router.delete("/environments/{eid}")
-async def delete_environment(eid: str):
-    with _db() as conn:
-        conn.execute("DELETE FROM environments WHERE id=?", (eid,))
+async def delete_environment(eid: str, request: Request, db: Session = Depends(get_db)):
+    db.query(RbEnvironment).filter(RbEnvironment.id == eid, RbEnvironment.owner == _owner(request)).delete(synchronize_session=False)
+    db.commit()
     return {"ok": True}
 
 
@@ -459,30 +581,20 @@ async def delete_environment(eid: str):
 
 
 @request_builder_router.get("/history")
-async def get_history(limit: int = 100):
-    with _db() as conn:
-        rows = conn.execute(
-            "SELECT * FROM history ORDER BY created_at DESC LIMIT ?", (min(limit, 500),)
-        ).fetchall()
+async def get_history(request: Request, limit: int = 100, db: Session = Depends(get_db)):
+    rows = (db.query(RbHistory).filter(RbHistory.owner == _owner(request))
+            .order_by(RbHistory.created_at.desc()).limit(max(1, min(limit, MAX_HISTORY))).all())
     return [
-        {
-            "id": r["id"],
-            "method": r["method"],
-            "url": r["url"],
-            "status": r["status"],
-            "time_ms": r["time_ms"],
-            "size_bytes": r["size_bytes"],
-            "definition": json.loads(r["definition"]),
-            "created_at": r["created_at"],
-        }
+        {"id": r.id, "method": r.method, "url": _open(r.url_enc, ""), "status": r.status, "time_ms": r.time_ms,
+         "size_bytes": r.size_bytes, "definition": _open(r.definition_enc, {}), "created_at": r.created_at}
         for r in rows
     ]
 
 
 @request_builder_router.delete("/history")
-async def clear_history():
-    with _db() as conn:
-        conn.execute("DELETE FROM history")
+async def clear_history(request: Request, db: Session = Depends(get_db)):
+    db.query(RbHistory).filter(RbHistory.owner == _owner(request)).delete(synchronize_session=False)
+    db.commit()
     return {"ok": True}
 
 
@@ -584,44 +696,44 @@ def _flatten_postman_items(items: List[Dict], prefix: str = "") -> List[Dict]:
 
 
 @request_builder_router.post("/import/postman")
-async def import_postman(body: PostmanImportBody):
+async def import_postman(request: Request, body: PostmanImportBody, db: Session = Depends(get_db)):
+    owner = _owner(request)
+    if len(body.collection_json.encode()) > 10_000_000:
+        raise HTTPException(status_code=413, detail="This collection file is too large to import.")
     try:
         data = json.loads(body.collection_json)
     except json.JSONDecodeError:
         raise HTTPException(status_code=400, detail="Invalid JSON")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="This is not a Postman collection.")
 
     info = data.get("info") or {}
-    name = info.get("name", "Imported Collection")
     flat = _flatten_postman_items(data.get("item", []))
     if not flat:
         raise HTTPException(status_code=400, detail="No requests found in collection")
 
-    cid = uuid.uuid4().hex
+    _check_request_room(db, owner, adding=len(flat))
+    col = _create_collection(db, owner, info.get("name") or "Imported Collection")
     now = time.time()
-    with _db() as conn:
-        conn.execute("INSERT INTO collections (id, name, created_at) VALUES (?,?,?)", (cid, name, now))
-        for i, entry in enumerate(flat):
-            conn.execute(
-                "INSERT INTO requests (id, collection_id, name, sort, definition, created_at, updated_at)"
-                " VALUES (?,?,?,?,?,?,?)",
-                (uuid.uuid4().hex, cid, entry["name"], i, json.dumps(entry["definition"]), now, now),
-            )
-    return {"id": cid, "name": name, "imported": len(flat)}
+    for i, entry in enumerate(flat):
+        db.add(RbRequest(id=uuid.uuid4().hex, owner=owner, collection_id=col.id,
+                         name=_clean_name(entry["name"], "Untitled Request"), sort=i,
+                         definition_enc=_seal_definition(RequestDefinition(**entry["definition"])),
+                         created_at=now, updated_at=now))
+    db.commit()
+    return {"id": col.id, "name": col.name, "imported": len(flat)}
 
 
 @request_builder_router.get("/collections/{cid}/export")
-async def export_postman(cid: str):
-    with _db() as conn:
-        col = conn.execute("SELECT * FROM collections WHERE id=?", (cid,)).fetchone()
-        if not col:
-            raise HTTPException(status_code=404, detail="Collection not found")
-        reqs = conn.execute(
-            "SELECT * FROM requests WHERE collection_id=? ORDER BY sort, created_at", (cid,)
-        ).fetchall()
+async def export_postman(cid: str, request: Request, db: Session = Depends(get_db)):
+    owner = _owner(request)
+    col = _collection(db, owner, cid)
+    reqs = (db.query(RbRequest).filter(RbRequest.owner == owner, RbRequest.collection_id == cid)
+            .order_by(RbRequest.sort, RbRequest.created_at).all())
 
     items = []
     for r in reqs:
-        d = RequestDefinition(**json.loads(r["definition"]))
+        d = RequestDefinition(**_open(r.definition_enc, {"url": ""}))
         url_raw = d.url
         query = [
             {"key": p.key, "value": p.value, **({"disabled": True} if not p.enabled else {})}
@@ -670,13 +782,13 @@ async def export_postman(cid: str):
         elif b.mode == "graphql":
             pm_req["body"] = {"mode": "graphql", "graphql": {"query": b.graphql_query or "", "variables": b.graphql_variables or ""}}
 
-        items.append({"name": r["name"], "request": pm_req})
+        items.append({"name": r.name, "request": pm_req})
 
     return {
         "info": {
-            "name": col["name"],
+            "name": col.name,
             "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-            "_postman_id": col["id"],
+            "_postman_id": col.id,
         },
         "item": items,
     }

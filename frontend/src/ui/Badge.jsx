@@ -28,6 +28,7 @@ const METHODS = {
   PUT: 'text-fq-put',
   PATCH: 'text-fq-shield',
   DELETE: 'text-fq-fail',
+  DEL: 'text-fq-fail',
 };
 
 /** HTTP method in its colour, monospace. */

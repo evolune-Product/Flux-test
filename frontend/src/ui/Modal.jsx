@@ -14,7 +14,8 @@ export function Modal({ open, onClose, title, footer, width = 'max-w-md', childr
   useEffect(() => {
     if (!open) return undefined;
     const previous = document.activeElement;
-    panelRef.current?.focus();
+    // Leave focus alone when something inside asked for it (autoFocus).
+    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus();
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => {

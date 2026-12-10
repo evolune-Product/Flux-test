@@ -78,11 +78,13 @@ const TestResultItem = ({ result, idx }) => {
 function App({ user, onLogout }) {
   const [showGitHub, setShowGitHub] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
-  // ?url=… (from the command bar) starts the page on that API.
+  // The workbench's "Generate tests" arrives with the request it had open
+  // (router state); ?url=… (from the command bar) starts the page on that API.
+  const [prefill] = useState(() => window.history.state?.usr?.prefill || {});
   const [apiUrl, setApiUrl] = useState(() =>
-    new URLSearchParams(window.location.search).get('url') || 'https://jsonplaceholder.typicode.com/posts');
-  const [httpMethod, setHttpMethod] = useState('GET');
-  const [sampleData, setSampleData] = useState('{\n  "title": "Test Post",\n  "body": "This is a test",\n  "userId": 1\n}');
+    prefill.apiUrl || new URLSearchParams(window.location.search).get('url') || 'https://jsonplaceholder.typicode.com/posts');
+  const [httpMethod, setHttpMethod] = useState(prefill.httpMethod || 'GET');
+  const [sampleData, setSampleData] = useState(prefill.sampleData || '{\n  "title": "Test Post",\n  "body": "This is a test",\n  "userId": 1\n}');
   // Named so it cannot shadow the browser's setTimeout (it used to, which made
   // the delayed step changes below reset this value instead of waiting).
   const [timeout, setRequestTimeout] = useState(10);

@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { LogOut, Moon, PanelLeft, Search, Settings, Sun, X } from 'lucide-react';
 import { openCommandBar } from '../lib/commands.js';
 import { IconButton, cx, useTheme } from '../ui';
 import { SECTIONS, sectionFor } from './nav';
-import { ShellContext } from './ShellContext';
+import { ShellContext, ShellSidebarContext } from './ShellContext';
 import { useOpenTabs } from './useOpenTabs';
 
 /**
@@ -102,7 +102,17 @@ function Rail({ activeSection }) {
   );
 }
 
-function Sidebar({ section }) {
+function Sidebar({ section, custom, slotRef }) {
+  // A page that claimed the sidebar fills this element through a portal.
+  if (custom) {
+    return (
+      <aside
+        ref={slotRef}
+        aria-label="Workspace"
+        className="fixed bottom-[var(--fq-status-h)] left-[var(--fq-rail-w)] top-[var(--fq-header-h)] z-50 hidden w-[var(--fq-sidebar-w)] flex-col overflow-hidden border-r border-fq-line bg-fq-panel lg:flex"
+      />
+    );
+  }
   return (
     <aside
       aria-label={`${section.label} pages`}
@@ -205,7 +215,15 @@ export default function AppShell({ user, onLogout, children }) {
 
   const activeSection = sectionFor(pathname);
   const section = SECTIONS.find((item) => item.id === activeSection);
-  const hasSidebar = Boolean(section && section.groups.length > 0);
+  const [sidebarEl, setSidebarEl] = useState(null);
+  const [claimed, setClaimed] = useState(false);
+  const claim = useCallback(() => {
+    setClaimed(true);
+    return () => setClaimed(false);
+  }, []);
+  const sidebarSlot = useMemo(() => ({ element: sidebarEl, claim }), [sidebarEl, claim]);
+
+  const hasSidebar = claimed || Boolean(section && section.groups.length > 0);
   const showSidebar = hasSidebar && sidebarOpen;
 
   const toggleSidebar = () => {
@@ -217,10 +235,11 @@ export default function AppShell({ user, onLogout, children }) {
 
   return (
     <ShellContext.Provider value={true}>
+    <ShellSidebarContext.Provider value={sidebarSlot}>
       <div className="fq-shell min-h-screen bg-fq-app font-fq text-[13px] text-fq-text">
         <Header user={user} onLogout={onLogout} />
         <Rail activeSection={activeSection} />
-        {showSidebar && <Sidebar section={section} />}
+        {showSidebar && <Sidebar section={section} custom={claimed} slotRef={setSidebarEl} />}
         <div
           className={cx(
             'min-w-0 pb-[var(--fq-status-h)] pl-[var(--fq-rail-w)] pt-[var(--fq-header-h)]',
@@ -232,6 +251,7 @@ export default function AppShell({ user, onLogout, children }) {
         </div>
         <StatusBar canToggleSidebar={hasSidebar} sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} />
       </div>
+    </ShellSidebarContext.Provider>
     </ShellContext.Provider>
   );
 }

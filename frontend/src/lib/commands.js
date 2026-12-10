@@ -8,6 +8,7 @@ export function openCommandBar() {
 
 // The places the command bar lists before anything is typed.
 export const COMMAND_PLACES = [
+  { label: 'Requests', to: '/workbench', hint: 'Build, send and save requests; collections and environments' },
   { label: 'Release overview', to: '/release', hint: 'Can this API ship?' },
   { label: 'Scan', to: '/auto-discovery', hint: 'Discover endpoints, check health' },
   { label: 'API Testing', to: '/functional', hint: 'REST, fuzz and GraphQL tests' },

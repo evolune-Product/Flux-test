@@ -32,7 +32,7 @@ export function Tabs({ tabs, value, onChange, label, className }) {
             )}
           >
             {tab.label}
-            {tab.count != null && <span className="ml-1">({tab.count})</span>}
+            {tab.count != null && ` (${tab.count})`}
           </button>
         );
       })}
