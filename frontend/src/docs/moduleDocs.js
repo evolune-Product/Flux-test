@@ -1098,7 +1098,7 @@ export const MODULE_DOCS = {
       },
       {
         "title": "Open Settings",
-        "detail": "Click your name or initial at the top right of any page. Settings has four sections: \"Profile\", \"Password\", \"Connections\" and \"Saved APIs\"."
+        "detail": "Click your name or initial at the top right of any page. Settings has five sections: \"Profile\", \"Email\", \"Password\", \"Connections\" and \"Saved APIs\"."
       },
       {
         "title": "Change your name and links",
@@ -1106,7 +1106,7 @@ export const MODULE_DOCS = {
       },
       {
         "title": "Change your email address",
-        "detail": "Under \"Profile\", in the \"Email address\" card, enter the \"New email address\" and your \"Current password\" and click \"Send confirmation link\". The change happens only when you open the link sent to the new address."
+        "detail": "Under \"Email\", enter the \"New email address\" and your \"Current password\" and click \"Send confirmation link\". The change happens only when you open the link sent to the new address."
       },
       {
         "title": "Change your password",
