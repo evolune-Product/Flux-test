@@ -946,7 +946,7 @@ function AppWrapper() {
             element={
               <ErrorBoundary>
                 <AppPageShell>
-                  <TestHistoryApp user={user} onLogout={handleLogout} />
+                  <TestHistoryApp />
                 </AppPageShell>
               </ErrorBoundary>
             }
@@ -997,7 +997,7 @@ function AppWrapper() {
             element={
               <ErrorBoundary>
                 <AppPageShell>
-                  <CITriggerApp user={user} onLogout={handleLogout} />
+                  <CITriggerApp />
                 </AppPageShell>
               </ErrorBoundary>
             }
@@ -1008,7 +1008,7 @@ function AppWrapper() {
             element={
               <ErrorBoundary>
                 <AppPageShell>
-                  <ReleaseApp user={user} onLogout={handleLogout} />
+                  <ReleaseApp />
                 </AppPageShell>
               </ErrorBoundary>
             }
@@ -1018,7 +1018,7 @@ function AppWrapper() {
             element={
               <ErrorBoundary>
                 <AppPageShell>
-                  <SchedulesApp user={user} onLogout={handleLogout} />
+                  <SchedulesApp />
                 </AppPageShell>
               </ErrorBoundary>
             }
@@ -1030,8 +1030,6 @@ function AppWrapper() {
               <ErrorBoundary>
                 <AppPageShell>
                   <SettingsApp
-                    user={user}
-                    onLogout={handleLogout}
                     onUserChange={(changes) => setUser((current) => {
                       const next = { ...current, ...changes };
                       try { localStorage.setItem('user', JSON.stringify(next)); } catch { /* storage blocked */ }

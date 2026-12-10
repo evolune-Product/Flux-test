@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Github, KeyRound, Link2, Loader2, Mail, Server, Trash2, User } from 'lucide-react';
-import ModuleLayout from './components/ModuleLayout';
+import { Github, KeyRound, Link2, Loader2, Mail, Server, Trash2, User } from 'lucide-react';
+import Page from './shell/Page';
+import { Button, Field, IconButton, Input, Notice, Panel, cx } from './ui';
 import { apiFetch } from './lib/api.js';
 import { deleteApiProfile, listApiProfiles } from './lib/apiProfiles.js';
 import { resendVerification } from './lib/emailVerification.js';
@@ -18,10 +19,6 @@ const TABS = [
   { id: 'apis', label: 'Saved APIs', Icon: Server },
 ];
 
-const inputClass = 'w-full px-3 py-2 bg-slate-950/60 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 outline-none focus:border-blue-500/60 disabled:opacity-60';
-const primaryButton = 'inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white disabled:opacity-40';
-const quietButton = 'inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-600/60 text-xs font-semibold text-slate-300 hover:bg-white/5 disabled:opacity-40';
-
 async function readJson(res) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -34,35 +31,6 @@ async function readJson(res) {
 const sendJson = (path, method, body) => apiFetch(path, {
   method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
 }).then(readJson);
-
-function Card({ title, description, children, testId }) {
-  return (
-    <section className="rounded-2xl border border-slate-700/60 bg-slate-900/50 p-5" data-testid={testId}>
-      <h2 className="text-base font-bold text-white">{title}</h2>
-      {description && <p className="mt-1 text-sm text-slate-400">{description}</p>}
-      <div className="mt-4">{children}</div>
-    </section>
-  );
-}
-
-function Field({ label, hint, children }) {
-  return (
-    <label className="block">
-      <span className="text-xs font-semibold text-slate-400">{label}</span>
-      <div className="mt-1">{children}</div>
-      {hint && <span className="mt-1 block text-[11px] text-slate-500">{hint}</span>}
-    </label>
-  );
-}
-
-function Notice({ state }) {
-  if (!state?.text) return null;
-  return (
-    <p role={state.ok ? 'status' : 'alert'} className={`mt-3 inline-flex items-center gap-2 text-sm ${state.ok ? 'text-emerald-300' : 'text-red-300'}`}>
-      {state.ok && <CheckCircle2 size={14} />} {state.text}
-    </p>
-  );
-}
 
 // One busy flag and one message per card.
 function useAction() {
@@ -88,33 +56,33 @@ function ProfileTab({ me, onSaved }) {
   };
   const resend = () => run(async () => { setNotice({ ok: true, text: await resendVerification() }); });
   const emailHint = me.email_verified
-    ? <span className="text-emerald-300">Confirmed.</span>
+    ? <span className="text-fq-pass">Confirmed.</span>
     : (
       <>
-        <span className="text-amber-300">Not confirmed yet.</span>{' '}
+        <span className="text-fq-warn">Not confirmed yet.</span>{' '}
         {me.email_verification_available && (
-          <button type="button" onClick={resend} disabled={busy} className="underline hover:text-white disabled:opacity-50">Send the link again</button>
+          <button type="button" onClick={resend} disabled={busy} className="underline hover:text-fq-text disabled:opacity-50">Send the link again</button>
         )}
       </>
     );
   return (
-    <Card title="Profile" description="Your name and links. Teammates see the name on shared suites." testId="settings-profile">
+    <Panel title="Profile" description="Your name and links. Teammates see the name on shared suites." data-testid="settings-profile">
       <form onSubmit={save} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Username" hint="Used to sign in. It cannot be changed."><input className={inputClass} value={me.username} disabled readOnly /></Field>
+          <Field label="Username" hint="Used to sign in. It cannot be changed."><Input value={me.username} disabled readOnly /></Field>
           <Field label="Email" hint={<>{emailHint} Change it under Email.</>}>
-            <input className={inputClass} value={me.email} disabled readOnly />
+            <Input value={me.email} disabled readOnly />
           </Field>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Field label="Full name"><input className={inputClass} value={form.full_name} onChange={set('full_name')} maxLength={100} placeholder="Your name" /></Field>
-          <Field label="LinkedIn link"><input className={inputClass} value={form.linkedin_url} onChange={set('linkedin_url')} maxLength={300} placeholder="https://www.linkedin.com/in/…" /></Field>
-          <Field label="GitHub link"><input className={inputClass} value={form.github_url} onChange={set('github_url')} maxLength={300} placeholder="https://github.com/…" /></Field>
+          <Field label="Full name"><Input value={form.full_name} onChange={set('full_name')} maxLength={100} placeholder="Your name" /></Field>
+          <Field label="LinkedIn link"><Input value={form.linkedin_url} onChange={set('linkedin_url')} maxLength={300} placeholder="https://www.linkedin.com/in/…" /></Field>
+          <Field label="GitHub link"><Input value={form.github_url} onChange={set('github_url')} maxLength={300} placeholder="https://github.com/…" /></Field>
         </div>
-        <button type="submit" disabled={busy} className={primaryButton}>{busy && <Loader2 size={14} className="animate-spin" />} Save profile</button>
+        <Button type="submit" disabled={busy} variant="primary">{busy && <Loader2 size={14} className="animate-spin" />} Save profile</Button>
       </form>
       <Notice state={notice} />
-    </Card>
+    </Panel>
   );
 }
 
@@ -125,11 +93,11 @@ function ChangeEmailCard({ me }) {
 
   if (!me.has_password) {
     return (
-      <Card title="Email address" testId="settings-email">
-        <p className="text-sm text-slate-400">
-          This account signs in with Google or GitHub, so its email address (<span className="text-slate-200">{me.email}</span>) comes from there and cannot be changed here.
+      <Panel title="Email address" data-testid="settings-email">
+        <p className="text-[13px] text-fq-muted">
+          This account signs in with Google or GitHub, so its email address (<span className="text-fq-soft">{me.email}</span>) comes from there and cannot be changed here.
         </p>
-      </Card>
+      </Panel>
     );
   }
   const submit = (e) => {
@@ -141,16 +109,16 @@ function ChangeEmailCard({ me }) {
     }, `We sent a link to ${form.email.trim()}. Your address changes when you open it; until then it stays ${me.email}.`);
   };
   return (
-    <Card title="Email address" description={`Currently ${me.email}. A link is sent to the new address, and the change happens only when you open it.`} testId="settings-email">
+    <Panel title="Email address" description={`Currently ${me.email}. A link is sent to the new address, and the change happens only when you open it.`} data-testid="settings-email">
       <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="New email address"><input type="email" required className={inputClass} value={form.email} onChange={set('email')} maxLength={254} placeholder="you@example.com" autoComplete="email" /></Field>
-          <Field label="Current password" hint="To confirm it is you."><input type="password" required className={inputClass} value={form.password} onChange={set('password')} autoComplete="current-password" /></Field>
+          <Field label="New email address"><Input type="email" required value={form.email} onChange={set('email')} maxLength={254} placeholder="you@example.com" autoComplete="email" /></Field>
+          <Field label="Current password" hint="To confirm it is you."><Input type="password" required value={form.password} onChange={set('password')} autoComplete="current-password" /></Field>
         </div>
-        <button type="submit" disabled={busy || !form.email || !form.password} className={primaryButton}>{busy && <Loader2 size={14} className="animate-spin" />} Send confirmation link</button>
+        <Button type="submit" disabled={busy || !form.email || !form.password} variant="primary">{busy && <Loader2 size={14} className="animate-spin" />} Send confirmation link</Button>
       </form>
       <Notice state={notice} />
-    </Card>
+    </Panel>
   );
 }
 
@@ -161,13 +129,13 @@ function SecurityTab({ me }) {
 
   if (!me.has_password) {
     return (
-      <Card title="Password" testId="settings-security">
-        <p className="text-sm text-slate-300">
+      <Panel title="Password" data-testid="settings-security">
+        <p className="text-[13px] text-fq-soft">
           {me.oauth_provider
             ? `This account signs in with ${me.oauth_provider === 'github' ? 'GitHub' : 'Google'}, so it has no Flasqo password. Change your password there.`
             : 'This account has no password (the desktop app signs you in automatically).'}
         </p>
-      </Card>
+      </Panel>
     );
   }
 
@@ -186,26 +154,26 @@ function SecurityTab({ me }) {
   }, `We emailed a reset link to ${me.email}. It works for 60 minutes; using it signs you out everywhere. If you asked a moment ago, use that email.`);
 
   return (
-    <Card title="Password" description="At least 8 characters. You stay signed in here after changing it." testId="settings-security">
+    <Panel title="Password" description="At least 8 characters. You stay signed in here after changing it." data-testid="settings-security">
       <form onSubmit={save} className="max-w-2xl space-y-4">
         <Field label="Current password"
                hint={me.email_verification_available && (
-                 <button type="button" onClick={forgot} disabled={busy} className="underline hover:text-white disabled:opacity-50">
+                 <button type="button" onClick={forgot} disabled={busy} className="underline hover:text-fq-text disabled:opacity-50">
                    Forgot your current password?
                  </button>
                )}>
-          <input className={inputClass} type="password" autoComplete="current-password" value={form.current} onChange={set('current')} required />
+          <Input type="password" autoComplete="current-password" value={form.current} onChange={set('current')} required />
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="New password"><input className={inputClass} type="password" autoComplete="new-password" value={form.next} onChange={set('next')} maxLength={72} required /></Field>
-          <Field label="New password again"><input className={inputClass} type="password" autoComplete="new-password" value={form.again} onChange={set('again')} maxLength={72} required /></Field>
+          <Field label="New password"><Input type="password" autoComplete="new-password" value={form.next} onChange={set('next')} maxLength={72} required /></Field>
+          <Field label="New password again"><Input type="password" autoComplete="new-password" value={form.again} onChange={set('again')} maxLength={72} required /></Field>
         </div>
-        <button type="submit" disabled={busy || !form.current || !form.next || !form.again} className={primaryButton}>
+        <Button type="submit" disabled={busy || !form.current || !form.next || !form.again} variant="primary">
           {busy && <Loader2 size={14} className="animate-spin" />} Change password
-        </button>
+        </Button>
       </form>
       <Notice state={notice} />
-    </Card>
+    </Panel>
   );
 }
 
@@ -244,55 +212,55 @@ function ConnectionsTab({ justConnected }) {
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[2fr_3fr]">
-      <Card title="GitHub" description="Lets Flasqo open issues from failing runs and save results to a repository you choose." testId="settings-github">
-        {!settings ? (github.notice ? null : <p className="text-sm text-slate-400">Loading…</p>) : settings.github.connected ? (
+      <Panel title="GitHub" description="Lets Flasqo open issues from failing runs and save results to a repository you choose." data-testid="settings-github">
+        {!settings ? (github.notice ? null : <p className="text-[13px] text-fq-muted">Loading…</p>) : settings.github.connected ? (
           <div className="space-y-4">
-            <p className="inline-flex items-center gap-2 text-sm text-slate-200">
-              <Github size={16} /> Connected as <span className="font-semibold text-white">{settings.github.username}</span>
+            <p className="inline-flex items-center gap-2 text-[13px] text-fq-soft">
+              <Github size={16} /> Connected as <span className="font-semibold text-fq-text">{settings.github.username}</span>
             </p>
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-[16rem] flex-1">
                 <Field label="Repository for tickets" hint="Issues created from failing runs go here.">
-                  <input className={inputClass} value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/name" aria-label="Repository for tickets" />
+                  <Input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/name" aria-label="Repository for tickets" />
                 </Field>
               </div>
-              <button type="button" onClick={saveRepo} disabled={github.busy || !repo.trim() || repo.trim() === (settings.github.repo || '')} className={`${primaryButton} mb-5`}>Save</button>
+              <Button type="button" onClick={saveRepo} disabled={github.busy || !repo.trim() || repo.trim() === (settings.github.repo || '')} variant="primary" className="mb-[23px]">Save</Button>
             </div>
-            <button type="button" onClick={disconnect} disabled={github.busy} className={quietButton}>Disconnect GitHub</button>
+            <Button type="button" onClick={disconnect} disabled={github.busy} variant="outline" size="sm">Disconnect GitHub</Button>
           </div>
         ) : (
-          <button type="button" onClick={connect} disabled={github.busy} className={primaryButton}><Github size={15} /> Connect GitHub</button>
+          <Button type="button" onClick={connect} disabled={github.busy} variant="primary"><Github size={15} /> Connect GitHub</Button>
         )}
         <Notice state={github.notice} />
-      </Card>
+      </Panel>
 
-      <Card title="Jira" description="Lets Flasqo create Jira issues from failing runs. The API token is encrypted and never shown again." testId="settings-jira">
+      <Panel title="Jira" description="Lets Flasqo create Jira issues from failing runs. The API token is encrypted and never shown again." data-testid="settings-jira">
         {!settings ? null : settings.jira.configured ? (
           <div className="space-y-4">
-            <p className="text-sm text-slate-200">
-              Issues go to project <span className="font-semibold text-white">{settings.jira.project_key}</span> on{' '}
-              <span className="font-semibold text-white">{settings.jira.site_url}</span> as {settings.jira.issue_type}, using {settings.jira.email}.
+            <p className="text-[13px] text-fq-soft">
+              Issues go to project <span className="font-semibold text-fq-text">{settings.jira.project_key}</span> on{' '}
+              <span className="font-semibold text-fq-text">{settings.jira.site_url}</span> as {settings.jira.issue_type}, using {settings.jira.email}.
             </p>
-            <button type="button" onClick={removeJira} disabled={jiraAction.busy} className={quietButton}>Disconnect Jira</button>
+            <Button type="button" onClick={removeJira} disabled={jiraAction.busy} variant="outline" size="sm">Disconnect Jira</Button>
           </div>
         ) : (
           <div className="space-y-4">
-            <Field label="Jira site"><input className={inputClass} value={jira.site_url} onChange={setJ('site_url')} placeholder="https://yourteam.atlassian.net" /></Field>
+            <Field label="Jira site"><Input value={jira.site_url} onChange={setJ('site_url')} placeholder="https://yourteam.atlassian.net" /></Field>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Account email"><input className={inputClass} value={jira.email} onChange={setJ('email')} autoComplete="off" /></Field>
+              <Field label="Account email"><Input value={jira.email} onChange={setJ('email')} autoComplete="off" /></Field>
               <Field label="API token" hint="From Atlassian: Security → API tokens.">
-                <input className={inputClass} type="password" value={jira.api_token} onChange={setJ('api_token')} autoComplete="off" />
+                <Input type="password" value={jira.api_token} onChange={setJ('api_token')} autoComplete="off" />
               </Field>
-              <Field label="Project key"><input className={inputClass} value={jira.project_key} onChange={setJ('project_key')} placeholder="API" /></Field>
-              <Field label="Issue type"><input className={inputClass} value={jira.issue_type} onChange={setJ('issue_type')} /></Field>
+              <Field label="Project key"><Input value={jira.project_key} onChange={setJ('project_key')} placeholder="API" /></Field>
+              <Field label="Issue type"><Input value={jira.issue_type} onChange={setJ('issue_type')} /></Field>
             </div>
-            <button type="button" onClick={saveJira} disabled={jiraAction.busy || !jira.site_url || !jira.email || !jira.api_token || !jira.project_key} className={primaryButton}>
+            <Button type="button" onClick={saveJira} disabled={jiraAction.busy || !jira.site_url || !jira.email || !jira.api_token || !jira.project_key} variant="primary">
               {jiraAction.busy && <Loader2 size={14} className="animate-spin" />} Connect Jira
-            </button>
+            </Button>
           </div>
         )}
         <Notice state={jiraAction.notice} />
-      </Card>
+      </Panel>
     </div>
   );
 }
@@ -311,30 +279,29 @@ function ApisTab() {
   };
 
   return (
-    <Card title="Saved APIs" description="APIs you saved from a testing page. Credentials are encrypted and cannot be viewed, only replaced by saving the API again." testId="settings-apis">
+    <Panel title="Saved APIs" description="APIs you saved from a testing page. Credentials are encrypted and cannot be viewed, only replaced by saving the API again." data-testid="settings-apis">
       {profiles && profiles.length === 0 && (
-        <p className="text-sm text-slate-400">Nothing saved yet. Use “Save this API” on any testing page.</p>
+        <p className="text-[13px] text-fq-muted">Nothing saved yet. Use “Save this API” on any testing page.</p>
       )}
       {profiles && profiles.length > 0 && (
-        <ul className="max-h-[calc(100vh-17rem)] min-h-[6rem] divide-y divide-slate-700/50 overflow-y-auto pr-1">
+        <ul className="max-h-[calc(100vh-17rem)] min-h-[6rem] divide-y divide-fq-line overflow-y-auto pr-1">
           {profiles.map((p) => (
             <li key={p.profile_id} className="flex items-center justify-between gap-4 py-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">{p.name}</p>
-                <p className="truncate text-xs text-slate-500">{p.base_url || 'No URL'} · {AUTH_LABEL[p.auth_type] || p.auth_type}</p>
+                <p className="truncate text-[13px] font-semibold text-fq-text">{p.name}</p>
+                <p className="truncate text-xs text-fq-muted">{p.base_url || 'No URL'} · {AUTH_LABEL[p.auth_type] || p.auth_type}</p>
               </div>
-              <button type="button" onClick={() => remove(p)} disabled={busy} aria-label={`Delete ${p.name}`} title="Delete"
-                      className="flex-shrink-0 rounded-lg border border-slate-600/60 p-2 text-slate-400 hover:text-red-300 disabled:opacity-40"><Trash2 size={14} /></button>
+              <IconButton label={`Delete ${p.name}`} onClick={() => remove(p)} disabled={busy}><Trash2 size={14} /></IconButton>
             </li>
           ))}
         </ul>
       )}
       <Notice state={notice} />
-    </Card>
+    </Panel>
   );
 }
 
-export default function SettingsApp({ user, onLogout, onUserChange }) {
+export default function SettingsApp({ onUserChange }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [me, setMe] = useState(null);
@@ -353,38 +320,36 @@ export default function SettingsApp({ user, onLogout, onUserChange }) {
   };
 
   return (
-    <ModuleLayout title="Settings" subtitle="Your account and connections" user={user} onLogout={onLogout} className="text-white">
-      <main className="mx-auto max-w-6xl px-6 py-3">
-        <div className="flex flex-col gap-6 md:flex-row">
-          <nav role="tablist" aria-label="Settings sections" className="flex flex-shrink-0 gap-1 md:w-48 md:flex-col">
+    <Page title="Settings" subtitle="Your account and connections">
+        <div className="flex flex-col gap-5 md:flex-row">
+          <nav role="tablist" aria-label="Settings sections" className="flex flex-shrink-0 gap-1 md:w-44 md:flex-col">
             {TABS.map((t) => { const { id, label } = t; return (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setParams({ tab: id }, { replace: true })}
-                      className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors ${
-                        tab === id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
-                <t.Icon size={15} /> {label}
+                      className={cx('flex h-8 items-center gap-2 whitespace-nowrap rounded px-2.5 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-fq-focus',
+                        tab === id ? 'bg-fq-selected font-medium text-fq-text' : 'text-fq-muted hover:bg-fq-raised hover:text-fq-text')}>
+                <t.Icon size={15} aria-hidden="true" /> {label}
               </button>
             ); })}
           </nav>
 
           <div className="min-w-0 flex-1">
-            {error && <p className="text-sm text-red-300" role="alert">{error}</p>}
+            {error && <p className="text-[13px] text-fq-fail" role="alert">{error}</p>}
             {github === 'false' && tab === 'connections' && (
-              <p className="mb-4 text-sm text-red-300" role="alert">GitHub was not connected. Try again.</p>
+              <p className="mb-4 text-[13px] text-fq-fail" role="alert">GitHub was not connected. Try again.</p>
             )}
-            {!me && !error && <p className="text-sm text-slate-400">Loading…</p>}
+            {!me && !error && <p className="text-[13px] text-fq-muted">Loading…</p>}
             {me && tab === 'profile' && <ProfileTab me={me} onSaved={saved} />}
             {me && tab === 'email' && <ChangeEmailCard me={me} />}
             {me && tab === 'security' && <SecurityTab me={me} />}
             {me && tab === 'connections' && <ConnectionsTab justConnected={github === 'true'} />}
             {me && tab === 'apis' && <ApisTab />}
             {me && tab === 'apis' && (
-              <button type="button" onClick={() => navigate('/functional')} className="mt-3 text-xs font-semibold text-blue-300 hover:text-white">
+              <button type="button" onClick={() => navigate('/functional')} className="mt-3 text-xs font-medium text-fq-link hover:underline">
                 Go to API Testing to save one
               </button>
             )}
           </div>
         </div>
-      </main>
-    </ModuleLayout>
+    </Page>
   );
 }

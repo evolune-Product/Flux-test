@@ -6,6 +6,7 @@ export { Tabs } from './Tabs';
 export { Badge, MethodTag } from './Badge';
 export { Table, THead, TH, TR, TD } from './Table';
 export { Modal } from './Modal';
+export { Panel, Notice } from './Panel';
 export { ThemeToggle } from './ThemeToggle';
 export { useTheme, getTheme, setTheme } from './theme';
 export { cx } from './cx';
