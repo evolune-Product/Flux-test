@@ -34,16 +34,15 @@ import csv
 import io
 import json
 import secrets
-import time
-from collections import deque
 from datetime import datetime, timedelta
-from threading import Lock
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 from xml.sax.saxutils import escape as _xml_escape
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request
+
+from rate_limit import rate_limited
 from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
@@ -63,8 +62,7 @@ _MAX_REPORTS_PER_USER = 100
 _MAX_RUNS_PER_REPORT = 40
 _SHARE_DAYS_ALLOWED = (7, 30, 90)
 _SHARE_DAYS_DEFAULT = 30
-_PUBLIC_RATE_WINDOW = 60
-_PUBLIC_RATE_MAX = 60
+_PUBLIC_RATE = "60/minute"
 
 # ── Catalogue ──────────────────────────────────────────────────────────────────
 # scan endpoint (path after the router prefix) -> (scan_type, OWASP id, label)
@@ -740,21 +738,8 @@ def _export(doc: Dict[str, Any], fmt: str) -> Response:
 
 report_router = APIRouter()
 
-_public_hits: Dict[str, deque] = {}
-_public_lock = Lock()
-
-
-async def _public_rate_limit(request: Request):
-    """Per-IP sliding window for the unauthenticated share endpoints."""
-    ip = request.client.host if request.client else "unknown"
-    now = time.time()
-    with _public_lock:
-        dq = _public_hits.setdefault(ip, deque())
-        while dq and now - dq[0] > _PUBLIC_RATE_WINDOW:
-            dq.popleft()
-        if len(dq) >= _PUBLIC_RATE_MAX:
-            raise HTTPException(status_code=429, detail="Too many requests; please wait a moment.")
-        dq.append(now)
+# Per-IP limit for the unauthenticated share endpoints (store: rate_limit.py).
+_public_rate_limit = rate_limited(_PUBLIC_RATE, "shield-shared-report")
 
 
 class CreateReportRequest(BaseModel):

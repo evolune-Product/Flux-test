@@ -32,3 +32,4 @@ slowapi
 gunicorn
 sentry-sdk[fastapi]
 resend
+redis

@@ -37,8 +37,6 @@ import ipaddress
 import os
 import socket
 import time
-from collections import deque
-from threading import Lock
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse, urlunparse
 
@@ -54,6 +52,7 @@ except Exception:  # pragma: no cover - optional dependency
 
 # ── Shared infrastructure — imported, never redeclared ─────────────────────────
 from backend import verify_token, SECRET_KEY  # noqa: E402
+from rate_limit import exempt as rate_limit_exempt, rate_limited  # noqa: E402
 from shield_bola import (  # noqa: E402  — BOLA/IDOR engine (M3a/M3b/M5)
     Identity, ResourceEndpoint, ObjectResource, BolaResult, run_bola_scan,
     resources_from_upload, NestedResource, nested_from_upload,
@@ -104,8 +103,7 @@ FLASQO_LOCAL = os.getenv("FLASQO_LOCAL", "0") == "1"
 # as a heavy external request amplifier.
 _REQUEST_TIMEOUT = 8.0          # seconds per request
 _MAX_EVIDENCE_CHARS = 1500      # how much response text we keep as proof
-_RATE_MAX_REQUESTS = 10         # per client IP ...
-_RATE_WINDOW_SECONDS = 60.0     # ... per this window
+_SCAN_RATE = "10/minute"        # scans per client IP, across every scan type
 
 
 # ── Request / response models ──────────────────────────────────────────────────
@@ -520,30 +518,13 @@ from shield_report import ScanRecordingRoute  # noqa: E402
 
 shield_router = APIRouter(route_class=ScanRecordingRoute)
 
-# ── Per-IP rate limit (in-memory sliding window) ───────────────────────────────
-# Implemented as a FastAPI dependency rather than a slowapi decorator: the
-# decorator wraps the endpoint in a way that breaks FastAPI's request-body
-# detection (the Pydantic body gets mis-read as a query param → 422). A
-# dependency sidesteps that entirely. Per-process only; fine for the current
-# single-worker deployment, and strictly better than the no rate limiting that
-# exists elsewhere. Move to a shared store (Redis) when the app goes multi-worker.
-_rate_hits: dict = {}
-_rate_lock = Lock()
-
-
-async def _rate_limit(request: Request):
-    ip = request.client.host if request.client else "unknown"
-    now = time.time()
-    with _rate_lock:
-        dq = _rate_hits.setdefault(ip, deque())
-        while dq and now - dq[0] > _RATE_WINDOW_SECONDS:
-            dq.popleft()
-        if len(dq) >= _RATE_MAX_REQUESTS:
-            raise HTTPException(
-                status_code=429,
-                detail="Too many scans from this client; please wait a moment.",
-            )
-        dq.append(now)
+# ── Per-IP scan limit ──────────────────────────────────────────────────────────
+# One counter for every scan type, kept in the app-wide store (rate_limit.py).
+# A dependency rather than a slowapi decorator: the decorator wraps the endpoint
+# in a way that breaks FastAPI's request-body detection in this module (the
+# Pydantic body gets mis-read as a query param → 422).
+_rate_limit = rate_limited(_SCAN_RATE, "shield-scan",
+                           "Too many scans from this client; please wait a moment.")
 
 
 @shield_router.post("/scan", response_model=ScanResult)
@@ -1591,6 +1572,12 @@ class ConsumeScanRequest(BaseModel):
     include_reflection: bool = True
     wait_ms: int = _CONSUME_WAIT_DEFAULT
     operations: List[ConsumeOperationIn]
+
+
+# The out-of-band routes are hit by the *target*, in bursts, during a scan.
+# Limiting them would turn real hits into missed findings.
+for _public in (ssrf_callback, consume_upstream_redirect, consume_upstream_sink, consume_upstream_canary):
+    rate_limit_exempt(_public)
 
 
 @shield_router.post("/scan/consume", response_model=ConsumeResult)

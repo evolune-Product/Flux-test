@@ -10,7 +10,9 @@ import zipfile
 import tempfile
 import asyncio
 from typing import Optional, List, Dict, Any, Tuple
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, Request
+
+from rate_limit import rate_limited
 from pydantic import BaseModel
 
 # Optional imports — graceful degradation if missing
@@ -247,6 +249,9 @@ class VisualCompareResponse(BaseModel):
 # Router
 # ============================================================
 vibe_testing_router = APIRouter()
+
+# Crawls, uploads and AI calls: far tighter than the app-wide default.
+_heavy = rate_limited("20/minute", "vibe")
 
 
 # ============================================================
@@ -651,7 +656,7 @@ SCENARIO_SCHEMA = """{
 }"""
 
 
-@vibe_testing_router.post("/crawl", response_model=CrawlResponse)
+@vibe_testing_router.post("/crawl", response_model=CrawlResponse, dependencies=[Depends(_heavy)])
 async def crawl_web_app(req: CrawlRequest):
     crawler = WebAppCrawler(req.url, max_pages=min(req.max_pages, 20))
 
@@ -790,7 +795,7 @@ Return JSON only, no markdown."""
             raise HTTPException(status_code=500, detail=f"Failed to parse AI response: {str(e)}")
 
 
-@vibe_testing_router.post("/screenshot", response_model=ScreenshotResponse)
+@vibe_testing_router.post("/screenshot", response_model=ScreenshotResponse, dependencies=[Depends(_heavy)])
 async def analyze_screenshot(file: UploadFile = File(...)):
     content = await file.read()
     if len(content) > 10 * 1024 * 1024:
@@ -954,7 +959,7 @@ Generate 10–15 test scenarios. JSON only, no markdown."""
             raise HTTPException(status_code=500, detail=f"Failed to parse AI response: {str(e)}")
 
 
-@vibe_testing_router.post("/code-upload", response_model=CodeUploadResponse)
+@vibe_testing_router.post("/code-upload", response_model=CodeUploadResponse, dependencies=[Depends(_heavy)])
 async def analyze_code(file: UploadFile = File(...)):
     content = await file.read()
     if len(content) > 50 * 1024 * 1024:
@@ -1207,7 +1212,7 @@ Return a JSON array only. Each element:
         )
 
 
-@vibe_testing_router.post("/apk", response_model=ApkResponse)
+@vibe_testing_router.post("/apk", response_model=ApkResponse, dependencies=[Depends(_heavy)])
 async def analyze_apk(file: UploadFile = File(...)):
     content = await file.read()
     if len(content) > 100 * 1024 * 1024:
@@ -1335,7 +1340,7 @@ Rules: fail = any critical change. warning = major changes, no critical. pass = 
             return "warning", "AI comparison failed — review screenshots manually", [], True
 
 
-@vibe_testing_router.post("/visual/capture", response_model=VisualBaselineResponse)
+@vibe_testing_router.post("/visual/capture", response_model=VisualBaselineResponse, dependencies=[Depends(_heavy)])
 async def visual_capture_baseline(req: VisualCaptureRequest, request: Request):
     owner = _owner(request)
     tester = VisualRegressionTester()
@@ -1388,7 +1393,7 @@ async def visual_list_baselines(request: Request):
         sessions=[VisualSessionMeta(**s) for s in _list_baselines(_owner(request))])
 
 
-@vibe_testing_router.post("/visual/compare", response_model=VisualCompareResponse)
+@vibe_testing_router.post("/visual/compare", response_model=VisualCompareResponse, dependencies=[Depends(_heavy)])
 async def visual_compare(req: VisualCompareRequest, request: Request):
     baseline = _load_baseline(req.session_id, _owner(request))
     tester = VisualRegressionTester()

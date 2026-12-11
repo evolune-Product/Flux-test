@@ -29,6 +29,8 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+
+from rate_limit import rate_limited
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, text
@@ -517,10 +519,14 @@ def _build_run_response(run: CIRunDB) -> RunStatusResponse:
 
 router = APIRouter(prefix="/ci", tags=["CI/CD Trigger"])
 
+# Each trigger runs a whole suite; both trigger routes share this counter.
+_trigger_limit = rate_limited("30/minute", "ci-trigger")
+
 
 # ── Key Management ──────────────────────────────────────────────────────────────
 
-@router.post("/keys", response_model=CreateKeyResponse, status_code=201)
+@router.post("/keys", response_model=CreateKeyResponse, status_code=201,
+             dependencies=[Depends(rate_limited("10/minute", "ci-keys"))])
 async def create_api_key(
     req: CreateKeyRequest,
     username: str = Depends(verify_token),
@@ -617,7 +623,7 @@ async def list_ci_suites(
 
 # ── Trigger — Synchronous ──────────────────────────────────────────────────────
 
-@router.post("/trigger", response_model=TriggerResponse)
+@router.post("/trigger", response_model=TriggerResponse, dependencies=[Depends(_trigger_limit)])
 async def trigger_sync(
     req: TriggerRequest,
     fail_on_error: bool = Query(
@@ -713,7 +719,8 @@ async def trigger_sync(
 
 # ── Trigger — Asynchronous ─────────────────────────────────────────────────────
 
-@router.post("/trigger/async", response_model=AsyncTriggerResponse, status_code=202)
+@router.post("/trigger/async", response_model=AsyncTriggerResponse, status_code=202,
+             dependencies=[Depends(_trigger_limit)])
 async def trigger_async(
     req: TriggerRequest,
     background_tasks: BackgroundTasks,

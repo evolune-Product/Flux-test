@@ -27,7 +27,9 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from urllib.parse import urljoin, urlparse
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+
+from rate_limit import rate_limited
 from pydantic import BaseModel
 
 try:
@@ -1019,7 +1021,7 @@ async def _require_public_url(url: str) -> None:
             raise HTTPException(status_code=400, detail="Only public websites can be scanned.")
 
 
-@full_send_router.post("/scan")
+@full_send_router.post("/scan", dependencies=[Depends(rate_limited("10/minute", "fullsend-scan"))])
 async def start_fullsend_scan(
     request: FullSendRequest, background_tasks: BackgroundTasks, http_request: Request
 ):

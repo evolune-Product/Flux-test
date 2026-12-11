@@ -50,9 +50,10 @@ JSONB = _SA_JSON().with_variant(_PG_JSONB(), "postgresql")
 from v3 import APITester, OpenAITestGenerator, generate_pdf_report
 
 # Rate limiting
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from rate_limit import (AUTH_LIMIT, SHARED_STORE, default_limit_middleware, exempt as rate_limit_exempt,
+                        limiter, rate_limited)
 
 # Error monitoring (Sentry/GlitchTip)
 import sentry_sdk
@@ -656,18 +657,13 @@ def get_db():
 
 app = FastAPI(title="AI API Tester Backend", version="1.0.0")
 
-# Rate limiting setup
-def get_client_ip(request: Request) -> str:
-    """Get real client IP from X-Forwarded-For header (Nginx proxy) or fallback to remote_addr"""
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        # X-Forwarded-For can be comma-separated list; take first IP
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "127.0.0.1"
-
-limiter = Limiter(key_func=get_client_ip)
+# Rate limiting (rate_limit.py): a default limit on every route, tighter ones
+# where a route declares them, all counted per client IP in one store.
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+# Added before CORS so it runs inside it: a 429 then still carries CORS headers.
+app.middleware("http")(default_limit_middleware)
+print("RATE LIMIT STORE:", "shared" if SHARED_STORE else "per worker (set RATE_LIMIT_STORAGE_URI to share)")
 
 # IMPORTANT: Add middlewares in reverse order (last added = first executed)
 # CORS should be added AFTER SessionMiddleware
@@ -1596,7 +1592,8 @@ class UpdateFlowRequest(BaseModel):
 # AUTHENTICATION ENDPOINTS
 # ============================================
 
-@app.post("/auth/signup", response_model=UserResponse)
+@app.post("/auth/signup", response_model=UserResponse,
+          dependencies=[Depends(rate_limited(AUTH_LIMIT, "signup"))])
 async def signup(request: SignupRequest, db: Session = Depends(get_db)):
     """User signup endpoint"""
     try:
@@ -1650,7 +1647,7 @@ async def signup(request: SignupRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/auth/login", response_model=UserResponse)
-@limiter.limit(os.getenv("RATE_LIMIT_AUTH_PER_MINUTE", "5") + "/minute")
+@limiter.limit(AUTH_LIMIT)
 async def login(request: Request, credentials: LoginRequest, db: Session = Depends(get_db)):
     """User login endpoint"""
     user = db.query(UserDB).filter(UserDB.username == credentials.username).first()
@@ -2188,7 +2185,7 @@ async def session_status(
     return {"active": False, "reason": state, "message": SESSION_MESSAGES[state]}
 
 @app.post("/auth/session/takeover", response_model=UserResponse)
-@limiter.limit(os.getenv("RATE_LIMIT_AUTH_PER_MINUTE", "5") + "/minute")
+@limiter.limit(AUTH_LIMIT)
 async def session_takeover(request: Request, body: SessionTakeoverRequest, db: Session = Depends(get_db)):
     """"Use here": swap the ticket from an OAuth login that found the account
     already signed in for a real session, ending the other one."""
@@ -3063,6 +3060,7 @@ async def get_test_execution_history(
 
 
 @app.get("/health")
+@rate_limit_exempt
 async def health_check(db: Session = Depends(get_db)):
     """Health check endpoint"""
     openai_key_exists = bool(os.getenv('OPENAI_API_KEY'))
@@ -6729,7 +6727,7 @@ async def get_shared_flow(token: str, db: Session = Depends(get_db)):
     }
 
 
-@app.post("/flows/shared/{token}/fork")
+@app.post("/flows/shared/{token}/fork", dependencies=[Depends(rate_limited("20/minute", "flow-fork"))])
 async def fork_shared_flow(
     token: str,
     username: str = Depends(verify_token),
@@ -7759,6 +7757,7 @@ if FLASQO_LOCAL:
     _static_dir = os.getenv("FLASQO_STATIC_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "static"))
     if os.path.isdir(_static_dir):
         @app.get("/{full_path:path}", include_in_schema=False)
+        @rate_limit_exempt
         async def spa_static(full_path: str):
             candidate = os.path.normpath(os.path.join(_static_dir, full_path))
             if candidate.startswith(os.path.normpath(_static_dir)) and full_path and os.path.isfile(candidate):

@@ -5,7 +5,9 @@ Zero-config API discovery with security scoring and test generation.
 This module is fully isolated and can be removed without affecting the rest of the app.
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks, Request
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request
+
+from rate_limit import rate_limited
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, HttpUrl
 from typing import Dict, Any, List, Optional, Literal
@@ -874,6 +876,9 @@ class TestGenerator:
 
 auto_discovery_router = APIRouter()
 
+# Crawls and AI calls: far tighter than the app-wide default.
+_heavy = rate_limited("20/minute", "discovery")
+
 
 async def _prepare_target(model, http_request: Request) -> None:
     """Run before any request leaves the server for a caller-chosen target.
@@ -897,7 +902,7 @@ async def _prepare_target(model, http_request: Request) -> None:
             username=c.get("username"), password=c.get("password"))
 
 
-@auto_discovery_router.post("/start", response_model=AutoDiscoveryResponse)
+@auto_discovery_router.post("/start", response_model=AutoDiscoveryResponse, dependencies=[Depends(_heavy)])
 async def start_discovery(request: AutoDiscoveryRequest, http_request: Request):
     """
     Start API discovery for the given URL.
@@ -1081,7 +1086,7 @@ async def start_discovery(request: AutoDiscoveryRequest, http_request: Request):
     )
 
 
-@auto_discovery_router.post("/stream")
+@auto_discovery_router.post("/stream", dependencies=[Depends(_heavy)])
 async def stream_discovery(request: AutoDiscoveryRequest, http_request: Request):
     """
     Stream discovery progress using Server-Sent Events.
@@ -1195,7 +1200,7 @@ async def stream_discovery(request: AutoDiscoveryRequest, http_request: Request)
     )
 
 
-@auto_discovery_router.post("/generate-tests", response_model=List[GeneratedTestCase])
+@auto_discovery_router.post("/generate-tests", response_model=List[GeneratedTestCase], dependencies=[Depends(_heavy)])
 async def generate_tests_from_endpoints(
     endpoints: List[DiscoveredEndpoint],
     test_types: List[str] = ["smoke", "security", "functional"]
@@ -1208,7 +1213,7 @@ async def generate_tests_from_endpoints(
     return generator.generate()
 
 
-@auto_discovery_router.post("/run-quick", response_model=TestRunResponse)
+@auto_discovery_router.post("/run-quick", response_model=TestRunResponse, dependencies=[Depends(_heavy)])
 async def run_quick_tests(request: TestRunRequest, http_request: Request):
     """
     Run the generated tests immediately and return results.
