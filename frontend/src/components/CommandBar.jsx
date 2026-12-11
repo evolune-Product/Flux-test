@@ -141,12 +141,12 @@ export default function CommandBar() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-start justify-center bg-slate-950/70 backdrop-blur-sm px-4 pt-[14vh]"
+    <div className="fixed inset-0 z-[200] flex items-start justify-center bg-fq-app px-4 pt-[14vh]"
          onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div role="dialog" aria-modal="true" aria-label="Command bar" data-testid="command-bar"
-           className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-900 shadow-2xl">
-        <div className="flex items-center gap-3 border-b border-slate-700/60 px-4">
-          {busy ? <Loader2 size={18} className="animate-spin text-blue-300" /> : <Search size={18} className="text-slate-500" />}
+           className="w-full max-w-2xl overflow-hidden rounded-md border border-fq-line bg-fq-panel shadow-2xl">
+        <div className="flex items-center gap-3 border-b border-fq-line px-4">
+          {busy ? <Loader2 size={18} className="animate-spin text-fq-link" /> : <Search size={18} className="text-fq-muted" />}
           <input
             ref={inputRef}
             value={text}
@@ -154,30 +154,30 @@ export default function CommandBar() {
             onKeyDown={onKeyDown}
             placeholder="Go somewhere, or say what you want: “run the checkout suite”, “can I ship api.example.com?”"
             aria-label="Command"
-            className="w-full bg-transparent py-4 text-sm text-white placeholder-slate-500 outline-none"
+            className="w-full bg-transparent py-4 text-[13px] text-fq-text placeholder:text-fq-disabled outline-none"
           />
-          <kbd className="hidden flex-shrink-0 rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-500 sm:inline">Esc</kbd>
+          <kbd className="hidden flex-shrink-0 rounded border border-fq-line px-1.5 py-0.5 text-[10px] text-fq-muted sm:inline">Esc</kbd>
         </div>
 
         {proposal && (
-          <div className="flex items-center gap-3 border-b border-slate-700/60 bg-blue-500/10 px-4 py-3" data-testid="command-proposal">
-            {proposal.action === 'run_suite' ? <Play size={16} className="text-blue-300" /> : <CalendarClock size={16} className="text-blue-300" />}
-            <p className="flex-1 text-sm text-slate-100">{proposal.label}</p>
+          <div className="flex items-center gap-3 border-b border-fq-line bg-fq-info-bg px-4 py-3" data-testid="command-proposal">
+            {proposal.action === 'run_suite' ? <Play size={16} className="text-fq-link" /> : <CalendarClock size={16} className="text-fq-link" />}
+            <p className="flex-1 text-[13px] text-fq-text">{proposal.label}</p>
             <button type="button" disabled={busy} onClick={() => carryOut(proposal)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50">
+                    className="inline-flex items-center gap-1.5 rounded bg-fq-action px-3 py-1.5 text-xs font-semibold text-fq-on-action hover:bg-fq-action-hover disabled:opacity-50">
               {busy ? 'Working…' : <>Confirm <CornerDownLeft size={12} /></>}
             </button>
           </div>
         )}
 
         {outcome && (
-          <div className={`flex items-start gap-3 border-b border-slate-700/60 px-4 py-3 ${outcome.ok ? 'bg-emerald-500/10' : 'bg-slate-800/60'}`}
+          <div className={`flex items-start gap-3 border-b border-fq-line px-4 py-3 ${outcome.ok ? 'bg-fq-pass-bg' : 'bg-fq-raised'}`}
                data-testid="command-outcome">
-            {outcome.ok ? <CheckCircle2 size={16} className="mt-0.5 text-emerald-300" /> : <XCircle size={16} className="mt-0.5 text-amber-300" />}
-            <p className="flex-1 text-sm text-slate-100">{outcome.message}</p>
+            {outcome.ok ? <CheckCircle2 size={16} className="mt-0.5 text-fq-pass" /> : <XCircle size={16} className="mt-0.5 text-fq-warn" />}
+            <p className="flex-1 text-[13px] text-fq-text">{outcome.message}</p>
             {outcome.to && (
               <button type="button" onClick={() => go(outcome.to)}
-                      className="inline-flex flex-shrink-0 items-center gap-1 text-xs font-semibold text-blue-300 hover:text-white">
+                      className="inline-flex flex-shrink-0 items-center gap-1 text-xs font-semibold text-fq-link hover:text-fq-text">
                 {outcome.toLabel} <ArrowRight size={12} />
               </button>
             )}
@@ -189,21 +189,21 @@ export default function CommandBar() {
             {matches.map((p, i) => (
               <li key={p.to} role="option" aria-selected={i === cursor}>
                 <button type="button" onMouseEnter={() => setCursor(i)} onClick={() => go(p.to)}
-                        className={`flex w-full items-center justify-between gap-4 px-4 py-2 text-left ${i === cursor ? 'bg-white/5' : ''}`}>
-                  <span className="text-sm font-medium text-slate-100">{p.label}</span>
-                  <span className="truncate text-xs text-slate-500">{p.hint}</span>
+                        className={`flex w-full items-center justify-between gap-4 px-4 py-2 text-left ${i === cursor ? 'bg-fq-raised' : ''}`}>
+                  <span className="text-[13px] font-medium text-fq-text">{p.label}</span>
+                  <span className="truncate text-xs text-fq-muted">{p.hint}</span>
                 </button>
               </li>
             ))}
             {matches.length === 0 && !outcome && (
-              <li className="px-4 py-3 text-sm text-slate-400">
-                Press <kbd className="rounded border border-slate-700 px-1 text-[11px]">Enter</kbd> to work out what “{text.trim()}” means.
+              <li className="px-4 py-3 text-[13px] text-fq-muted">
+                Press <kbd className="rounded border border-fq-line px-1 text-[11px]">Enter</kbd> to work out what “{text.trim()}” means.
               </li>
             )}
           </ul>
         )}
 
-        <p className="border-t border-slate-700/60 px-4 py-2 text-[11px] text-slate-500">
+        <p className="border-t border-fq-line px-4 py-2 text-[11px] text-fq-muted">
           Nothing runs without a second Enter. Sentences are matched by rules first; only unmatched ones go to the AI.
         </p>
       </div>

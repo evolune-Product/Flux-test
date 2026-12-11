@@ -90,7 +90,7 @@ function VisualBuilderInner({ user, onLogout }) {
 
   // ── Connections ────────────────────────────────────────────────────────────
   const onConnect = useCallback(
-    (params) => setEdges((eds) => addEdge({ ...params, animated: true, style: { stroke: '#6366f1' } }, eds)),
+    (params) => setEdges((eds) => addEdge({ ...params, animated: true, style: { stroke: 'var(--fq-link)' } }, eds)),
     [setEdges]
   );
 
@@ -485,15 +485,15 @@ function VisualBuilderInner({ user, onLogout }) {
       user={user}
       onLogout={onLogout}
       headerControls={<AreaTabs tabs={FLOW_AREA_TABS} />}
-      className="flex flex-col h-screen text-white overflow-hidden"
+      className="flex flex-col h-screen text-fq-text overflow-hidden"
     >
       {/* ── TOOLBAR ── */}
-      <div className="flex items-center gap-3 px-4 py-3 bg-slate-800/80 border-b border-slate-700/60 backdrop-blur-sm shrink-0">
+      <div className="flex items-center gap-3 px-4 py-3 bg-fq-raised border-b border-fq-line shrink-0">
         {/* Flow name + save/load controls */}
         <div className="flex items-center gap-1.5">
           <button
             onClick={openFlowsModal}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700/60 border border-slate-600/60 hover:border-blue-500/60 hover:bg-slate-700 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-fq-selected border border-fq-line-strong hover:border-fq-focus hover:bg-fq-selected rounded text-xs font-medium text-fq-soft hover:text-fq-text transition-all"
             title="Open saved flow"
           >
             <FolderOpen className="w-3.5 h-3.5" />
@@ -501,7 +501,7 @@ function VisualBuilderInner({ user, onLogout }) {
           </button>
           <button
             onClick={openSaveModal}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700/60 border border-slate-600/60 hover:border-indigo-500/60 hover:bg-slate-700 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-fq-selected border border-fq-line-strong hover:border-fq-line hover:bg-fq-selected rounded text-xs font-medium text-fq-soft hover:text-fq-text transition-all"
             title="Save current flow"
           >
             <Save className="w-3.5 h-3.5" />
@@ -510,7 +510,7 @@ function VisualBuilderInner({ user, onLogout }) {
           {currentFlowId && (
             <button
               onClick={handleShare}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700/60 border border-slate-600/60 hover:border-purple-500/60 hover:bg-slate-700 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-fq-selected border border-fq-line-strong hover:border-fq-focus hover:bg-fq-selected rounded text-xs font-medium text-fq-soft hover:text-fq-text transition-all"
               title="Share this flow"
             >
               <Link className="w-3.5 h-3.5" />
@@ -518,29 +518,29 @@ function VisualBuilderInner({ user, onLogout }) {
             </button>
           )}
           {currentFlowName && (
-            <span className="text-xs text-indigo-400 font-medium truncate max-w-[120px]" title={currentFlowName}>
+            <span className="text-xs text-fq-soft font-medium truncate max-w-[120px]" title={currentFlowName}>
               {currentFlowName}
             </span>
           )}
         </div>
 
-        <div className="w-px h-5 bg-slate-600" />
+        <div className="w-px h-5 bg-fq-selected" />
 
         <div className="flex items-center gap-2 flex-1">
-          <span className="text-slate-400 text-sm shrink-0">Base URL</span>
+          <span className="text-fq-muted text-[13px] shrink-0">Base URL</span>
           <input
             type="text"
             value={baseUrl}
             onChange={(e) => setBaseUrl(e.target.value)}
             placeholder="https://api.example.com"
-            className="flex-1 max-w-sm bg-slate-700/60 border border-slate-600/60 rounded-lg px-3 py-1.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500/60 focus:bg-slate-700"
+            className="flex-1 max-w-sm bg-fq-selected border border-fq-line-strong rounded px-3 py-1.5 text-[13px] text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus focus:bg-fq-selected"
           />
         </div>
 
         <button
           onClick={runFlow}
           disabled={isRunning}
-          className="flex items-center gap-2 px-4 py-1.5 bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-500 hover:to-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-sm font-semibold text-white transition-all shadow-lg shadow-teal-500/20"
+          className="flex items-center gap-2 px-4 py-1.5 bg-fq-app disabled:opacity-50 disabled:cursor-not-allowed rounded text-[13px] font-semibold text-fq-text transition-all shadow-lg"
         >
           {isRunning ? (
             <>
@@ -559,30 +559,30 @@ function VisualBuilderInner({ user, onLogout }) {
       {/* ── 3-PANEL BODY ── */}
       <div className="flex flex-1 overflow-hidden">
         {/* LEFT — Palette */}
-        <div className="w-44 shrink-0 bg-slate-800/60 border-r border-slate-700/60 flex flex-col gap-3 p-3 overflow-y-auto">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest">Nodes</p>
+        <div className="w-44 shrink-0 bg-fq-raised border-r border-fq-line flex flex-col gap-3 p-3 overflow-y-auto">
+          <p className="text-xs font-semibold text-fq-muted uppercase tracking-widest">Nodes</p>
 
           <div
             draggable
             onDragStart={(e) =>
               e.dataTransfer.setData('application/reactflow-nodetype', 'requestNode')
             }
-            className="flex flex-col gap-1 p-3 bg-slate-700/60 border border-slate-600/60 rounded-lg cursor-grab active:cursor-grabbing hover:border-blue-500/60 hover:bg-slate-700 transition-all select-none"
+            className="flex flex-col gap-1 p-3 bg-fq-selected border border-fq-line-strong rounded cursor-grab active:cursor-grabbing hover:border-fq-focus hover:bg-fq-selected transition-all select-none"
           >
             <div className="flex items-center gap-2">
-              <Plus className="w-3.5 h-3.5 text-blue-400" />
-              <span className="text-xs font-semibold text-white">Request</span>
+              <Plus className="w-3.5 h-3.5 text-fq-link" />
+              <span className="text-xs font-semibold text-fq-text">Request</span>
             </div>
-            <p className="text-xs text-slate-500">HTTP API call</p>
+            <p className="text-xs text-fq-muted">HTTP API call</p>
           </div>
 
-          <div className="mt-4 text-xs text-slate-600 leading-relaxed">
+          <div className="mt-4 text-xs text-fq-muted leading-relaxed">
             Drag node onto canvas, then connect nodes to chain requests.
           </div>
 
           {/* ── Auth Config ── */}
-          <div className="mt-4 border-t border-slate-700/60 pt-4 flex flex-col gap-2">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest">Auth</p>
+          <div className="mt-4 border-t border-fq-line pt-4 flex flex-col gap-2">
+            <p className="text-xs font-semibold text-fq-muted uppercase tracking-widest">Auth</p>
 
             <ApiProfileBar
               baseUrl={baseUrl}
@@ -603,10 +603,10 @@ function VisualBuilderInner({ user, onLogout }) {
               <button
                 key={val}
                 onClick={() => setAuthConfig({ type: val, token: '', username: '', password: '', header_name: '', api_key: '' })}
-                className={`w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                className={`w-full text-left px-3 py-1.5 rounded text-xs font-medium transition-all ${
                   authConfig.type === val
-                    ? 'bg-blue-600/30 text-blue-300 border border-blue-500/40'
-                    : 'bg-slate-700/40 text-slate-400 border border-slate-700/40 hover:text-white hover:bg-slate-700/60'
+                    ? 'bg-fq-info-bg text-fq-link border border-fq-focus'
+                    : 'bg-fq-selected text-fq-muted border border-fq-line hover:text-fq-text hover:bg-fq-selected'
                 }`}
               >
                 {label}
@@ -620,7 +620,7 @@ function VisualBuilderInner({ user, onLogout }) {
                 value={authConfig.token || ''}
                 onChange={(e) => setAuthConfig({ ...authConfig, token: e.target.value })}
                 placeholder="Paste token…"
-                className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-2 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60 mt-1"
+                className="w-full bg-fq-selected border border-fq-line-strong rounded px-2 py-1.5 text-xs text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus mt-1"
               />
             )}
 
@@ -632,14 +632,14 @@ function VisualBuilderInner({ user, onLogout }) {
                   value={authConfig.username || ''}
                   onChange={(e) => setAuthConfig({ ...authConfig, username: e.target.value })}
                   placeholder="Username"
-                  className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-2 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60"
+                  className="w-full bg-fq-selected border border-fq-line-strong rounded px-2 py-1.5 text-xs text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus"
                 />
                 <input
                   type="password"
                   value={authConfig.password || ''}
                   onChange={(e) => setAuthConfig({ ...authConfig, password: e.target.value })}
                   placeholder="Password"
-                  className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-2 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60"
+                  className="w-full bg-fq-selected border border-fq-line-strong rounded px-2 py-1.5 text-xs text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus"
                 />
               </div>
             )}
@@ -652,14 +652,14 @@ function VisualBuilderInner({ user, onLogout }) {
                   value={authConfig.header_name || ''}
                   onChange={(e) => setAuthConfig({ ...authConfig, header_name: e.target.value })}
                   placeholder="Header (e.g. X-API-Key)"
-                  className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-2 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60"
+                  className="w-full bg-fq-selected border border-fq-line-strong rounded px-2 py-1.5 text-xs text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus"
                 />
                 <input
                   type="text"
                   value={authConfig.api_key || ''}
                   onChange={(e) => setAuthConfig({ ...authConfig, api_key: e.target.value })}
                   placeholder="API key value"
-                  className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-2 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60"
+                  className="w-full bg-fq-selected border border-fq-line-strong rounded px-2 py-1.5 text-xs text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus"
                 />
               </div>
             )}
@@ -686,15 +686,15 @@ function VisualBuilderInner({ user, onLogout }) {
             className="flow-dark"
             defaultEdgeOptions={{
               animated: true,
-              style: { stroke: '#6366f1', strokeWidth: 2 },
+              style: { stroke: 'var(--fq-link)', strokeWidth: 2 },
             }}
-            connectionLineStyle={{ stroke: '#6366f1', strokeWidth: 2 }}
+            connectionLineStyle={{ stroke: 'var(--fq-link)', strokeWidth: 2 }}
           >
-            <Background variant={BackgroundVariant.Dots} color="#334155" gap={20} size={1} />
+            <Background variant={BackgroundVariant.Dots} color="var(--fq-text)" gap={20} size={1} />
             <Controls className="flow-controls" />
             <MiniMap
-              nodeColor={() => '#475569'}
-              maskColor="rgba(15, 23, 42, 0.8)"
+              nodeColor={() => 'var(--fq-muted)'}
+              maskColor="var(--fq-scrim)"
               className="flow-minimap"
             />
 
@@ -703,8 +703,8 @@ function VisualBuilderInner({ user, onLogout }) {
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="text-center">
                   <div className="text-4xl mb-3">⬡</div>
-                  <p className="text-slate-500 text-sm">Drag a Request node from the left panel</p>
-                  <p className="text-slate-600 text-xs mt-1">Connect nodes to chain API calls</p>
+                  <p className="text-fq-muted text-[13px]">Drag a Request node from the left panel</p>
+                  <p className="text-fq-muted text-xs mt-1">Connect nodes to chain API calls</p>
                 </div>
               </div>
             )}
@@ -712,15 +712,15 @@ function VisualBuilderInner({ user, onLogout }) {
         </div>
 
         {/* RIGHT — Inspector / Results */}
-        <div className="w-80 shrink-0 bg-slate-800/60 border-l border-slate-700/60 flex flex-col overflow-hidden">
+        <div className="w-80 shrink-0 bg-fq-raised border-l border-fq-line flex flex-col overflow-hidden">
           {/* Tab bar */}
-          <div className="flex border-b border-slate-700/60 shrink-0">
+          <div className="flex border-b border-fq-line shrink-0">
             <button
               onClick={() => setActiveTab('inspector')}
               className={`flex-1 py-2.5 text-xs font-semibold transition-colors ${
                 activeTab === 'inspector'
-                  ? 'text-blue-400 border-b-2 border-blue-400 bg-slate-800/80'
-                  : 'text-slate-500 hover:text-slate-300'
+                  ? 'text-fq-link border-b-2 border-fq-focus bg-fq-raised'
+                  : 'text-fq-muted hover:text-fq-soft'
               }`}
             >
               Inspector
@@ -729,14 +729,14 @@ function VisualBuilderInner({ user, onLogout }) {
               onClick={() => setActiveTab('results')}
               className={`flex-1 py-2.5 text-xs font-semibold transition-colors ${
                 activeTab === 'results'
-                  ? 'text-teal-400 border-b-2 border-teal-400 bg-slate-800/80'
-                  : 'text-slate-500 hover:text-slate-300'
+                  ? 'text-fq-soft border-b-2 border-fq-line bg-fq-raised'
+                  : 'text-fq-muted hover:text-fq-soft'
               }`}
             >
               Results
               {flowResults && (
                 <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-xs ${
-                  flowResults.summary?.failed === 0 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+                  flowResults.summary?.failed === 0 ? 'bg-fq-pass-bg text-fq-pass' : 'bg-fq-fail-bg text-fq-fail'
                 }`}>
                   {flowResults.summary?.passed}/{flowResults.summary?.total}
                 </span>
@@ -750,34 +750,34 @@ function VisualBuilderInner({ user, onLogout }) {
               {!selectedNode ? (
                 <div className="flex-1 flex items-center justify-center text-center py-12">
                   <div>
-                    <div className="text-3xl mb-3">🖱️</div>
-                    <p className="text-slate-500 text-sm">Click a node to inspect and configure it</p>
+                    <div className="text-[13px] mb-3">🖱️</div>
+                    <p className="text-fq-muted text-[13px]">Click a node to inspect and configure it</p>
                   </div>
                 </div>
               ) : (
                 <>
                   {/* Label */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-fq-muted mb-1.5 uppercase tracking-wider">
                       Label
                     </label>
                     <input
                       type="text"
                       value={selectedNode.data.label}
                       onChange={(e) => updateNodeData('label', e.target.value)}
-                      className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500/60"
+                      className="w-full bg-fq-selected border border-fq-line-strong rounded px-3 py-2 text-[13px] text-fq-text focus:outline-none focus:border-fq-focus"
                     />
                   </div>
 
                   {/* Method */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-fq-muted mb-1.5 uppercase tracking-wider">
                       Method
                     </label>
                     <select
                       value={selectedNode.data.method}
                       onChange={(e) => updateNodeData('method', e.target.value)}
-                      className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500/60"
+                      className="w-full bg-fq-selected border border-fq-line-strong rounded px-3 py-2 text-[13px] text-fq-text focus:outline-none focus:border-fq-focus"
                     >
                       {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => (
                         <option key={m} value={m}>{m}</option>
@@ -787,7 +787,7 @@ function VisualBuilderInner({ user, onLogout }) {
 
                   {/* Endpoint */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-fq-muted mb-1.5 uppercase tracking-wider">
                       Endpoint
                     </label>
                     <input
@@ -795,27 +795,27 @@ function VisualBuilderInner({ user, onLogout }) {
                       value={selectedNode.data.endpoint}
                       onChange={(e) => updateNodeData('endpoint', e.target.value)}
                       placeholder="/api/path  (use {{varName}})"
-                      className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60 font-mono"
+                      className="w-full bg-fq-selected border border-fq-line-strong rounded px-3 py-2 text-[13px] text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus font-mono"
                     />
                   </div>
 
                   {/* Expected Status */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-fq-muted mb-1.5 uppercase tracking-wider">
                       Expected Status
                     </label>
                     <input
                       type="number"
                       value={selectedNode.data.expected_status}
                       onChange={(e) => updateNodeData('expected_status', parseInt(e.target.value) || 200)}
-                      className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500/60"
+                      className="w-full bg-fq-selected border border-fq-line-strong rounded px-3 py-2 text-[13px] text-fq-text focus:outline-none focus:border-fq-focus"
                     />
                   </div>
 
                   {/* Request Body (POST/PUT/PATCH only) */}
                   {showBodyField && (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">
+                      <label className="block text-xs font-semibold text-fq-muted mb-1.5 uppercase tracking-wider">
                         Request Body (JSON)
                       </label>
                       <textarea
@@ -834,15 +834,15 @@ function VisualBuilderInner({ user, onLogout }) {
                           }
                         }}
                         placeholder='{"key": "value"}'
-                        className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60 font-mono resize-y"
+                        className="w-full bg-fq-selected border border-fq-line-strong rounded px-3 py-2 text-xs text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus font-mono resize-y"
                       />
-                      <p className="text-xs text-slate-600 mt-1">Use {`{{varName}}`} to inject extracted variables</p>
+                      <p className="text-xs text-fq-muted mt-1">Use {`{{varName}}`} to inject extracted variables</p>
                     </div>
                   )}
 
                   {/* Custom Headers */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-fq-muted mb-1.5 uppercase tracking-wider">
                       Headers (JSON)
                     </label>
                     <textarea
@@ -861,19 +861,19 @@ function VisualBuilderInner({ user, onLogout }) {
                         }
                       }}
                       placeholder='{"Authorization": "Bearer {{token}}"}'
-                      className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60 font-mono resize-y"
+                      className="w-full bg-fq-selected border border-fq-line-strong rounded px-3 py-2 text-xs text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus font-mono resize-y"
                     />
                   </div>
 
                   {/* Variable Extractions */}
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                      <label className="text-xs font-semibold text-fq-muted uppercase tracking-wider">
                         Variable Extractions
                       </label>
                       <button
                         onClick={addExtraction}
-                        className="flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300 transition-colors"
+                        className="flex items-center gap-1 text-xs text-fq-link hover:text-fq-link transition-colors"
                       >
                         <Plus className="w-3 h-3" />
                         Add
@@ -881,7 +881,7 @@ function VisualBuilderInner({ user, onLogout }) {
                     </div>
 
                     {(selectedNode.data.extractions || []).length === 0 ? (
-                      <p className="text-xs text-slate-600 italic">No extractions. Add one to chain data into later nodes.</p>
+                      <p className="text-xs text-fq-muted italic">No extractions. Add one to chain data into later nodes.</p>
                     ) : (
                       <div className="flex flex-col gap-2">
                         {(selectedNode.data.extractions || []).map((ext, idx) => (
@@ -892,19 +892,19 @@ function VisualBuilderInner({ user, onLogout }) {
                                 value={ext.name}
                                 onChange={(e) => updateExtraction(idx, 'name', e.target.value)}
                                 placeholder="varName"
-                                className="w-full bg-slate-700/60 border border-slate-600/60 rounded px-2 py-1 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500/60 font-mono"
+                                className="w-full bg-fq-selected border border-fq-line-strong rounded px-2 py-1 text-xs text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus font-mono"
                               />
                               <input
                                 type="text"
                                 value={ext.jsonpath}
                                 onChange={(e) => updateExtraction(idx, 'jsonpath', e.target.value)}
                                 placeholder="$.data.token"
-                                className="w-full bg-slate-700/60 border border-slate-600/60 rounded px-2 py-1 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500/60 font-mono"
+                                className="w-full bg-fq-selected border border-fq-line-strong rounded px-2 py-1 text-xs text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-focus font-mono"
                               />
                             </div>
                             <button
                               onClick={() => removeExtraction(idx)}
-                              className="mt-1 text-slate-600 hover:text-red-400 transition-colors"
+                              className="mt-1 text-fq-muted hover:text-fq-fail transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -917,7 +917,7 @@ function VisualBuilderInner({ user, onLogout }) {
                   {/* Delete Node */}
                   <button
                     onClick={deleteSelectedNode}
-                    className="mt-2 flex items-center gap-2 px-3 py-2 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 rounded-lg text-red-400 text-xs font-semibold transition-all"
+                    className="mt-2 flex items-center gap-2 px-3 py-2 bg-fq-fail-bg border border-fq-fail-line hover:bg-fq-fail-bg rounded text-fq-fail text-xs font-semibold transition-all"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Delete Node
@@ -933,36 +933,36 @@ function VisualBuilderInner({ user, onLogout }) {
               {!flowResults ? (
                 <div className="flex-1 flex items-center justify-center text-center py-12">
                   <div>
-                    <div className="text-3xl mb-3">▷</div>
-                    <p className="text-slate-500 text-sm">Run the flow to see results here</p>
+                    <div className="text-[13px] mb-3">▷</div>
+                    <p className="text-fq-muted text-[13px]">Run the flow to see results here</p>
                   </div>
                 </div>
               ) : (
                 <>
                   {/* Summary */}
-                  <div className="bg-slate-700/40 border border-slate-600/40 rounded-xl p-3">
+                  <div className="bg-fq-selected border border-fq-line-strong rounded p-3">
                     <div className="flex justify-between items-center mb-2">
-                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Summary</span>
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                      <span className="text-xs font-semibold text-fq-muted uppercase tracking-wider">Summary</span>
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                         flowResults.summary?.failed === 0
-                          ? 'bg-green-500/20 text-green-400'
-                          : 'bg-red-500/20 text-red-400'
+                          ? 'bg-fq-pass-bg text-fq-pass'
+                          : 'bg-fq-fail-bg text-fq-fail'
                       }`}>
                         {flowResults.summary?.failed === 0 ? 'PASS' : 'FAIL'}
                       </span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div>
-                        <div className="text-lg font-bold text-white">{flowResults.summary?.total || 0}</div>
-                        <div className="text-xs text-slate-500">Total</div>
+                        <div className="text-[13px] font-semibold text-fq-text">{flowResults.summary?.total || 0}</div>
+                        <div className="text-xs text-fq-muted">Total</div>
                       </div>
                       <div>
-                        <div className="text-lg font-bold text-green-400">{flowResults.summary?.passed || 0}</div>
-                        <div className="text-xs text-slate-500">Passed</div>
+                        <div className="text-[13px] font-semibold text-fq-pass">{flowResults.summary?.passed || 0}</div>
+                        <div className="text-xs text-fq-muted">Passed</div>
                       </div>
                       <div>
-                        <div className="text-lg font-bold text-red-400">{flowResults.summary?.failed || 0}</div>
-                        <div className="text-xs text-slate-500">Failed</div>
+                        <div className="text-[13px] font-semibold text-fq-fail">{flowResults.summary?.failed || 0}</div>
+                        <div className="text-xs text-fq-muted">Failed</div>
                       </div>
                     </div>
                   </div>
@@ -972,27 +972,27 @@ function VisualBuilderInner({ user, onLogout }) {
                     <button
                       key={r.node_id}
                       onClick={() => highlightNode(r.node_id)}
-                      className={`w-full text-left p-3 rounded-xl border transition-all hover:scale-[1.01] ${
+                      className={`w-full text-left p-3 rounded border transition-all hover:scale-[1.01] ${
                         r.status === 'PASS'
-                          ? 'bg-green-500/5 border-green-500/20 hover:border-green-500/40'
-                          : 'bg-red-500/5 border-red-500/20 hover:border-red-500/40'
+                          ? 'bg-fq-pass-bg border-fq-pass hover:border-fq-pass'
+                          : 'bg-fq-fail-bg border-fq-fail-line hover:border-fq-fail-line'
                       }`}
                     >
                       <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${
-                          r.status === 'PASS' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+                        <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${
+                          r.status === 'PASS' ? 'bg-fq-pass-bg text-fq-pass' : 'bg-fq-fail-bg text-fq-fail'
                         }`}>
                           {r.status}
                         </span>
-                        <span className="text-sm text-white font-medium truncate">{r.test}</span>
+                        <span className="text-[13px] text-fq-text font-medium truncate">{r.test}</span>
                       </div>
-                      <p className="text-xs text-slate-400">{r.details}</p>
+                      <p className="text-xs text-fq-muted">{r.details}</p>
 
                       {/* Extracted vars */}
                       {r.extracted_vars && Object.keys(r.extracted_vars).length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1">
                           {Object.entries(r.extracted_vars).map(([k, v]) => (
-                            <span key={k} className="text-xs bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 rounded px-1.5 py-0.5 font-mono">
+                            <span key={k} className="text-xs bg-fq-info-bg text-fq-link border border-fq-focus rounded px-1.5 py-0.5 font-mono">
                               {k}={String(v).slice(0, 20)}{String(v).length > 20 ? '…' : ''}
                             </span>
                           ))}
@@ -1009,11 +1009,11 @@ function VisualBuilderInner({ user, onLogout }) {
 
       {/* ── SHARE MODAL ── */}
       {showShareModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-slate-800 border border-slate-700/60 rounded-2xl shadow-2xl w-full max-w-md mx-4 p-6 flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-fq-scrim">
+          <div className="bg-fq-raised border border-fq-line rounded-md shadow-2xl w-full max-w-md mx-4 p-4 flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-white font-semibold text-base">Share Flow</h2>
-              <button onClick={() => setShowShareModal(false)} className="text-slate-500 hover:text-white transition-colors">
+              <h2 className="text-fq-text font-semibold text-[13px]">Share Flow</h2>
+              <button onClick={() => setShowShareModal(false)} className="text-fq-muted hover:text-fq-text transition-colors">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1023,11 +1023,11 @@ function VisualBuilderInner({ user, onLogout }) {
                 { icon: '👁', label: 'View', desc: 'See the flow diagram' },
                 { icon: '⑂', label: 'Fork', desc: 'Copy to their workspace' },
               ].map((m) => (
-                <div key={m.label} className="bg-slate-700/40 border border-slate-700/40 rounded-xl p-3 flex items-start gap-2">
-                  <span className="text-lg">{m.icon}</span>
+                <div key={m.label} className="bg-fq-selected border border-fq-line rounded p-3 flex items-start gap-2">
+                  <span className="text-[13px]">{m.icon}</span>
                   <div>
-                    <p className="text-white text-xs font-semibold">{m.label}</p>
-                    <p className="text-slate-500 text-xs">{m.desc}</p>
+                    <p className="text-fq-text text-xs font-semibold">{m.label}</p>
+                    <p className="text-fq-muted text-xs">{m.desc}</p>
                   </div>
                 </div>
               ))}
@@ -1035,9 +1035,9 @@ function VisualBuilderInner({ user, onLogout }) {
 
             {/* Custom URL slug */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Custom URL</label>
-              <div className="flex items-center gap-0 bg-slate-700/60 border border-slate-600/60 rounded-lg overflow-hidden focus-within:border-indigo-500/60">
-                <span className="text-slate-500 text-xs px-3 py-2 shrink-0 border-r border-slate-600/60 bg-slate-700/40">
+              <label className="text-xs font-semibold text-fq-muted uppercase tracking-wider">Custom URL</label>
+              <div className="flex items-center gap-0 bg-fq-selected border border-fq-line-strong rounded overflow-hidden focus-within:border-fq-line">
+                <span className="text-fq-muted text-xs px-3 py-2 shrink-0 border-r border-fq-line-strong bg-fq-selected">
                   /flow/
                 </span>
                 <input
@@ -1049,31 +1049,31 @@ function VisualBuilderInner({ user, onLogout }) {
                     setSlugError('');
                   }}
                   placeholder="your-flow-name"
-                  className="flex-1 bg-transparent px-3 py-2 text-xs text-white font-mono focus:outline-none"
+                  className="flex-1 bg-transparent px-3 py-2 text-xs text-fq-text font-mono focus:outline-none"
                   maxLength={60}
                 />
               </div>
-              {slugError && <p className="text-red-400 text-xs">{slugError}</p>}
-              <p className="text-slate-600 text-xs">Letters, numbers, hyphens and underscores only.</p>
+              {slugError && <p className="text-fq-fail text-xs">{slugError}</p>}
+              <p className="text-fq-muted text-xs">Letters, numbers, hyphens and underscores only.</p>
             </div>
 
             {/* Link output */}
             {shareLink ? (
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Shareable Link</label>
+                <label className="text-xs font-semibold text-fq-muted uppercase tracking-wider">Shareable Link</label>
                 <div className="flex gap-2">
                   <input
                     readOnly
                     value={shareLink}
-                    className="flex-1 bg-slate-700/60 border border-slate-600/60 rounded-lg px-3 py-2 text-xs text-slate-300 font-mono focus:outline-none"
+                    className="flex-1 bg-fq-selected border border-fq-line-strong rounded px-3 py-2 text-xs text-fq-soft font-mono focus:outline-none"
                     onClick={(e) => e.target.select()}
                   />
                   <button
                     onClick={copyShareLink}
-                    className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                    className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded text-xs font-semibold transition-all ${
                       shareCopied
-                        ? 'bg-green-500/20 border border-green-500/30 text-green-400'
-                        : 'bg-purple-600 hover:bg-purple-500 text-white'
+                        ? 'bg-fq-pass-bg border border-fq-pass text-fq-pass'
+                        : 'bg-fq-action hover:bg-fq-action-hover text-fq-on-action'
                     }`}
                   >
                     {shareCopied ? <><Check className="w-3.5 h-3.5" /> Copied!</> : <><Copy className="w-3.5 h-3.5" /> Copy</>}
@@ -1084,14 +1084,14 @@ function VisualBuilderInner({ user, onLogout }) {
               <button
                 onClick={handleGenerateLink}
                 disabled={isSharing || !customSlugInput.trim()}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-sm font-semibold text-white transition-all"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 bg-fq-raised hover:bg-fq-raised disabled:opacity-50 disabled:cursor-not-allowed rounded text-[13px] font-semibold text-fq-text transition-all"
               >
                 {isSharing ? <Loader className="w-4 h-4 animate-spin" /> : <Link className="w-4 h-4" />}
                 {isSharing ? 'Generating…' : 'Generate Link'}
               </button>
             )}
 
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-fq-muted">
               Permanent until you delete the flow. Credentials and base URL are not exposed publicly.
             </p>
           </div>
@@ -1100,20 +1100,20 @@ function VisualBuilderInner({ user, onLogout }) {
 
       {/* ── SAVE MODAL ── */}
       {showSaveModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-slate-800 border border-slate-700/60 rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6 flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-fq-scrim">
+          <div className="bg-fq-raised border border-fq-line rounded-md shadow-2xl w-full max-w-sm mx-4 p-4 flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-white font-semibold text-base">
+              <h2 className="text-fq-text font-semibold text-[13px]">
                 {currentFlowId ? 'Update Flow' : 'Save Flow'}
               </h2>
-              <button onClick={() => setShowSaveModal(false)} className="text-slate-500 hover:text-white transition-colors">
+              <button onClick={() => setShowSaveModal(false)} className="text-fq-muted hover:text-fq-text transition-colors">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="flex flex-col gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Flow Name *</label>
+                <label className="block text-xs font-semibold text-fq-muted mb-1.5 uppercase tracking-wider">Flow Name *</label>
                 <input
                   type="text"
                   value={saveFlowName}
@@ -1121,17 +1121,17 @@ function VisualBuilderInner({ user, onLogout }) {
                   onKeyDown={(e) => e.key === 'Enter' && handleSaveFlow()}
                   placeholder="e.g. Auth + Create Post"
                   autoFocus
-                  className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500/60"
+                  className="w-full bg-fq-selected border border-fq-line-strong rounded px-3 py-2 text-[13px] text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-line"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Description</label>
+                <label className="block text-xs font-semibold text-fq-muted mb-1.5 uppercase tracking-wider">Description</label>
                 <input
                   type="text"
                   value={saveFlowDesc}
                   onChange={(e) => setSaveFlowDesc(e.target.value)}
                   placeholder="Optional"
-                  className="w-full bg-slate-700/60 border border-slate-600/60 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500/60"
+                  className="w-full bg-fq-selected border border-fq-line-strong rounded px-3 py-2 text-[13px] text-fq-text placeholder:text-fq-disabled focus:outline-none focus:border-fq-line"
                 />
               </div>
             </div>
@@ -1139,14 +1139,14 @@ function VisualBuilderInner({ user, onLogout }) {
             <div className="flex gap-2 pt-1">
               <button
                 onClick={() => setShowSaveModal(false)}
-                className="flex-1 py-2 rounded-lg border border-slate-600/60 text-slate-400 text-sm hover:text-white hover:border-slate-500 transition-all"
+                className="flex-1 py-2 rounded border border-fq-line-strong text-fq-muted text-[13px] hover:text-fq-text hover:border-fq-line-strong transition-all"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveFlow}
                 disabled={isSaving || !saveFlowName.trim()}
-                className="flex-1 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold transition-all flex items-center justify-center gap-2"
+                className="flex-1 py-2 rounded bg-fq-raised hover:bg-fq-raised disabled:opacity-50 disabled:cursor-not-allowed text-fq-text text-[13px] font-semibold transition-all flex items-center justify-center gap-2"
               >
                 {isSaving ? (
                   <Loader className="w-4 h-4 animate-spin" />
@@ -1163,12 +1163,12 @@ function VisualBuilderInner({ user, onLogout }) {
 
       {/* ── FLOWS MODAL ── */}
       {showFlowsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-slate-800 border border-slate-700/60 rounded-2xl shadow-2xl w-full max-w-md mx-4 flex flex-col max-h-[70vh]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-fq-scrim">
+          <div className="bg-fq-raised border border-fq-line rounded-md shadow-2xl w-full max-w-md mx-4 flex flex-col max-h-[70vh]">
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700/60 shrink-0">
-              <h2 className="text-white font-semibold text-base">Saved Flows</h2>
-              <button onClick={() => setShowFlowsModal(false)} className="text-slate-500 hover:text-white transition-colors">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-fq-line shrink-0">
+              <h2 className="text-fq-text font-semibold text-[13px]">Saved Flows</h2>
+              <button onClick={() => setShowFlowsModal(false)} className="text-fq-muted hover:text-fq-text transition-colors">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1176,38 +1176,38 @@ function VisualBuilderInner({ user, onLogout }) {
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-2">
               {isLoadingFlows ? (
-                <div className="flex items-center justify-center py-12 text-slate-500">
+                <div className="flex items-center justify-center py-12 text-fq-muted">
                   <Loader className="w-5 h-5 animate-spin mr-2" /> Loading…
                 </div>
               ) : savedFlows.length === 0 ? (
                 <div className="text-center py-12">
-                  <div className="text-3xl mb-3">📂</div>
-                  <p className="text-slate-500 text-sm">No saved flows yet.</p>
-                  <p className="text-slate-600 text-xs mt-1">Use the Save button in the toolbar to save your first flow.</p>
+                  <div className="text-[13px] mb-3">📂</div>
+                  <p className="text-fq-muted text-[13px]">No saved flows yet.</p>
+                  <p className="text-fq-muted text-xs mt-1">Use the Save button in the toolbar to save your first flow.</p>
                 </div>
               ) : (
                 savedFlows.map((flow) => (
                   <button
                     key={flow.flow_id}
                     onClick={() => loadFlow(flow.flow_id)}
-                    className={`w-full text-left p-3 rounded-xl border transition-all hover:scale-[1.01] group ${
+                    className={`w-full text-left p-3 rounded border transition-all hover:scale-[1.01] group ${
                       currentFlowId === flow.flow_id
-                        ? 'bg-indigo-500/10 border-indigo-500/40'
-                        : 'bg-slate-700/30 border-slate-700/40 hover:border-slate-600/60 hover:bg-slate-700/50'
+                        ? 'bg-fq-raised border-fq-line'
+                        : 'bg-fq-selected border-fq-line hover:border-fq-line-strong hover:bg-fq-selected'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="text-sm font-semibold text-white truncate">{flow.name}</p>
+                          <p className="text-[13px] font-semibold text-fq-text truncate">{flow.name}</p>
                           {currentFlowId === flow.flow_id && (
-                            <span className="text-xs bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 px-1.5 py-0.5 rounded font-medium shrink-0">active</span>
+                            <span className="text-xs bg-fq-raised text-fq-soft border border-fq-line px-1.5 py-0.5 rounded font-medium shrink-0">active</span>
                           )}
                         </div>
                         {flow.description && (
-                          <p className="text-xs text-slate-400 mt-0.5 truncate">{flow.description}</p>
+                          <p className="text-xs text-fq-muted mt-0.5 truncate">{flow.description}</p>
                         )}
-                        <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-500">
+                        <div className="flex items-center gap-3 mt-1.5 text-xs text-fq-muted">
                           <span>{flow.node_count} node{flow.node_count !== 1 ? 's' : ''}</span>
                           <span>·</span>
                           <span>{new Date(flow.updated_at).toLocaleDateString()}</span>
@@ -1215,7 +1215,7 @@ function VisualBuilderInner({ user, onLogout }) {
                       </div>
                       <button
                         onClick={(e) => handleDeleteFlow(flow.flow_id, e)}
-                        className="opacity-0 group-hover:opacity-100 shrink-0 p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                        className="opacity-0 group-hover:opacity-100 shrink-0 p-1.5 rounded text-fq-muted hover:text-fq-fail hover:bg-fq-fail-bg transition-all"
                         title="Delete flow"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1227,7 +1227,7 @@ function VisualBuilderInner({ user, onLogout }) {
             </div>
 
             {/* Footer */}
-            <div className="px-5 py-3 border-t border-slate-700/60 shrink-0">
+            <div className="px-5 py-3 border-t border-fq-line shrink-0">
               <button
                 onClick={() => {
                   setShowFlowsModal(false);
@@ -1240,7 +1240,7 @@ function VisualBuilderInner({ user, onLogout }) {
                   setFlowResults(null);
                   setSelectedNodeId(null);
                 }}
-                className="w-full py-2 rounded-lg border border-slate-600/60 text-slate-400 text-sm hover:text-white hover:border-slate-500 transition-all"
+                className="w-full py-2 rounded border border-fq-line-strong text-fq-muted text-[13px] hover:text-fq-text hover:border-fq-line-strong transition-all"
               >
                 + New blank flow
               </button>
@@ -1251,14 +1251,14 @@ function VisualBuilderInner({ user, onLogout }) {
 
       {/* React Flow dark theme overrides */}
       <style>{`
-        .flow-dark .react-flow__background { background: #0f172a; }
-        .react-flow__controls { background: #1e293b !important; border: 1px solid rgba(71,85,105,0.6) !important; border-radius: 10px !important; overflow: hidden; }
-        .react-flow__controls-button { background: #1e293b !important; border-color: rgba(71,85,105,0.4) !important; color: #94a3b8 !important; fill: #94a3b8 !important; }
-        .react-flow__controls-button:hover { background: #334155 !important; color: #e2e8f0 !important; fill: #e2e8f0 !important; }
-        .react-flow__minimap { background: #1e293b !important; border: 1px solid rgba(71,85,105,0.6) !important; border-radius: 10px !important; overflow: hidden; }
-        .react-flow__edge-path { stroke: #6366f1; stroke-width: 2; }
-        .react-flow__connection-path { stroke: #6366f1; }
-        .react-flow__handle { background: #475569 !important; border-color: #64748b !important; }
+        .flow-dark .react-flow__background { background: var(--fq-app); }
+        .react-flow__controls { background: var(--fq-app) !important; border: 1px solid var(--fq-line-strong) !important; border-radius: 10px !important; overflow: hidden; }
+        .react-flow__controls-button { background: var(--fq-app) !important; border-color: var(--fq-line-strong) !important; color: var(--fq-text) !important; fill: var(--fq-text) !important; }
+        .react-flow__controls-button:hover { background: var(--fq-app) !important; color: var(--fq-text) !important; fill: var(--fq-text) !important; }
+        .react-flow__minimap { background: var(--fq-app) !important; border: 1px solid var(--fq-line-strong) !important; border-radius: 10px !important; overflow: hidden; }
+        .react-flow__edge-path { stroke: var(--fq-link); stroke-width: 2; }
+        .react-flow__connection-path { stroke: var(--fq-link); }
+        .react-flow__handle { background: var(--fq-selected) !important; border-color: var(--fq-line-strong) !important; }
         .react-flow__node { border-radius: 10px; }
         .react-flow__attribution { display: none !important; }
       `}</style>

@@ -338,45 +338,45 @@ const RegressionTestingApp = ({ user, onLogout }) => {
   };
 
   // ─── Design tokens ───────────────────────────────────────────────
-  const CYAN = '#22d3ee';
-  const CYAN_DIM = 'rgba(34,211,238,0.12)';
+  const CYAN = 'var(--fq-link)';
+  const CYAN_DIM = 'var(--fq-info-bg)';
 
   const card = {
-    background: 'rgba(9,12,22,0.80)',
-    border: '1px solid rgba(255,255,255,0.07)',
-    borderRadius: 16,
-    backdropFilter: 'blur(20px)',
+    background: 'var(--fq-app)',
+    border: '1px solid var(--fq-line)',
+    borderRadius: 6,
+    backdropFilter: 'none',
   };
   const inputStyle = {
     width: '100%',
     padding: '10px 14px',
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.09)',
-    borderRadius: 10,
-    color: '#e2e8f0',
+    background: 'var(--fq-raised)',
+    border: '1px solid var(--fq-line)',
+    borderRadius: 6,
+    color: 'var(--fq-text)',
     fontSize: 14,
     outline: 'none',
-    fontFamily: 'inherit',
+    fontFamily: 'var(--font-fq)',
     boxSizing: 'border-box',
   };
   const labelStyle = {
     display: 'block',
     fontSize: 13,
     fontWeight: 600,
-    color: 'rgba(255,255,255,0.60)',
+    color: 'var(--fq-soft)',
     textTransform: 'uppercase',
     letterSpacing: '0.08em',
     marginBottom: 6,
   };
   const logColor = (type) => {
-    if (type === 'error')   return { color: '#f87171' };
-    if (type === 'warning') return { color: '#fbbf24' };
-    if (type === 'success') return { color: '#34d399' };
+    if (type === 'error')   return { color: 'var(--fq-fail)' };
+    if (type === 'warning') return { color: 'var(--fq-warn)' };
+    if (type === 'success') return { color: 'var(--fq-pass)' };
     return { color: CYAN };
   };
   const methodColor = (m) => {
-    const map = { GET:'#34d399', POST:'#60a5fa', PUT:'#fbbf24', PATCH:'#fb923c', DELETE:'#f87171' };
-    return map[m] || '#a78bfa';
+    const map = { GET:'var(--fq-pass)', POST:'var(--fq-link)', PUT:'var(--fq-warn)', PATCH:'var(--fq-warn)', DELETE:'var(--fq-fail)' };
+    return map[m] || 'var(--fq-shield)';
   };
 
   return (
@@ -387,7 +387,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
       user={user}
       onLogout={onLogout}
       style={{
-        color: '#e2e8f0',
+        color: 'var(--fq-text)',
         fontFamily: '"Inter","SF Pro Display",system-ui,sans-serif',
         position: 'relative',
       }}
@@ -399,15 +399,15 @@ const RegressionTestingApp = ({ user, onLogout }) => {
         <div style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
             <span style={{
-              padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700,
+              padding: '3px 12px', borderRadius: 6, fontSize: 11, fontWeight: 700,
               background: CYAN_DIM, color: CYAN,
-              border: `1px solid rgba(34,211,238,0.25)`, letterSpacing: '0.06em', textTransform: 'uppercase',
+              border: `1px solid var(--fq-focus)`, letterSpacing: '0.06em', textTransform: 'uppercase',
             }}>Regression Suite</span>
           </div>
-          <h1 style={{ fontSize: 28, fontWeight: 800, color: '#fff', letterSpacing: '-0.02em', margin: 0, marginBottom: 8 }}>
+          <h1 style={{ fontSize: 28, fontWeight: 800, color: 'var(--fq-text)', letterSpacing: '-0.02em', margin: 0, marginBottom: 8 }}>
             Regression Testing &amp; Baseline Comparison
           </h1>
-          <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 15, margin: 0 }}>
+          <p style={{ color: 'var(--fq-soft)', fontSize: 15, margin: 0 }}>
             Capture API baselines and automatically detect regressions over time.
           </p>
 
@@ -415,15 +415,15 @@ const RegressionTestingApp = ({ user, onLogout }) => {
           <div style={{ display: 'flex', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
             {[
               { label: 'Baselines Saved', value: baselines.length, color: CYAN },
-              { label: 'Selected', value: selectedBaseline?.baseline_name || 'None', color: 'rgba(255,255,255,0.60)' },
+              { label: 'Selected', value: selectedBaseline?.baseline_name || 'None', color: 'var(--fq-soft)' },
             ].map(s => (
               <div key={s.label} style={{
                 padding: '8px 18px',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.07)',
-                borderRadius: 10, fontSize: 13,
+                background: 'var(--fq-panel)',
+                border: '1px solid var(--fq-line)',
+                borderRadius: 6, fontSize: 13,
               }}>
-                <span style={{ color: 'rgba(255,255,255,0.55)' }}>{s.label}: </span>
+                <span style={{ color: 'var(--fq-soft)' }}>{s.label}: </span>
                 <span style={{ color: s.color, fontWeight: 700 }}>{s.value}</span>
               </div>
             ))}
@@ -444,10 +444,10 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                 }}>
                   <FileText size={13} color={CYAN} />
                 </div>
-                <span style={{ fontWeight: 700, fontSize: 14, color: '#fff' }}>
+                <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--fq-text)' }}>
                   Baselines
                   <span style={{
-                    marginLeft: 6, padding: '1px 7px', borderRadius: 10,
+                    marginLeft: 6, padding: '1px 7px', borderRadius: 6,
                     background: CYAN_DIM, color: CYAN, fontSize: 11, fontWeight: 700,
                   }}>{baselines.length}</span>
                 </span>
@@ -456,23 +456,23 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                 onClick={() => setActiveTab('create')}
                 style={{
                   width: 28, height: 28, borderRadius: 7,
-                  background: 'linear-gradient(135deg,#0891b2,#0e7490)',
+                  background: 'var(--fq-action)',
                   border: 'none', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: '0 0 10px rgba(34,211,238,0.25)',
+                  boxShadow: 'none',
                 }}
                 title="Create New Baseline"
               >
-                <Plus size={15} color="#fff" />
+                <Plus size={15} color="var(--fq-text)" />
               </button>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 560, overflowY: 'auto' }}>
               {baselines.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px 0', color: 'rgba(255,255,255,0.25)' }}>
+                <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--fq-muted)' }}>
                   <GitCompare size={36} style={{ margin: '0 auto 10px', display: 'block', opacity: 0.2 }} />
                   <p style={{ margin: 0, fontSize: 13 }}>No baselines yet</p>
-                  <p style={{ margin: '4px 0 0', fontSize: 12, color: 'rgba(255,255,255,0.35)' }}>
+                  <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--fq-muted)' }}>
                     Create a baseline to start
                   </p>
                 </div>
@@ -484,29 +484,29 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                       key={baseline.baseline_id}
                       onClick={() => selectBaseline(baseline)}
                       style={{
-                        padding: '12px 14px', borderRadius: 10, cursor: 'pointer',
-                        background: isSelected ? CYAN_DIM : 'rgba(255,255,255,0.02)',
-                        border: `1px solid ${isSelected ? 'rgba(34,211,238,0.30)' : 'rgba(255,255,255,0.06)'}`,
+                        padding: '12px 14px', borderRadius: 6, cursor: 'pointer',
+                        background: isSelected ? CYAN_DIM : 'var(--fq-panel)',
+                        border: `1px solid ${isSelected ? 'var(--fq-focus)' : 'var(--fq-line)'}`,
                         transition: 'all 0.18s',
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 600, fontSize: 13, color: isSelected ? CYAN : '#e2e8f0', marginBottom: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <div style={{ fontWeight: 600, fontSize: 13, color: isSelected ? CYAN : 'var(--fq-text)', marginBottom: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {baseline.baseline_name}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                             <span style={{
                               padding: '1px 6px', borderRadius: 4, fontSize: 11, fontWeight: 700,
                               color: methodColor(baseline.http_method),
-                              background: 'rgba(0,0,0,0.30)',
+                              background: 'var(--fq-app)',
                               fontFamily: '"JetBrains Mono","Fira Code",monospace',
                             }}>{baseline.http_method}</span>
-                            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <span style={{ fontSize: 12, color: 'var(--fq-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {baseline.api_url.length > 28 ? baseline.api_url.substring(0, 28) + '…' : baseline.api_url}
                             </span>
                           </div>
-                          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)' }}>
+                          <div style={{ fontSize: 11, color: 'var(--fq-muted)' }}>
                             {new Date(baseline.created_at).toLocaleDateString()}
                           </div>
                         </div>
@@ -517,16 +517,16 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                               disabled={isLoading}
                               style={{
                                 width: 26, height: 26, borderRadius: 6,
-                                background: 'rgba(52,211,153,0.15)',
-                                border: '1px solid rgba(52,211,153,0.25)',
+                                background: 'var(--fq-pass-bg)',
+                                border: '1px solid var(--fq-pass)',
                                 cursor: isLoading ? 'not-allowed' : 'pointer',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                               }}
                               title="Run Test"
                             >
                               {isLoading
-                                ? <Loader size={12} color="#34d399" style={{ animation: 'spin 1s linear infinite' }} />
-                                : <Play size={12} color="#34d399" />
+                                ? <Loader size={12} color="var(--fq-pass)" style={{ animation: 'spin 1s linear infinite' }} />
+                                : <Play size={12} color="var(--fq-pass)" />
                               }
                             </button>
                           )}
@@ -534,14 +534,14 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                             onClick={(e) => { e.stopPropagation(); deleteBaseline(baseline.baseline_id); }}
                             style={{
                               width: 26, height: 26, borderRadius: 6,
-                              background: 'rgba(248,113,113,0.10)',
-                              border: '1px solid rgba(248,113,113,0.15)',
+                              background: 'var(--fq-fail-bg)',
+                              border: '1px solid var(--fq-fail-line)',
                               cursor: 'pointer',
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
                             }}
                             title="Delete"
                           >
-                            <Trash2 size={12} color="#f87171" />
+                            <Trash2 size={12} color="var(--fq-fail)" />
                           </button>
                         </div>
                       </div>
@@ -556,13 +556,13 @@ const RegressionTestingApp = ({ user, onLogout }) => {
           <div style={{ ...card, overflow: 'hidden' }}>
             {/* Tab bar */}
             <div style={{
-              display: 'flex', borderBottom: '1px solid rgba(255,255,255,0.07)', padding: '0 22px',
+              display: 'flex', borderBottom: '1px solid var(--fq-line)', padding: '0 22px',
             }}>
               {[
                 { key: 'baselines', label: 'Overview',   icon: FileText,  accent: CYAN },
-                { key: 'create',    label: 'Create',     icon: Plus,      accent: '#a78bfa' },
-                { key: 'results',   label: 'Results',    icon: BarChart3, accent: '#34d399' },
-                { key: 'history',   label: `History${testHistory ? ` (${testHistory.results.length})` : ''}`, icon: History, accent: '#fbbf24' },
+                { key: 'create',    label: 'Create',     icon: Plus,      accent: 'var(--fq-shield)' },
+                { key: 'results',   label: 'Results',    icon: BarChart3, accent: 'var(--fq-pass)' },
+                { key: 'history',   label: `History${testHistory ? ` (${testHistory.results.length})` : ''}`, icon: History, accent: 'var(--fq-warn)' },
               ].map(t => {
                 const Icon = t.icon;
                 return (
@@ -571,7 +571,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                     padding: '14px 14px', fontSize: 13, fontWeight: 600,
                     background: 'none', border: 'none', cursor: 'pointer',
                     borderBottom: activeTab === t.key ? `2px solid ${t.accent}` : '2px solid transparent',
-                    color: activeTab === t.key ? t.accent : 'rgba(255,255,255,0.35)',
+                    color: activeTab === t.key ? t.accent : 'var(--fq-muted)',
                     marginBottom: -1, transition: 'all 0.18s',
                   }}>
                     <Icon size={13} /> {t.label}
@@ -588,7 +588,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                   {selectedBaseline ? (
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
-                        <div style={{ fontWeight: 700, fontSize: 17, color: '#fff' }}>Baseline Details</div>
+                        <div style={{ fontWeight: 700, fontSize: 17, color: 'var(--fq-text)' }}>Baseline Details</div>
                         <button
                           onClick={() => runRegressionTest(selectedBaseline.baseline_id)}
                           disabled={isLoading}
@@ -596,9 +596,9 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                             display: 'flex', alignItems: 'center', gap: 7,
                             padding: '9px 18px', borderRadius: 9, fontWeight: 700, fontSize: 13,
                             border: 'none', cursor: isLoading ? 'not-allowed' : 'pointer',
-                            background: isLoading ? 'rgba(255,255,255,0.06)' : 'linear-gradient(135deg,#059669,#047857)',
-                            color: isLoading ? 'rgba(255,255,255,0.30)' : '#fff',
-                            boxShadow: isLoading ? 'none' : '0 0 16px rgba(5,150,105,0.30)',
+                            background: isLoading ? 'var(--fq-raised)' : 'var(--fq-action)',
+                            color: isLoading ? 'var(--fq-muted)' : 'var(--fq-text)',
+                            boxShadow: isLoading ? 'none' : 'none',
                           }}
                         >
                           {isLoading
@@ -619,31 +619,31 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                         ].map(f => (
                           <div key={f.label} style={{
                             padding: '12px 14px', borderRadius: 9,
-                            background: 'rgba(255,255,255,0.02)',
-                            border: '1px solid rgba(255,255,255,0.06)',
+                            background: 'var(--fq-panel)',
+                            border: '1px solid var(--fq-line)',
                           }}>
-                            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.50)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{f.label}</div>
+                            <div style={{ fontSize: 12, color: 'var(--fq-soft)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{f.label}</div>
                             <div style={{
                               fontSize: 14, fontWeight: 600,
-                              color: f.color || '#e2e8f0',
+                              color: f.color || 'var(--fq-text)',
                               fontFamily: f.mono ? '"JetBrains Mono","Fira Code",monospace' : 'inherit',
                             }}>{f.value}</div>
                           </div>
                         ))}
                         <div style={{
                           gridColumn: '1/-1', padding: '12px 14px', borderRadius: 9,
-                          background: 'rgba(255,255,255,0.02)',
-                          border: '1px solid rgba(255,255,255,0.06)',
+                          background: 'var(--fq-panel)',
+                          border: '1px solid var(--fq-line)',
                         }}>
-                          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.50)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>API URL</div>
+                          <div style={{ fontSize: 12, color: 'var(--fq-soft)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>API URL</div>
                           <div style={{
                             fontSize: 13, color: CYAN,
                             fontFamily: '"JetBrains Mono","Fira Code",monospace',
                             wordBreak: 'break-all',
                           }}>{selectedBaseline.api_url}</div>
                           {selectedBaseline.saved_api && (
-                            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 6 }}>
-                              Uses saved API <span style={{ color: '#fff', fontWeight: 600 }}>{selectedBaseline.saved_api.profile_name || 'saved API'}</span> for its credentials
+                            <div style={{ fontSize: 12, color: 'var(--fq-soft)', marginTop: 6 }}>
+                              Uses saved API <span style={{ color: 'var(--fq-text)', fontWeight: 600 }}>{selectedBaseline.saved_api.profile_name || 'saved API'}</span> for its credentials
                             </div>
                           )}
                         </div>
@@ -652,27 +652,27 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                       {/* Logs */}
                       {logs.length > 0 && (
                         <div style={{
-                          background: '#050810',
-                          border: '1px solid rgba(255,255,255,0.07)',
-                          borderRadius: 12, overflow: 'hidden',
+                          background: 'var(--fq-app)',
+                          border: '1px solid var(--fq-line)',
+                          borderRadius: 6, overflow: 'hidden',
                         }}>
                           <div style={{
                             padding: '8px 14px',
-                            background: 'rgba(255,255,255,0.03)',
-                            borderBottom: '1px solid rgba(255,255,255,0.06)',
+                            background: 'var(--fq-panel)',
+                            borderBottom: '1px solid var(--fq-line)',
                             display: 'flex', alignItems: 'center', gap: 7,
                           }}>
-                            {['#ff5f57','#febc2e','#28c840'].map(c => (
+                            {['var(--fq-fail)','var(--fq-warn)','var(--fq-pass)'].map(c => (
                               <div key={c} style={{ width: 9, height: 9, borderRadius: '50%', background: c, opacity: 0.80 }} />
                             ))}
-                            <span style={{ marginLeft: 6, fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
+                            <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--fq-muted)', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
                               regression.log
                             </span>
                           </div>
                           <div style={{ padding: 12, maxHeight: 160, overflowY: 'auto', fontFamily: '"JetBrains Mono","Fira Code",monospace', fontSize: 12 }}>
                             {logs.map((log, i) => (
                               <div key={i} style={{ display: 'flex', gap: 8, lineHeight: 1.5, marginBottom: 2 }}>
-                                <span style={{ color: 'rgba(255,255,255,0.40)', flexShrink: 0 }}>{log.timestamp}</span>
+                                <span style={{ color: 'var(--fq-muted)', flexShrink: 0 }}>{log.timestamp}</span>
                                 <span style={logColor(log.type)}>{log.message}</span>
                               </div>
                             ))}
@@ -681,10 +681,10 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                       )}
                     </div>
                   ) : (
-                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 0', color: 'rgba(255,255,255,0.20)' }}>
+                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 0', color: 'var(--fq-muted)' }}>
                       <GitCompare size={52} style={{ margin: '0 auto 14px', display: 'block', opacity: 0.15 }} />
-                      <p style={{ margin: 0, fontSize: 15, color: 'rgba(255,255,255,0.35)' }}>Select a baseline from the list</p>
-                      <p style={{ margin: '6px 0 0', fontSize: 13, color: 'rgba(255,255,255,0.38)' }}>
+                      <p style={{ margin: 0, fontSize: 15, color: 'var(--fq-muted)' }}>Select a baseline from the list</p>
+                      <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--fq-muted)' }}>
                         Or create a new baseline to get started
                       </p>
                     </div>
@@ -695,18 +695,18 @@ const RegressionTestingApp = ({ user, onLogout }) => {
               {/* ─ Create Tab ─ */}
               {activeTab === 'create' && (
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 17, color: '#fff', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ fontWeight: 700, fontSize: 17, color: 'var(--fq-text)', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
                     <Plus size={18} /> Create New Baseline
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     {/* AI generate banner */}
                     <div style={{
-                      padding: '16px 18px', borderRadius: 12,
-                      background: 'rgba(167,139,250,0.10)',
-                      border: '1px solid rgba(167,139,250,0.25)',
+                      padding: '16px 18px', borderRadius: 6,
+                      background: 'var(--fq-info-bg)',
+                      border: '1px solid var(--fq-line-strong)',
                     }}>
-                      <div style={{ fontWeight: 700, color: '#a78bfa', fontSize: 13, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div style={{ fontWeight: 700, color: 'var(--fq-shield)', fontSize: 13, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Zap size={14} /> Describe in Plain English — AI fills the form
                       </div>
                       <div style={{ display: 'flex', gap: 8 }}>
@@ -717,7 +717,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                           onKeyPress={(e) => e.key === 'Enter' && handleGenerateFromNL()}
                           placeholder='"Ensure users can still update their password"'
                           disabled={nlGenerating}
-                          style={{ ...inputStyle, flex: 1, background: 'rgba(167,139,250,0.06)' }}
+                          style={{ ...inputStyle, flex: 1, background: 'var(--fq-info-bg)' }}
                         />
                         <button
                           onClick={handleGenerateFromNL}
@@ -725,8 +725,8 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                           style={{
                             padding: '0 18px', borderRadius: 9, fontWeight: 700, fontSize: 13,
                             border: 'none', cursor: nlGenerating || !nlTestInput.trim() ? 'not-allowed' : 'pointer',
-                            background: nlGenerating || !nlTestInput.trim() ? 'rgba(255,255,255,0.06)' : 'linear-gradient(135deg,#7c3aed,#6d28d9)',
-                            color: '#fff', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0,
+                            background: nlGenerating || !nlTestInput.trim() ? 'var(--fq-raised)' : 'var(--fq-action)',
+                            color: 'var(--fq-text)', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0,
                           }}
                         >
                           {nlGenerating
@@ -737,7 +737,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                       </div>
                     </div>
 
-                    <div style={{ textAlign: 'center', fontSize: 13, color: 'rgba(255,255,255,0.40)' }}>— or fill manually —</div>
+                    <div style={{ textAlign: 'center', fontSize: 13, color: 'var(--fq-muted)' }}>— or fill manually —</div>
 
                     <div>
                       <label style={labelStyle}>Baseline Name *</label>
@@ -793,7 +793,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                           style={{ ...inputStyle, cursor: 'pointer' }}
                         >
                           {['GET','POST','PUT','PATCH','DELETE'].map(m => (
-                            <option key={m} value={m} style={{ background: '#0a0e1a' }}>{m}</option>
+                            <option key={m} value={m} style={{ background: 'var(--fq-app)' }}>{m}</option>
                           ))}
                         </select>
                       </div>
@@ -845,10 +845,10 @@ const RegressionTestingApp = ({ user, onLogout }) => {
 
                     {/* Info box */}
                     <div style={{
-                      padding: '14px 16px', borderRadius: 10,
+                      padding: '14px 16px', borderRadius: 6,
                       background: CYAN_DIM,
-                      border: `1px solid rgba(34,211,238,0.20)`,
-                      fontSize: 13, color: 'rgba(34,211,238,0.85)', lineHeight: 1.7,
+                      border: `1px solid var(--fq-focus)`,
+                      fontSize: 13, color: 'var(--fq-link)', lineHeight: 1.7,
                     }}>
                       <div style={{ fontWeight: 700, marginBottom: 6, color: CYAN }}>What happens when you create a baseline?</div>
                       <ul style={{ margin: 0, paddingLeft: 16 }}>
@@ -864,15 +864,15 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                       disabled={isCreatingBaseline || !baselineForm.baseline_name || !baselineForm.api_url}
                       style={{
                         width: '100%', padding: '13px 0',
-                        borderRadius: 10, fontWeight: 700, fontSize: 14,
+                        borderRadius: 6, fontWeight: 700, fontSize: 14,
                         border: 'none',
                         cursor: isCreatingBaseline || !baselineForm.baseline_name || !baselineForm.api_url ? 'not-allowed' : 'pointer',
                         background: isCreatingBaseline || !baselineForm.baseline_name || !baselineForm.api_url
-                          ? 'rgba(255,255,255,0.06)'
-                          : 'linear-gradient(135deg,#0891b2,#0e7490)',
-                        color: isCreatingBaseline || !baselineForm.baseline_name || !baselineForm.api_url ? 'rgba(255,255,255,0.30)' : '#fff',
+                          ? 'var(--fq-raised)'
+                          : 'var(--fq-action)',
+                        color: isCreatingBaseline || !baselineForm.baseline_name || !baselineForm.api_url ? 'var(--fq-muted)' : 'var(--fq-text)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                        boxShadow: '0 0 20px rgba(8,145,178,0.25)',
+                        boxShadow: 'none',
                         transition: 'all 0.2s',
                       }}
                     >
@@ -888,7 +888,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
               {/* ─ Results Tab ─ */}
               {activeTab === 'results' && (
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 17, color: '#fff', marginBottom: 22, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ fontWeight: 700, fontSize: 17, color: 'var(--fq-text)', marginBottom: 22, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <BarChart3 size={18} /> Test Results
                     </span>
@@ -898,8 +898,8 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                         style={{
                           display: 'flex', alignItems: 'center', gap: 6,
                           padding: '7px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600,
-                          background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)',
-                          color: 'rgba(255,255,255,0.75)', cursor: 'pointer',
+                          background: 'var(--fq-raised)', border: '1px solid var(--fq-line-strong)',
+                          color: 'var(--fq-text)', cursor: 'pointer',
                         }}
                       >
                         <Github size={14} /> Save to GitHub
@@ -908,27 +908,27 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                   </div>
 
                   {!testResults ? (
-                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 0', color: 'rgba(255,255,255,0.20)' }}>
+                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 0', color: 'var(--fq-muted)' }}>
                       <BarChart3 size={52} style={{ margin: '0 auto 14px', display: 'block', opacity: 0.15 }} />
-                      <p style={{ margin: 0, fontSize: 14, color: 'rgba(255,255,255,0.35)' }}>No results yet</p>
-                      <p style={{ margin: '6px 0 0', fontSize: 13, color: 'rgba(255,255,255,0.38)' }}>Run a regression test to see results</p>
+                      <p style={{ margin: 0, fontSize: 14, color: 'var(--fq-muted)' }}>No results yet</p>
+                      <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--fq-muted)' }}>Run a regression test to see results</p>
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                       {/* Status banner */}
                       <div style={{
-                        padding: '20px', borderRadius: 12, textAlign: 'center',
-                        background: testResults.passed ? 'rgba(52,211,153,0.09)' : 'rgba(248,113,113,0.09)',
-                        border: `1px solid ${testResults.passed ? 'rgba(52,211,153,0.25)' : 'rgba(248,113,113,0.25)'}`,
+                        padding: '20px', borderRadius: 6, textAlign: 'center',
+                        background: testResults.passed ? 'var(--fq-pass-bg)' : 'var(--fq-fail-bg)',
+                        border: `1px solid ${testResults.passed ? 'var(--fq-pass)' : 'var(--fq-fail-line)'}`,
                       }}>
                         {testResults.passed
-                          ? <CheckCircle size={42} color="#34d399" style={{ margin: '0 auto 10px', display: 'block' }} />
-                          : <XCircle size={42} color="#f87171" style={{ margin: '0 auto 10px', display: 'block' }} />
+                          ? <CheckCircle size={42} color="var(--fq-pass)" style={{ margin: '0 auto 10px', display: 'block' }} />
+                          : <XCircle size={42} color="var(--fq-fail)" style={{ margin: '0 auto 10px', display: 'block' }} />
                         }
-                        <div style={{ fontWeight: 800, fontSize: 18, color: testResults.passed ? '#34d399' : '#f87171', marginBottom: 4 }}>
+                        <div style={{ fontWeight: 800, fontSize: 18, color: testResults.passed ? 'var(--fq-pass)' : 'var(--fq-fail)', marginBottom: 4 }}>
                           {testResults.passed ? 'No Regressions Detected!' : 'Regressions Detected!'}
                         </div>
-                        <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.60)' }}>
+                        <div style={{ fontSize: 14, color: 'var(--fq-soft)' }}>
                           {testResults.passed
                             ? 'API response matches baseline perfectly'
                             : `${testResults.differences.length} difference(s) found`
@@ -939,16 +939,16 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                       {/* Summary stats */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12 }}>
                         {[
-                          { label: 'Total Checks',   value: testResults.summary.total_checks,                      color: '#e2e8f0' },
-                          { label: 'Failed Checks',  value: testResults.summary.failed_checks,                     color: '#f87171' },
+                          { label: 'Total Checks',   value: testResults.summary.total_checks,                      color: 'var(--fq-text)' },
+                          { label: 'Failed Checks',  value: testResults.summary.failed_checks,                     color: 'var(--fq-fail)' },
                           { label: 'Response Time',  value: `${testResults.test_response.response_time_ms}ms`,    color: CYAN },
                         ].map(s => (
                           <div key={s.label} style={{
-                            padding: '14px', borderRadius: 10,
-                            background: 'rgba(255,255,255,0.02)',
-                            border: '1px solid rgba(255,255,255,0.06)',
+                            padding: '14px', borderRadius: 6,
+                            background: 'var(--fq-panel)',
+                            border: '1px solid var(--fq-line)',
                           }}>
-                            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.50)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{s.label}</div>
+                            <div style={{ fontSize: 12, color: 'var(--fq-soft)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{s.label}</div>
                             <div style={{ fontSize: 20, fontWeight: 800, color: s.color, fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>{s.value}</div>
                           </div>
                         ))}
@@ -957,21 +957,21 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                       {/* Differences */}
                       {testResults.differences && testResults.differences.length > 0 && (
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: 14, color: '#fff', marginBottom: 10 }}>Detected Differences</div>
+                          <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--fq-text)', marginBottom: 10 }}>Detected Differences</div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                             {testResults.differences.map((diff, index) => (
                               <div key={index} style={{
-                                padding: '14px 16px', borderRadius: 10,
-                                background: 'rgba(248,113,113,0.07)',
-                                border: '1px solid rgba(248,113,113,0.20)',
+                                padding: '14px 16px', borderRadius: 6,
+                                background: 'var(--fq-fail-bg)',
+                                border: '1px solid var(--fq-fail-line)',
                               }}>
                                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 8 }}>
-                                  <AlertTriangle size={15} color="#f87171" style={{ flexShrink: 0, marginTop: 1 }} />
+                                  <AlertTriangle size={15} color="var(--fq-fail)" style={{ flexShrink: 0, marginTop: 1 }} />
                                   <div>
-                                    <div style={{ fontWeight: 700, color: '#f87171', fontSize: 13 }}>
+                                    <div style={{ fontWeight: 700, color: 'var(--fq-fail)', fontSize: 13 }}>
                                       {diff.type.replace('_', ' ').toUpperCase()}
                                     </div>
-                                    <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.65)', marginTop: 2 }}>{diff.message}</div>
+                                    <div style={{ fontSize: 13, color: 'var(--fq-soft)', marginTop: 2 }}>{diff.message}</div>
                                   </div>
                                 </div>
 
@@ -980,18 +980,18 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                                     {diff.changes.slice(0, 10).map((change, idx) => (
                                       <div key={idx} style={{
                                         padding: '8px 10px', borderRadius: 7,
-                                        background: 'rgba(0,0,0,0.25)',
+                                        background: 'var(--fq-app)',
                                         fontFamily: '"JetBrains Mono","Fira Code",monospace', fontSize: 12,
                                       }}>
-                                        <div style={{ color: 'rgba(255,255,255,0.50)', marginBottom: 4 }}>Path: {change.path}</div>
+                                        <div style={{ color: 'var(--fq-soft)', marginBottom: 4 }}>Path: {change.path}</div>
                                         <div style={{ display: 'flex', gap: 16 }}>
                                           <div style={{ flex: 1 }}>
-                                            <span style={{ color: '#f87171', display: 'flex', alignItems: 'center', gap: 4 }}>
+                                            <span style={{ color: 'var(--fq-fail)', display: 'flex', alignItems: 'center', gap: 4 }}>
                                               <TrendingDown size={11} /> Baseline: {JSON.stringify(change.baseline_value)}
                                             </span>
                                           </div>
                                           <div style={{ flex: 1 }}>
-                                            <span style={{ color: '#34d399', display: 'flex', alignItems: 'center', gap: 4 }}>
+                                            <span style={{ color: 'var(--fq-pass)', display: 'flex', alignItems: 'center', gap: 4 }}>
                                               <TrendingUp size={11} /> Current: {JSON.stringify(change.current_value)}
                                             </span>
                                           </div>
@@ -999,7 +999,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                                       </div>
                                     ))}
                                     {diff.changes.length > 10 && (
-                                      <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', textAlign: 'center' }}>
+                                      <div style={{ fontSize: 12, color: 'var(--fq-muted)', textAlign: 'center' }}>
                                         … and {diff.changes.length - 10} more changes
                                       </div>
                                     )}
@@ -1009,22 +1009,22 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                                 {diff.type === 'status_code' && (
                                   <div style={{
                                     display: 'flex', gap: 20, padding: '8px 10px', borderRadius: 7,
-                                    background: 'rgba(0,0,0,0.25)',
+                                    background: 'var(--fq-app)',
                                     fontFamily: '"JetBrains Mono","Fira Code",monospace', fontSize: 12,
                                   }}>
-                                    <span style={{ color: '#f87171' }}>Expected: {diff.expected}</span>
-                                    <span style={{ color: '#34d399' }}>Actual: {diff.actual}</span>
+                                    <span style={{ color: 'var(--fq-fail)' }}>Expected: {diff.expected}</span>
+                                    <span style={{ color: 'var(--fq-pass)' }}>Actual: {diff.actual}</span>
                                   </div>
                                 )}
 
                                 {diff.type === 'response_time' && (
                                   <div style={{
                                     display: 'flex', gap: 20, padding: '8px 10px', borderRadius: 7,
-                                    background: 'rgba(0,0,0,0.25)',
+                                    background: 'var(--fq-app)',
                                     fontFamily: '"JetBrains Mono","Fira Code",monospace', fontSize: 12,
                                   }}>
-                                    <span style={{ color: '#f87171' }}>Max Allowed: {diff.expected_max}ms</span>
-                                    <span style={{ color: '#34d399' }}>Actual: {diff.actual}ms</span>
+                                    <span style={{ color: 'var(--fq-fail)' }}>Max Allowed: {diff.expected_max}ms</span>
+                                    <span style={{ color: 'var(--fq-pass)' }}>Actual: {diff.actual}ms</span>
                                   </div>
                                 )}
                               </div>
@@ -1036,20 +1036,20 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                       {/* Response comparison */}
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                         {[
-                          { label: 'Baseline Response', body: testResults.baseline_response.body, color: 'rgba(255,255,255,0.35)' },
+                          { label: 'Baseline Response', body: testResults.baseline_response.body, color: 'var(--fq-muted)' },
                           { label: 'Current Response',  body: testResults.test_response.body,     color: CYAN },
                         ].map(p => (
                           <div key={p.label} style={{
-                            padding: '14px', borderRadius: 10,
-                            background: 'rgba(255,255,255,0.02)',
-                            border: '1px solid rgba(255,255,255,0.06)',
+                            padding: '14px', borderRadius: 6,
+                            background: 'var(--fq-panel)',
+                            border: '1px solid var(--fq-line)',
                           }}>
                             <div style={{ fontSize: 12, color: p.color, fontWeight: 700, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{p.label}</div>
                             <pre style={{
                               margin: 0, padding: '10px 12px',
-                              background: '#050810', borderRadius: 7,
+                              background: 'var(--fq-app)', borderRadius: 7,
                               fontSize: 11, overflowX: 'auto', maxHeight: 200,
-                              color: 'rgba(255,255,255,0.65)',
+                              color: 'var(--fq-soft)',
                               fontFamily: '"JetBrains Mono","Fira Code",monospace',
                             }}>
                               {JSON.stringify(p.body, null, 2)}
@@ -1065,32 +1065,32 @@ const RegressionTestingApp = ({ user, onLogout }) => {
               {/* ─ History Tab ─ */}
               {activeTab === 'history' && (
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 17, color: '#fff', marginBottom: 22, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ fontWeight: 700, fontSize: 17, color: 'var(--fq-text)', marginBottom: 22, display: 'flex', alignItems: 'center', gap: 8 }}>
                     <History size={18} /> Test History
                   </div>
 
                   {!testHistory ? (
-                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 0', color: 'rgba(255,255,255,0.20)' }}>
+                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 0', color: 'var(--fq-muted)' }}>
                       <History size={52} style={{ margin: '0 auto 14px', display: 'block', opacity: 0.15 }} />
-                      <p style={{ margin: 0, fontSize: 14, color: 'rgba(255,255,255,0.35)' }}>No history available</p>
-                      <p style={{ margin: '6px 0 0', fontSize: 13, color: 'rgba(255,255,255,0.38)' }}>Select a baseline and run tests to build history</p>
+                      <p style={{ margin: 0, fontSize: 14, color: 'var(--fq-muted)' }}>No history available</p>
+                      <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--fq-muted)' }}>Select a baseline and run tests to build history</p>
                     </div>
                   ) : (
                     <div>
                       {/* Stats */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginBottom: 20 }}>
                         {[
-                          { label: 'Total',     value: testHistory.statistics.total_tests, color: '#e2e8f0' },
-                          { label: 'Passed',    value: testHistory.statistics.passed,       color: '#34d399' },
-                          { label: 'Failed',    value: testHistory.statistics.failed,       color: '#f87171' },
-                          { label: 'Pass Rate', value: `${testHistory.statistics.pass_rate}%`, color: testHistory.statistics.pass_rate >= 80 ? '#34d399' : '#fbbf24' },
+                          { label: 'Total',     value: testHistory.statistics.total_tests, color: 'var(--fq-text)' },
+                          { label: 'Passed',    value: testHistory.statistics.passed,       color: 'var(--fq-pass)' },
+                          { label: 'Failed',    value: testHistory.statistics.failed,       color: 'var(--fq-fail)' },
+                          { label: 'Pass Rate', value: `${testHistory.statistics.pass_rate}%`, color: testHistory.statistics.pass_rate >= 80 ? 'var(--fq-pass)' : 'var(--fq-warn)' },
                         ].map(s => (
                           <div key={s.label} style={{
                             padding: '12px', borderRadius: 9,
-                            background: 'rgba(255,255,255,0.02)',
-                            border: '1px solid rgba(255,255,255,0.06)',
+                            background: 'var(--fq-panel)',
+                            border: '1px solid var(--fq-line)',
                           }}>
-                            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.50)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{s.label}</div>
+                            <div style={{ fontSize: 11, color: 'var(--fq-soft)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{s.label}</div>
                             <div style={{ fontSize: 18, fontWeight: 800, color: s.color, fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>{s.value}</div>
                           </div>
                         ))}
@@ -1100,32 +1100,32 @@ const RegressionTestingApp = ({ user, onLogout }) => {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {testHistory.results.map((result) => (
                           <div key={result.result_id} style={{
-                            padding: '12px 16px', borderRadius: 10,
-                            background: result.passed ? 'rgba(52,211,153,0.06)' : 'rgba(248,113,113,0.06)',
-                            border: `1px solid ${result.passed ? 'rgba(52,211,153,0.18)' : 'rgba(248,113,113,0.18)'}`,
+                            padding: '12px 16px', borderRadius: 6,
+                            background: result.passed ? 'var(--fq-pass-bg)' : 'var(--fq-fail-bg)',
+                            border: `1px solid ${result.passed ? 'var(--fq-pass)' : 'var(--fq-fail-line)'}`,
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
                           }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                               {result.passed
-                                ? <CheckCircle size={16} color="#34d399" />
-                                : <XCircle size={16} color="#f87171" />
+                                ? <CheckCircle size={16} color="var(--fq-pass)" />
+                                : <XCircle size={16} color="var(--fq-fail)" />
                               }
                               <div>
-                                <div style={{ fontWeight: 600, fontSize: 13, color: result.passed ? '#34d399' : '#f87171' }}>
+                                <div style={{ fontWeight: 600, fontSize: 13, color: result.passed ? 'var(--fq-pass)' : 'var(--fq-fail)' }}>
                                   {result.passed ? 'Passed' : 'Failed'}
                                 </div>
-                                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>
+                                <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>
                                   {new Date(result.created_at).toLocaleString()}
                                 </div>
                               </div>
                             </div>
                             <div style={{ display: 'flex', gap: 16, fontFamily: '"JetBrains Mono","Fira Code",monospace', fontSize: 12 }}>
                               <div>
-                                <span style={{ color: 'rgba(255,255,255,0.35)' }}>Status </span>
-                                <span style={{ color: '#e2e8f0', fontWeight: 700 }}>{result.status_code}</span>
+                                <span style={{ color: 'var(--fq-muted)' }}>Status </span>
+                                <span style={{ color: 'var(--fq-text)', fontWeight: 700 }}>{result.status_code}</span>
                               </div>
                               <div>
-                                <span style={{ color: 'rgba(255,255,255,0.35)' }}>Time </span>
+                                <span style={{ color: 'var(--fq-muted)' }}>Time </span>
                                 <span style={{ color: CYAN, fontWeight: 700 }}>{result.response_time_ms}ms</span>
                               </div>
                             </div>

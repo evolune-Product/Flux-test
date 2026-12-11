@@ -211,20 +211,20 @@ function TestingTypesLanding() {
   };
 
   return (
-    <div className="min-h-[var(--fq-page-h)] bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+    <div className="min-h-[var(--fq-page-h)] bg-fq-app">
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
         {/* Page header — title left, launch badge right, full width */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-blue-300">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-fq-link">
               Testing modules · {testingTypes.length} available
             </p>
-            <h1 className="mt-2 text-2xl md:text-3xl font-semibold leading-tight text-white">
+            <h1 className="mt-2 text-[13px] md:text-base font-semibold leading-tight text-fq-text">
               Choose a testing module
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-400">
+            <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-fq-muted">
               Select the type of testing that fits your needs. Each module
               reports on your API's performance and reliability.
             </p>
@@ -245,13 +245,13 @@ function TestingTypesLanding() {
         <React.Fragment key={section.key}>
         {section.key === "explore" && (
           <div className="mb-3 mt-10" data-testid="hub-explore-heading">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-blue-300">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-fq-link">
               More ways to test
             </p>
-            <h2 className="mt-2 text-lg font-semibold leading-tight text-white">
+            <h2 className="mt-2 text-[13px] font-semibold leading-tight text-fq-text">
               Explore other kinds of testing
             </h2>
-            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-gray-400">
+            <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-fq-muted">
               Not part of every release, but worth a look when you want to go further.
             </p>
           </div>
@@ -262,31 +262,31 @@ function TestingTypesLanding() {
             return (
               <div
                 key={testType.id}
-                className="flex h-full cursor-pointer flex-col rounded-xl border border-white/10 bg-slate-900/60 p-4 transition-colors duration-200 hover:border-blue-400/40"
+                className="flex h-full cursor-pointer flex-col rounded border border-fq-line bg-fq-panel p-4 transition-colors duration-200 hover:border-fq-focus"
                 onClick={() => handleNavigate(testType.route, testType.newTab)}
               >
                 {sample && (
                   <div
                     aria-hidden="true"
-                    className="mb-3 rounded-lg border border-white/[0.06] bg-black/30 px-3 py-2 font-mono text-[11px] leading-relaxed"
+                    className="mb-3 rounded border border-fq-line bg-fq-raised px-3 py-2 font-fq-mono text-[11px] leading-relaxed"
                   >
-                    <div className="truncate text-slate-400">{sample[0]}</div>
-                    <div className="truncate text-blue-300">{sample[1]}</div>
+                    <div className="truncate text-fq-muted">{sample[0]}</div>
+                    <div className="truncate text-fq-link">{sample[1]}</div>
                   </div>
                 )}
 
                 <div className="mb-1.5 flex items-start justify-between gap-2">
-                  <h3 className="text-sm font-semibold leading-tight text-white">
+                  <h3 className="text-[13px] font-semibold leading-tight text-fq-text">
                     {testType.title}
                   </h3>
                   {testType.badge && (
-                    <span className="flex-shrink-0 rounded border border-blue-400/30 bg-blue-500/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-blue-300">
+                    <span className="flex-shrink-0 rounded border border-fq-focus bg-fq-info-bg px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-fq-link">
                       {testType.badge}
                     </span>
                   )}
                 </div>
 
-                <p className="mb-3 flex-1 text-xs leading-relaxed text-gray-400 line-clamp-2">
+                <p className="mb-3 flex-1 text-xs leading-relaxed text-fq-muted line-clamp-2">
                   {testType.description.split(".")[0]}.
                 </p>
 
@@ -294,7 +294,7 @@ function TestingTypesLanding() {
                   {testType.features.slice(0, 3).map((f, fi) => (
                     <span
                       key={fi}
-                      className="rounded border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-slate-500"
+                      className="rounded border border-fq-line bg-fq-raised px-2 py-0.5 font-mono text-[11px] text-fq-muted"
                     >
                       {f.split(" ").slice(0, 3).join(" ")}
                     </span>
@@ -324,15 +324,15 @@ function TestingTypesLanding() {
       </div>
 
       {/* Footer — single slim row */}
-      <footer className="border-t border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-xs text-gray-500">
+      <footer className="border-t border-fq-line">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-xs text-fq-muted">
           <p>
             © {new Date().getFullYear()} Flasqo by{" "}
             <a
               href="https://www.evolune.in/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-gray-400 transition-colors hover:text-white"
+              className="text-fq-muted transition-colors hover:text-fq-text"
             >
               EvoluneEdgeTech
             </a>

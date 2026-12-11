@@ -30,18 +30,18 @@ import ApiProfileBar from './components/ApiProfileBar.jsx';
 import AreaTabs from './components/AreaTabs.jsx';
 import { FLOW_AREA_TABS } from './lib/areas.js';
 
-const ROSE = '#fb7185';
-const ROSE_DIM = 'rgba(251,113,133,0.12)';
-const ROSE_BORDER = 'rgba(251,113,133,0.28)';
+const ROSE = 'var(--fq-link)';
+const ROSE_DIM = 'var(--fq-info-bg)';
+const ROSE_BORDER = 'var(--fq-focus)';
 
 // Inline-style color palette per service index
 const SERVICE_COLORS = [
-  { bg: 'rgba(59,130,246,0.14)',  border: 'rgba(59,130,246,0.32)',  text: '#93c5fd', dot: '#60a5fa'  },
-  { bg: 'rgba(168,85,247,0.14)',  border: 'rgba(168,85,247,0.32)',  text: '#d8b4fe', dot: '#c084fc'  },
-  { bg: 'rgba(16,185,129,0.14)',  border: 'rgba(16,185,129,0.32)',  text: '#6ee7b7', dot: '#34d399'  },
-  { bg: 'rgba(249,115,22,0.14)',  border: 'rgba(249,115,22,0.32)',  text: '#fdba74', dot: '#fb923c'  },
-  { bg: 'rgba(236,72,153,0.14)',  border: 'rgba(236,72,153,0.32)',  text: '#f9a8d4', dot: '#f472b6'  },
-  { bg: 'rgba(6,182,212,0.14)',   border: 'rgba(6,182,212,0.32)',   text: '#67e8f9', dot: '#22d3ee'  },
+  { bg: 'var(--fq-info-bg)',  border: 'var(--fq-focus)',  text: 'var(--fq-link)', dot: 'var(--fq-link)'  },
+  { bg: 'var(--fq-info-bg)',  border: 'var(--fq-line-strong)',  text: 'var(--fq-shield)', dot: 'var(--fq-shield)'  },
+  { bg: 'var(--fq-pass-bg)',  border: 'var(--fq-pass)',  text: 'var(--fq-pass)', dot: 'var(--fq-pass)'  },
+  { bg: 'var(--fq-warn-bg)',  border: 'var(--fq-warn)',  text: 'var(--fq-warn)', dot: 'var(--fq-warn)'  },
+  { bg: 'var(--fq-info-bg)',  border: 'var(--fq-line-strong)',  text: 'var(--fq-shield)', dot: 'var(--fq-shield)'  },
+  { bg: 'var(--fq-info-bg)',   border: 'var(--fq-focus)',   text: 'var(--fq-link)', dot: 'var(--fq-link)'  },
 ];
 
 function getServiceColor(services, serviceId) {
@@ -354,29 +354,29 @@ export default function IntegrationTestingApp({ user, onLogout }) {
   // ── Log color helper
   function logColorStyle(type) {
     switch (type) {
-      case 'success': return '#34d399';
-      case 'error':   return '#f87171';
-      case 'extract': return '#fde68a';
-      default:        return 'rgba(255,255,255,0.6)';
+      case 'success': return 'var(--fq-pass)';
+      case 'error':   return 'var(--fq-fail)';
+      case 'extract': return 'var(--fq-warn)';
+      default:        return 'var(--fq-soft)';
     }
   }
 
   // ── Shared style tokens
   const card = {
-    background: 'rgba(9,12,22,0.80)',
-    border: '1px solid rgba(255,255,255,0.07)',
-    borderRadius: 14,
-    backdropFilter: 'blur(20px)',
+    background: 'var(--fq-app)',
+    border: '1px solid var(--fq-line)',
+    borderRadius: 6,
+    backdropFilter: 'none',
     padding: 16,
   };
 
   const inputStyle = {
     width: '100%',
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.09)',
+    background: 'var(--fq-raised)',
+    border: '1px solid var(--fq-line)',
     borderRadius: 8,
     padding: '8px 12px',
-    color: '#fff',
+    color: 'var(--fq-text)',
     fontSize: 15,
     outline: 'none',
     boxSizing: 'border-box',
@@ -387,22 +387,22 @@ export default function IntegrationTestingApp({ user, onLogout }) {
     fontWeight: 600,
     letterSpacing: '0.07em',
     textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.38)',
+    color: 'var(--fq-muted)',
     display: 'block',
     marginBottom: 4,
   };
 
   const btnRose = {
-    background: 'linear-gradient(135deg,#be123c,#9f1239)',
-    border: 'none', borderRadius: 10,
+    background: 'var(--fq-action)',
+    border: 'none', borderRadius: 6,
     padding: '12px 20px',
-    color: '#fff', fontWeight: 700, fontSize: 16,
+    color: 'var(--fq-on-action)', fontWeight: 700, fontSize: 16,
     cursor: 'pointer',
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
     width: '100%',
   };
 
-  const methodColor = { GET: '#34d399', POST: '#60a5fa', PUT: '#fbbf24', PATCH: '#a78bfa', DELETE: '#f87171' };
+  const methodColor = { GET: 'var(--fq-pass)', POST: 'var(--fq-link)', PUT: 'var(--fq-warn)', PATCH: 'var(--fq-shield)', DELETE: 'var(--fq-fail)' };
 
   return (
     <ModuleLayout
@@ -412,16 +412,16 @@ export default function IntegrationTestingApp({ user, onLogout }) {
       onLogout={onLogout}
       headerControls={<AreaTabs tabs={FLOW_AREA_TABS} />}
       style={{
-        fontFamily: 'Inter, system-ui, sans-serif',
-        color: '#fff',
+        fontFamily: 'var(--font-fq)',
+        color: 'var(--fq-text)',
         position: 'relative',
       }}
     >
       <style>{`
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .int-input:focus { border-color: ${ROSE_BORDER} !important; box-shadow: 0 0 0 3px ${ROSE_DIM}; }
-        .int-card-hover:hover { border-color: rgba(251,113,133,0.20) !important; }
-        .int-row-hover:hover { background: rgba(255,255,255,0.03) !important; }
+        .int-card-hover:hover { border-color: var(--fq-fail-line) !important; }
+        .int-row-hover:hover { background: var(--fq-panel) !important; }
       `}</style>
 
 
@@ -429,24 +429,24 @@ export default function IntegrationTestingApp({ user, onLogout }) {
       {showScenariosPanel && (
         <div style={{
           position: 'fixed', inset: 0, zIndex: 60,
-          background: 'rgba(2,4,8,0.96)',
-          backdropFilter: 'blur(24px)',
+          background: 'var(--fq-app)',
+          backdropFilter: 'none',
           overflowY: 'auto',
         }}>
           <div style={{ maxWidth: 900, margin: '0 auto', padding: '48px 24px', position: 'relative', zIndex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 36 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div style={{
-                  width: 44, height: 44, borderRadius: 12,
-                  background: 'linear-gradient(135deg,#059669,#047857)',
+                  width: 44, height: 44, borderRadius: 6,
+                  background: 'var(--fq-action)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: '0 0 16px rgba(16,185,129,0.30)',
+                  boxShadow: 'none',
                 }}>
-                  <FolderOpen size={20} color="#fff" />
+                  <FolderOpen size={20} color="var(--fq-text)" />
                 </div>
                 <div>
-                  <div style={{ fontSize: 22, fontWeight: 800, color: '#fff' }}>Saved Scenarios</div>
-                  <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.4)' }}>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--fq-text)' }}>Saved Scenarios</div>
+                  <div style={{ fontSize: 14, color: 'var(--fq-muted)' }}>
                     {savedScenarios.length} scenario{savedScenarios.length !== 1 ? 's' : ''} saved
                   </div>
                 </div>
@@ -455,8 +455,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                 onClick={() => setShowScenariosPanel(false)}
                 style={{
                   padding: 8, borderRadius: 8,
-                  background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)',
-                  color: 'rgba(255,255,255,0.7)', cursor: 'pointer',
+                  background: 'var(--fq-raised)', border: '1px solid var(--fq-line-strong)',
+                  color: 'var(--fq-soft)', cursor: 'pointer',
                   display: 'flex', alignItems: 'center',
                 }}
               >
@@ -466,32 +466,32 @@ export default function IntegrationTestingApp({ user, onLogout }) {
 
             {savedScenarios.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '64px 0' }}>
-                <FolderOpen size={48} color="rgba(255,255,255,0.15)" style={{ margin: '0 auto 16px' }} />
-                <div style={{ fontSize: 17, color: 'rgba(255,255,255,0.4)' }}>No scenarios saved yet.</div>
-                <div style={{ fontSize: 15, color: 'rgba(255,255,255,0.25)', marginTop: 4 }}>Build a flow in the editor and save it.</div>
+                <FolderOpen size={48} color="var(--fq-selected)" style={{ margin: '0 auto 16px' }} />
+                <div style={{ fontSize: 17, color: 'var(--fq-muted)' }}>No scenarios saved yet.</div>
+                <div style={{ fontSize: 15, color: 'var(--fq-muted)', marginTop: 4 }}>Build a flow in the editor and save it.</div>
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: 16 }}>
                 {savedScenarios.map(s => (
                   <div key={s.id} style={{
-                    background: 'rgba(9,12,22,0.80)',
-                    border: '1px solid rgba(255,255,255,0.07)',
-                    borderRadius: 14, padding: 20,
-                    backdropFilter: 'blur(20px)',
+                    background: 'var(--fq-app)',
+                    border: '1px solid var(--fq-line)',
+                    borderRadius: 6, padding: 20,
+                    backdropFilter: 'none',
                     transition: 'border-color 0.2s',
                   }}
                   className="int-card-hover"
                   >
                     <div style={{ marginBottom: 12 }}>
-                      <div style={{ fontSize: 17, fontWeight: 700, color: '#fff', marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</div>
-                      {s.description && <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.35)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.description}</div>}
+                      <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--fq-text)', marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</div>
+                      {s.description && <div style={{ fontSize: 13, color: 'var(--fq-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.description}</div>}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14 }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 14, color: 'rgba(255,255,255,0.4)' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 14, color: 'var(--fq-muted)' }}>
                         <Server size={12} color={ROSE} /> {(s.services || []).length} service{(s.services || []).length !== 1 ? 's' : ''}
                       </span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 14, color: 'rgba(255,255,255,0.4)' }}>
-                        <List size={12} color="#60a5fa" /> {(s.steps || []).length} step{(s.steps || []).length !== 1 ? 's' : ''}
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 14, color: 'var(--fq-muted)' }}>
+                        <List size={12} color="var(--fq-link)" /> {(s.steps || []).length} step{(s.steps || []).length !== 1 ? 's' : ''}
                       </span>
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
@@ -509,7 +509,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                       {(s.services || []).length > 3 && (
                         <span style={{
                           fontSize: 12, padding: '2px 8px', borderRadius: 99,
-                          background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.10)', color: 'rgba(255,255,255,0.4)',
+                          background: 'var(--fq-raised)', border: '1px solid var(--fq-line-strong)', color: 'var(--fq-muted)',
                         }}>
                           +{s.services.length - 3} more
                         </span>
@@ -520,7 +520,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                         onClick={() => { handleLoadScenario(s); setShowScenariosPanel(false); }}
                         style={{
                           flex: 1, padding: '8px 0', borderRadius: 8, fontSize: 14, fontWeight: 600,
-                          background: 'rgba(59,130,246,0.15)', border: '1px solid rgba(59,130,246,0.30)', color: '#93c5fd',
+                          background: 'var(--fq-info-bg)', border: '1px solid var(--fq-focus)', color: 'var(--fq-link)',
                           cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                         }}
                       >
@@ -530,7 +530,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                         onClick={() => handleDeleteScenario(s.id)}
                         style={{
                           padding: '8px 10px', borderRadius: 8,
-                          background: 'rgba(220,38,38,0.12)', border: '1px solid rgba(220,38,38,0.25)', color: '#f87171',
+                          background: 'var(--fq-fail-bg)', border: '1px solid var(--fq-fail-line)', color: 'var(--fq-fail)',
                           cursor: 'pointer', display: 'flex', alignItems: 'center',
                         }}
                       >
@@ -561,8 +561,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Server size={14} color={ROSE} />
-                <span style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>Service Registry</span>
-                <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.3)' }}>({services.length})</span>
+                <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--fq-text)' }}>Service Registry</span>
+                <span style={{ fontSize: 13, color: 'var(--fq-muted)' }}>({services.length})</span>
               </div>
               <button
                 onClick={() => { setShowServiceForm(true); setEditingServiceId(null); setServiceForm({ name: '', base_url: '', auth_type: 'none', token: '', api_key: '', header_name: 'X-API-Key', username: '', password: '' }); }}
@@ -577,7 +577,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
             </div>
 
             {services.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '16px 0', fontSize: 14, color: 'rgba(255,255,255,0.25)' }}>
+              <div style={{ textAlign: 'center', padding: '16px 0', fontSize: 14, color: 'var(--fq-muted)' }}>
                 No services registered. Add one to start.
               </div>
             )}
@@ -596,13 +596,13 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                         <span style={{ width: 7, height: 7, borderRadius: '50%', background: c.dot, flexShrink: 0 }} />
                         <span style={{ fontSize: 15, fontWeight: 600, color: c.text }}>{svc.name}</span>
                       </div>
-                      <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.35)', display: 'block', marginLeft: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{svc.base_url}</span>
+                      <span style={{ fontSize: 13, color: 'var(--fq-muted)', display: 'block', marginLeft: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{svc.base_url}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, marginLeft: 8 }}>
-                      <button onClick={() => handleEditService(svc)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'rgba(255,255,255,0.4)', display: 'flex' }}>
+                      <button onClick={() => handleEditService(svc)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'var(--fq-muted)', display: 'flex' }}>
                         <Edit2 size={12} />
                       </button>
-                      <button onClick={() => handleDeleteService(svc.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'rgba(255,255,255,0.4)', display: 'flex' }}>
+                      <button onClick={() => handleDeleteService(svc.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'var(--fq-muted)', display: 'flex' }}>
                         <Trash2 size={12} />
                       </button>
                     </div>
@@ -613,10 +613,10 @@ export default function IntegrationTestingApp({ user, onLogout }) {
 
             {/* Service Form */}
             {showServiceForm && (
-              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--fq-line)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: 'rgba(255,255,255,0.7)' }}>{editingServiceId ? 'Edit Service' : 'New Service'}</span>
-                  <button onClick={() => setShowServiceForm(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', display: 'flex' }}>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--fq-soft)' }}>{editingServiceId ? 'Edit Service' : 'New Service'}</span>
+                  <button onClick={() => setShowServiceForm(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fq-muted)', display: 'flex' }}>
                     <X size={13} />
                   </button>
                 </div>
@@ -675,8 +675,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                   onClick={handleSaveService}
                   style={{
                     padding: '8px 0', borderRadius: 8, fontSize: 15, fontWeight: 700,
-                    background: 'linear-gradient(135deg,#be123c,#9f1239)', border: 'none',
-                    color: '#fff', cursor: 'pointer',
+                    background: 'var(--fq-action)', border: 'none',
+                    color: 'var(--fq-on-action)', cursor: 'pointer',
                   }}
                 >
                   {editingServiceId ? 'Update Service' : 'Save Service'}
@@ -689,16 +689,16 @@ export default function IntegrationTestingApp({ user, onLogout }) {
           <div style={card}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Layers size={14} color="#60a5fa" />
-                <span style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>Scenario Steps</span>
-                <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.3)' }}>({steps.length})</span>
+                <Layers size={14} color="var(--fq-link)" />
+                <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--fq-text)' }}>Scenario Steps</span>
+                <span style={{ fontSize: 13, color: 'var(--fq-muted)' }}>({steps.length})</span>
               </div>
               <button
                 onClick={() => { setShowStepForm(true); setEditingStepId(null); setStepForm({ name: '', service_id: services[0]?.id || '', method: 'GET', endpoint: '', body: '', expected_status: 200, extractionName: '', extractionPath: '' }); setExtractions([]); }}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 4,
                   padding: '4px 10px', fontSize: 13, fontWeight: 600, borderRadius: 6,
-                  background: 'rgba(96,165,250,0.14)', border: '1px solid rgba(96,165,250,0.30)', color: '#93c5fd', cursor: 'pointer',
+                  background: 'var(--fq-info-bg)', border: '1px solid var(--fq-focus)', color: 'var(--fq-link)', cursor: 'pointer',
                 }}
               >
                 <Plus size={11} /> Add Step
@@ -706,7 +706,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
             </div>
 
             {steps.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '16px 0', fontSize: 14, color: 'rgba(255,255,255,0.25)' }}>
+              <div style={{ textAlign: 'center', padding: '16px 0', fontSize: 14, color: 'var(--fq-muted)' }}>
                 No steps defined. Add a step to build your scenario.
               </div>
             )}
@@ -719,24 +719,24 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                   <div key={step.id} style={{
                     display: 'flex', alignItems: 'center', gap: 8,
                     padding: '8px 12px', borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'var(--fq-panel)', border: '1px solid var(--fq-line)',
                   }}>
-                    <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.30)', width: 18, flexShrink: 0 }}>{idx + 1}.</span>
+                    <span style={{ fontSize: 13, color: 'var(--fq-muted)', width: 18, flexShrink: 0 }}>{idx + 1}.</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
-                        <span style={{ fontSize: 14, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{step.name}</span>
+                        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--fq-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{step.name}</span>
                         {svc && <ServiceBadge label={svc.name} color={c} />}
                       </div>
-                      <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.35)' }}>
-                        <span style={{ color: methodColor[step.method] || '#fff' }}>{step.method}</span>
+                      <span style={{ fontSize: 13, color: 'var(--fq-muted)' }}>
+                        <span style={{ color: methodColor[step.method] || 'var(--fq-text)' }}>{step.method}</span>
                         {' '}{step.endpoint || '/'}
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
-                      <button onClick={() => handleEditStep(step)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'rgba(255,255,255,0.4)', display: 'flex' }}>
+                      <button onClick={() => handleEditStep(step)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'var(--fq-muted)', display: 'flex' }}>
                         <Edit2 size={12} />
                       </button>
-                      <button onClick={() => handleDeleteStep(step.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'rgba(255,255,255,0.4)', display: 'flex' }}>
+                      <button onClick={() => handleDeleteStep(step.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'var(--fq-muted)', display: 'flex' }}>
                         <Trash2 size={12} />
                       </button>
                     </div>
@@ -747,10 +747,10 @@ export default function IntegrationTestingApp({ user, onLogout }) {
 
             {/* Step Form */}
             {showStepForm && (
-              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--fq-line)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: 'rgba(255,255,255,0.7)' }}>{editingStepId ? 'Edit Step' : 'New Step'}</span>
-                  <button onClick={() => setShowStepForm(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', display: 'flex' }}>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--fq-soft)' }}>{editingStepId ? 'Edit Step' : 'New Step'}</span>
+                  <button onClick={() => setShowStepForm(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fq-muted)', display: 'flex' }}>
                     <X size={13} />
                   </button>
                 </div>
@@ -780,14 +780,14 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                   />
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <label style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)', whiteSpace: 'nowrap' }}>Expected status</label>
+                  <label style={{ fontSize: 13, color: 'var(--fq-muted)', whiteSpace: 'nowrap' }}>Expected status</label>
                   <input
                     type="number" style={{ ...inputStyle, width: 80 }} className="int-input"
                     value={stepForm.expected_status} onChange={e => setStepForm(p => ({ ...p, expected_status: e.target.value }))}
                   />
                 </div>
                 <textarea
-                  style={{ ...inputStyle, height: 72, fontFamily: 'monospace', fontSize: 13, resize: 'vertical' }}
+                  style={{ ...inputStyle, height: 72, fontFamily: 'var(--font-fq-mono)', fontSize: 13, resize: 'vertical' }}
                   className="int-input"
                   rows={3}
                   placeholder='Request body (JSON, optional). Use {{varName}} for variables.'
@@ -797,12 +797,12 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                 {/* Available vars hint */}
                 {availableVars.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>Available vars:</span>
+                    <span style={{ fontSize: 12, color: 'var(--fq-muted)' }}>Available vars:</span>
                     {availableVars.map(v => (
                       <span key={v} style={{
-                        fontSize: 12, fontFamily: 'monospace', padding: '1px 6px',
-                        background: 'rgba(253,230,138,0.10)', border: '1px solid rgba(253,230,138,0.20)',
-                        borderRadius: 4, color: '#fde68a',
+                        fontSize: 12, fontFamily: 'var(--font-fq-mono)', padding: '1px 6px',
+                        background: 'var(--fq-warn-bg)', border: '1px solid var(--fq-warn)',
+                        borderRadius: 4, color: 'var(--fq-warn)',
                       }}>{`{{${v}}}`}</span>
                     ))}
                   </div>
@@ -810,11 +810,11 @@ export default function IntegrationTestingApp({ user, onLogout }) {
 
                 {/* Extractions */}
                 <div>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: 6 }}>Variable Extractions (JSONPath)</span>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fq-soft)', display: 'block', marginBottom: 6 }}>Variable Extractions (JSONPath)</span>
                   {extractions.map((e, i) => (
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                      <span style={{ fontSize: 13, fontFamily: 'monospace', color: '#fde68a', flex: 1 }}>{e.name} ← {e.jsonpath}</span>
-                      <button onClick={() => setExtractions(prev => prev.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.35)', display: 'flex' }}>
+                      <span style={{ fontSize: 13, fontFamily: 'var(--font-fq-mono)', color: 'var(--fq-warn)', flex: 1 }}>{e.name} ← {e.jsonpath}</span>
+                      <button onClick={() => setExtractions(prev => prev.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fq-muted)', display: 'flex' }}>
                         <X size={11} />
                       </button>
                     </div>
@@ -834,8 +834,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                       onClick={addExtraction}
                       style={{
                         padding: '6px 10px', borderRadius: 6,
-                        background: 'rgba(253,230,138,0.12)', border: '1px solid rgba(253,230,138,0.25)',
-                        color: '#fde68a', fontSize: 15, fontWeight: 700, cursor: 'pointer',
+                        background: 'var(--fq-warn-bg)', border: '1px solid var(--fq-warn)',
+                        color: 'var(--fq-warn)', fontSize: 15, fontWeight: 700, cursor: 'pointer',
                       }}
                     >+</button>
                   </div>
@@ -845,8 +845,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                   onClick={handleSaveStep}
                   style={{
                     padding: '9px 0', borderRadius: 8, fontSize: 15, fontWeight: 700,
-                    background: 'linear-gradient(135deg,#1d4ed8,#1e40af)', border: 'none',
-                    color: '#fff', cursor: 'pointer',
+                    background: 'var(--fq-action)', border: 'none',
+                    color: 'var(--fq-on-action)', cursor: 'pointer',
                   }}
                 >
                   {editingStepId ? 'Update Step' : 'Add Step'}
@@ -859,15 +859,15 @@ export default function IntegrationTestingApp({ user, onLogout }) {
           <div style={card}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Save size={14} color="#34d399" />
-                <span style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>Scenario Management</span>
+                <Save size={14} color="var(--fq-pass)" />
+                <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--fq-text)' }}>Scenario Management</span>
               </div>
               {savedScenarios.length > 0 && (
                 <button
                   onClick={() => setShowScenariosPanel(true)}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 4,
-                    fontSize: 13, color: '#93c5fd', background: 'none', border: 'none', cursor: 'pointer',
+                    fontSize: 13, color: 'var(--fq-link)', background: 'none', border: 'none', cursor: 'pointer',
                   }}
                 >
                   <List size={12} /> View All ({savedScenarios.length})
@@ -886,8 +886,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                 style={{
                   display: 'flex', alignItems: 'center', gap: 5,
                   padding: '8px 12px', borderRadius: 8,
-                  background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.28)',
-                  color: '#6ee7b7', fontSize: 14, fontWeight: 600, cursor: 'pointer', flexShrink: 0,
+                  background: 'var(--fq-pass-bg)', border: '1px solid var(--fq-pass)',
+                  color: 'var(--fq-pass)', fontSize: 14, fontWeight: 600, cursor: 'pointer', flexShrink: 0,
                 }}
               >
                 <Save size={12} /> Save
@@ -897,10 +897,10 @@ export default function IntegrationTestingApp({ user, onLogout }) {
             {/* Save conflict resolution */}
             {saveConflict && (
               <div style={{
-                marginBottom: 12, padding: 12, borderRadius: 10,
-                background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.25)',
+                marginBottom: 12, padding: 12, borderRadius: 6,
+                background: 'var(--fq-warn-bg)', border: '1px solid var(--fq-warn)',
               }}>
-                <p style={{ fontSize: 14, color: '#fde68a', marginBottom: 10 }}>
+                <p style={{ fontSize: 14, color: 'var(--fq-warn)', marginBottom: 10 }}>
                   <span style={{ fontWeight: 700 }}>"{saveConflict.name}"</span> already exists. What do you want to do?
                 </p>
                 <div style={{ display: 'flex', gap: 8 }}>
@@ -908,8 +908,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                     onClick={() => handleSaveScenario(saveConflict.id)}
                     style={{
                       flex: 1, padding: '6px 0', borderRadius: 6, fontSize: 13, fontWeight: 700,
-                      background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.30)',
-                      color: '#fde68a', cursor: 'pointer',
+                      background: 'var(--fq-warn-bg)', border: '1px solid var(--fq-warn)',
+                      color: 'var(--fq-warn)', cursor: 'pointer',
                     }}
                   >
                     Update Existing
@@ -918,8 +918,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                     onClick={() => { setSaveConflict(null); setScenarioName(scenarioName + ' (copy)'); }}
                     style={{
                       flex: 1, padding: '6px 0', borderRadius: 6, fontSize: 13, fontWeight: 700,
-                      background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.10)',
-                      color: 'rgba(255,255,255,0.6)', cursor: 'pointer',
+                      background: 'var(--fq-raised)', border: '1px solid var(--fq-line-strong)',
+                      color: 'var(--fq-soft)', cursor: 'pointer',
                     }}
                   >
                     Save as New
@@ -928,8 +928,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                     onClick={() => setSaveConflict(null)}
                     style={{
                       padding: '6px 10px', borderRadius: 6, fontSize: 13,
-                      background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)',
-                      color: 'rgba(255,255,255,0.4)', cursor: 'pointer',
+                      background: 'var(--fq-raised)', border: '1px solid var(--fq-line)',
+                      color: 'var(--fq-muted)', cursor: 'pointer',
                     }}
                   >
                     Cancel
@@ -940,24 +940,24 @@ export default function IntegrationTestingApp({ user, onLogout }) {
 
             {savedScenarios.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Saved scenarios</span>
+                <span style={{ fontSize: 12, color: 'var(--fq-muted)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Saved scenarios</span>
                 {savedScenarios.map(s => (
                   <div key={s.id} className="int-row-hover" style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                     padding: '7px 10px', borderRadius: 8,
-                    background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)',
+                    background: 'var(--fq-panel)', border: '1px solid var(--fq-line)',
                   }}>
-                    <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.65)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
+                    <span style={{ fontSize: 14, color: 'var(--fq-soft)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 8, flexShrink: 0 }}>
                       <button
                         onClick={() => handleLoadScenario(s)}
                         style={{
                           padding: '3px 8px', borderRadius: 5, fontSize: 13,
-                          background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.28)',
-                          color: '#93c5fd', cursor: 'pointer',
+                          background: 'var(--fq-info-bg)', border: '1px solid var(--fq-focus)',
+                          color: 'var(--fq-link)', cursor: 'pointer',
                         }}
                       >Load</button>
-                      <button onClick={() => handleDeleteScenario(s.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.3)', padding: 2, display: 'flex' }}>
+                      <button onClick={() => handleDeleteScenario(s.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fq-muted)', padding: 2, display: 'flex' }}>
                         <Trash2 size={11} />
                       </button>
                     </div>
@@ -975,11 +975,11 @@ export default function IntegrationTestingApp({ user, onLogout }) {
               ...btnRose,
               opacity: (isRunning || services.length === 0 || steps.length === 0) ? 0.45 : 1,
               cursor: (isRunning || services.length === 0 || steps.length === 0) ? 'not-allowed' : 'pointer',
-              boxShadow: '0 4px 20px rgba(251,113,133,0.25)',
+              boxShadow: 'none',
             }}
           >
             {isRunning
-              ? <><div style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /> Running...</>
+              ? <><div style={{ width: 16, height: 16, border: '2px solid var(--fq-line-strong)', borderTopColor: 'var(--fq-line-strong)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /> Running...</>
               : <><Play size={16} /> Run Integration Tests</>
             }
           </button>
@@ -990,10 +990,10 @@ export default function IntegrationTestingApp({ user, onLogout }) {
           {/* Tab bar */}
           <div style={{
             display: 'flex', gap: 4, marginBottom: 16,
-            background: 'rgba(9,12,22,0.80)',
-            border: '1px solid rgba(255,255,255,0.07)',
-            borderRadius: 12, padding: 4,
-            backdropFilter: 'blur(20px)',
+            background: 'var(--fq-app)',
+            border: '1px solid var(--fq-line)',
+            borderRadius: 6, padding: 4,
+            backdropFilter: 'none',
           }}>
             {['results', 'logs'].map(tab => (
               <button
@@ -1002,13 +1002,13 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                 style={{
                   flex: 1, padding: '9px 0', borderRadius: 8,
                   fontSize: 15, fontWeight: 600,
-                  background: activeTab === tab ? 'linear-gradient(135deg,#be123c,#9f1239)' : 'transparent',
+                  background: activeTab === tab ? 'var(--fq-selected)' : 'transparent',
                   border: activeTab === tab ? 'none' : 'none',
-                  color: activeTab === tab ? '#fff' : 'rgba(255,255,255,0.45)',
+                  color: activeTab === tab ? 'var(--fq-text)' : 'var(--fq-muted)',
                   cursor: 'pointer',
                   transition: 'all 0.2s',
                   textTransform: 'capitalize',
-                  boxShadow: activeTab === tab ? '0 2px 10px rgba(251,113,133,0.25)' : 'none',
+                  boxShadow: activeTab === tab ? 'none' : 'none',
                 }}
               >
                 {tab === 'results' ? 'Results' : 'Logs'}
@@ -1020,8 +1020,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0,
                   padding: '0 14px', borderRadius: 8, fontSize: 13, fontWeight: 600,
-                  background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.10)',
-                  color: 'rgba(255,255,255,0.65)', cursor: 'pointer',
+                  background: 'var(--fq-raised)', border: '1px solid var(--fq-line-strong)',
+                  color: 'var(--fq-soft)', cursor: 'pointer',
                 }}
               >
                 <Github size={14} /> Save to GitHub
@@ -1038,8 +1038,8 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                   ...card,
                   textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 20px',
                 }}>
-                  <Link2 size={40} color="rgba(255,255,255,0.12)" style={{ margin: '0 auto 12px' }} />
-                  <div style={{ fontSize: 16, color: 'rgba(255,255,255,0.35)' }}>Configure your services and steps, then click Run.</div>
+                  <Link2 size={40} color="var(--fq-selected)" style={{ margin: '0 auto 12px' }} />
+                  <div style={{ fontSize: 16, color: 'var(--fq-muted)' }}>Configure your services and steps, then click Run.</div>
                 </div>
               )}
 
@@ -1050,7 +1050,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                   textAlign: 'center', padding: 'clamp(24px, 8vh, 80px) 20px',
                 }}>
                   <div style={{ width: 40, height: 40, border: `3px solid ${ROSE_DIM}`, borderTopColor: ROSE, borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 16px' }} />
-                  <div style={{ fontSize: 16, color: 'rgba(255,255,255,0.4)' }}>Executing integration scenario...</div>
+                  <div style={{ fontSize: 16, color: 'var(--fq-muted)' }}>Executing integration scenario...</div>
                 </div>
               )}
 
@@ -1059,33 +1059,33 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                   {/* Overall summary */}
                   <div style={card}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                      <span style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>Overall Summary</span>
+                      <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--fq-text)' }}>Overall Summary</span>
                       <span style={{
                         fontSize: 16, fontWeight: 800,
-                        color: results.summary.failed > 0 ? '#f87171' : '#34d399',
+                        color: results.summary.failed > 0 ? 'var(--fq-fail)' : 'var(--fq-pass)',
                       }}>
                         {results.summary.pass_rate}% pass rate
                       </span>
                     </div>
                     <div style={{ display: 'flex', gap: 24, marginBottom: 14 }}>
                       {[
-                        { val: results.summary.total,  label: 'Total',  color: '#fff'     },
-                        { val: results.summary.passed, label: 'Passed', color: '#34d399'  },
-                        { val: results.summary.failed, label: 'Failed', color: '#f87171'  },
+                        { val: results.summary.total,  label: 'Total',  color: 'var(--fq-text)'     },
+                        { val: results.summary.passed, label: 'Passed', color: 'var(--fq-pass)'  },
+                        { val: results.summary.failed, label: 'Failed', color: 'var(--fq-fail)'  },
                       ].map(({ val, label, color }) => (
                         <div key={label} style={{ textAlign: 'center' }}>
                           <div style={{ fontSize: 26, fontWeight: 800, color }}>{val}</div>
-                          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>{label}</div>
+                          <div style={{ fontSize: 13, color: 'var(--fq-muted)' }}>{label}</div>
                         </div>
                       ))}
                     </div>
                     {/* Progress bar */}
-                    <div style={{ height: 6, background: 'rgba(255,255,255,0.08)', borderRadius: 99, overflow: 'hidden' }}>
+                    <div style={{ height: 6, background: 'var(--fq-raised)', borderRadius: 99, overflow: 'hidden' }}>
                       <div style={{
                         height: '100%', borderRadius: 99,
                         background: results.summary.failed > 0
-                          ? 'linear-gradient(90deg,#f87171,#ef4444)'
-                          : 'linear-gradient(90deg,#34d399,#10b981)',
+                          ? 'var(--fq-fail-bg)'
+                          : 'var(--fq-action)', color: results.summary.failed > 0 ? 'var(--fq-muted)' : 'var(--fq-on-action)',
                         width: `${results.summary.pass_rate}%`,
                         transition: 'width 0.4s',
                       }} />
@@ -1100,7 +1100,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                         const rate = svcSum.total > 0 ? Math.round(svcSum.passed / svcSum.total * 100) : 0;
                         return (
                           <div key={svcId} style={{
-                            borderRadius: 12, padding: 14,
+                            borderRadius: 6, padding: 14,
                             background: c.bg, border: `1px solid ${c.border}`,
                           }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
@@ -1108,13 +1108,13 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                               <span style={{ fontSize: 14, fontWeight: 700, color: c.text }}>{svcSum.name}</span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginBottom: 8 }}>
-                              <span style={{ fontSize: 22, fontWeight: 800, color: '#fff' }}>{svcSum.passed}</span>
-                              <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.4)' }}>/ {svcSum.total} passed</span>
+                              <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--fq-text)' }}>{svcSum.passed}</span>
+                              <span style={{ fontSize: 14, color: 'var(--fq-muted)' }}>/ {svcSum.total} passed</span>
                             </div>
-                            <div style={{ height: 4, background: 'rgba(255,255,255,0.10)', borderRadius: 99, overflow: 'hidden' }}>
+                            <div style={{ height: 4, background: 'var(--fq-selected)', borderRadius: 99, overflow: 'hidden' }}>
                               <div style={{
                                 height: '100%', borderRadius: 99,
-                                background: rate === 100 ? '#34d399' : rate >= 50 ? '#fbbf24' : '#f87171',
+                                background: rate === 100 ? 'var(--fq-pass)' : rate >= 50 ? 'var(--fq-warn)' : 'var(--fq-fail)',
                                 width: `${rate}%`,
                               }} />
                             </div>
@@ -1132,70 +1132,70 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                       const hasExtracted = r.extracted_vars && Object.keys(r.extracted_vars).length > 0;
                       return (
                         <div key={r.step_id || idx} style={{
-                          background: 'rgba(9,12,22,0.80)',
-                          border: '1px solid rgba(255,255,255,0.07)',
-                          borderRadius: 12, overflow: 'hidden',
-                          backdropFilter: 'blur(20px)',
+                          background: 'var(--fq-app)',
+                          border: '1px solid var(--fq-line)',
+                          borderRadius: 6, overflow: 'hidden',
+                          backdropFilter: 'none',
                         }}>
                           <div
                             style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', cursor: 'pointer' }}
                             className="int-row-hover"
                             onClick={() => setExpandedResults(prev => ({ ...prev, [r.step_id]: !prev[r.step_id] }))}
                           >
-                            <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.30)', width: 18, flexShrink: 0 }}>{idx + 1}</span>
+                            <span style={{ fontSize: 13, color: 'var(--fq-muted)', width: 18, flexShrink: 0 }}>{idx + 1}</span>
                             {r.status === 'PASS'
-                              ? <CheckCircle size={15} color="#34d399" style={{ flexShrink: 0 }} />
-                              : <XCircle size={15} color="#f87171" style={{ flexShrink: 0 }} />
+                              ? <CheckCircle size={15} color="var(--fq-pass)" style={{ flexShrink: 0 }} />
+                              : <XCircle size={15} color="var(--fq-fail)" style={{ flexShrink: 0 }} />
                             }
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginBottom: 2 }}>
-                                <span style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>{r.step_name}</span>
+                                <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--fq-text)' }}>{r.step_name}</span>
                                 <ServiceBadge label={r.service_name} color={c} />
                                 {hasExtracted && (
                                   <span style={{
                                     fontSize: 12, padding: '1px 6px', borderRadius: 4,
-                                    background: 'rgba(253,230,138,0.10)', border: '1px solid rgba(253,230,138,0.20)',
-                                    color: '#fde68a', display: 'inline-flex', alignItems: 'center', gap: 3,
+                                    background: 'var(--fq-warn-bg)', border: '1px solid var(--fq-warn)',
+                                    color: 'var(--fq-warn)', display: 'inline-flex', alignItems: 'center', gap: 3,
                                   }}>
                                     <Variable size={9} /> {Object.keys(r.extracted_vars).length} var{Object.keys(r.extracted_vars).length > 1 ? 's' : ''}
                                   </span>
                                 )}
                               </div>
-                              <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.38)' }}>{r.details}</span>
+                              <span style={{ fontSize: 13, color: 'var(--fq-muted)' }}>{r.details}</span>
                             </div>
                             <span style={{
                               fontSize: 13, fontWeight: 800,
                               padding: '3px 8px', borderRadius: 6, flexShrink: 0,
-                              background: r.status === 'PASS' ? 'rgba(52,211,153,0.12)' : 'rgba(248,113,113,0.12)',
-                              color: r.status === 'PASS' ? '#34d399' : '#f87171',
+                              background: r.status === 'PASS' ? 'var(--fq-pass-bg)' : 'var(--fq-fail-bg)',
+                              color: r.status === 'PASS' ? 'var(--fq-pass)' : 'var(--fq-fail)',
                             }}>
                               {r.status}
                             </span>
                             {(hasExtracted || r.ai_analysis) && (
                               isExpanded
-                                ? <ChevronUp size={13} color="rgba(255,255,255,0.4)" style={{ flexShrink: 0 }} />
-                                : <ChevronDown size={13} color="rgba(255,255,255,0.4)" style={{ flexShrink: 0 }} />
+                                ? <ChevronUp size={13} color="var(--fq-muted)" style={{ flexShrink: 0 }} />
+                                : <ChevronDown size={13} color="var(--fq-muted)" style={{ flexShrink: 0 }} />
                             )}
                           </div>
 
                           {isExpanded && (
                             <div style={{
                               padding: '12px 16px 14px',
-                              borderTop: '1px solid rgba(255,255,255,0.05)',
+                              borderTop: '1px solid var(--fq-line)',
                               display: 'flex', flexDirection: 'column', gap: 12,
                             }}>
                               {hasExtracted && (
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8 }}>
-                                    <Variable size={11} color="#fde68a" />
-                                    <span style={{ fontSize: 13, fontWeight: 700, color: '#fde68a' }}>Extracted Variables</span>
+                                    <Variable size={11} color="var(--fq-warn)" />
+                                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--fq-warn)' }}>Extracted Variables</span>
                                   </div>
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                                     {Object.entries(r.extracted_vars).map(([k, v]) => (
-                                      <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'monospace', fontSize: 14 }}>
-                                        <span style={{ color: '#fde68a' }}>{k}</span>
-                                        <span style={{ color: 'rgba(255,255,255,0.35)' }}>=</span>
-                                        <span style={{ color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(v)}</span>
+                                      <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-fq-mono)', fontSize: 14 }}>
+                                        <span style={{ color: 'var(--fq-warn)' }}>{k}</span>
+                                        <span style={{ color: 'var(--fq-muted)' }}>=</span>
+                                        <span style={{ color: 'var(--fq-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(v)}</span>
                                       </div>
                                     ))}
                                   </div>
@@ -1204,12 +1204,12 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                               {r.ai_analysis && (
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8 }}>
-                                    <AlertCircle size={11} color="#fb923c" />
-                                    <span style={{ fontSize: 13, fontWeight: 700, color: '#fb923c' }}>AI Analysis</span>
+                                    <AlertCircle size={11} color="var(--fq-warn)" />
+                                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--fq-warn)' }}>AI Analysis</span>
                                   </div>
                                   <p style={{
-                                    fontSize: 14, color: 'rgba(255,255,255,0.65)', lineHeight: 1.6, margin: 0,
-                                    background: 'rgba(249,115,22,0.05)', border: '1px solid rgba(249,115,22,0.15)',
+                                    fontSize: 14, color: 'var(--fq-soft)', lineHeight: 1.6, margin: 0,
+                                    background: 'var(--fq-warn-bg)', border: '1px solid var(--fq-warn)',
                                     borderRadius: 8, padding: '10px 12px',
                                   }}>{r.ai_analysis}</p>
                                 </div>
@@ -1228,28 +1228,28 @@ export default function IntegrationTestingApp({ user, onLogout }) {
           {/* ── Logs Tab */}
           {activeTab === 'logs' && (
             <div style={{
-              background: 'rgba(4,6,14,0.90)',
-              border: '1px solid rgba(255,255,255,0.07)',
-              borderRadius: 14,
-              backdropFilter: 'blur(20px)',
+              background: 'var(--fq-app)',
+              border: '1px solid var(--fq-line)',
+              borderRadius: 6,
+              backdropFilter: 'none',
               overflow: 'hidden',
             }}>
               {/* Terminal header */}
               <div style={{
                 display: 'flex', alignItems: 'center', gap: 6,
                 padding: '10px 16px',
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
-                background: 'rgba(255,255,255,0.02)',
+                borderBottom: '1px solid var(--fq-line)',
+                background: 'var(--fq-panel)',
               }}>
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#ff5f57' }} />
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#febc2e' }} />
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#28c840' }} />
-                <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.3)', marginLeft: 8, fontFamily: 'monospace' }}>integration-runner.log</span>
+                <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--fq-fail)' }} />
+                <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--fq-warn)' }} />
+                <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--fq-pass)' }} />
+                <span style={{ fontSize: 13, color: 'var(--fq-muted)', marginLeft: 8, fontFamily: 'var(--font-fq-mono)' }}>integration-runner.log</span>
               </div>
 
-              <div style={{ padding: 16, fontFamily: 'monospace', fontSize: 13, minHeight: 400, maxHeight: '70vh', overflowY: 'auto' }}>
+              <div style={{ padding: 16, fontFamily: 'var(--font-fq-mono)', fontSize: 13, minHeight: 400, maxHeight: '70vh', overflowY: 'auto' }}>
                 {logs.length === 0 && (
-                  <div style={{ textAlign: 'center', padding: '40px 0', color: 'rgba(255,255,255,0.25)' }}>
+                  <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--fq-muted)' }}>
                     Logs will appear here when you run a scenario.
                   </div>
                 )}
@@ -1258,7 +1258,7 @@ export default function IntegrationTestingApp({ user, onLogout }) {
                   const svcName = svcColor ? services.find(s => s.id === log.serviceId)?.name : null;
                   return (
                     <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '2px 0' }}>
-                      <span style={{ color: 'rgba(255,255,255,0.25)', flexShrink: 0 }}>{log.ts}</span>
+                      <span style={{ color: 'var(--fq-muted)', flexShrink: 0 }}>{log.ts}</span>
                       {svcColor && svcName && (
                         <span style={{
                           fontSize: 12, padding: '0px 5px', borderRadius: 3, flexShrink: 0,

@@ -24,7 +24,7 @@ import { useInShell } from "../shell/ShellContext";
 
 // Keep in sync with the hub (TestingTypesLanding) root background.
 export const MODULE_BACKGROUND =
-  "bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900";
+  "bg-fq-app font-fq text-fq-text";
 
 export default function ModuleLayout({
   title,

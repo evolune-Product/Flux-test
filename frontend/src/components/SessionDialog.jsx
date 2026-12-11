@@ -33,18 +33,18 @@ export default function SessionDialog({
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="session-dialog-title"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-fq-app p-4"
     >
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
-        <p className="mb-2 font-mono text-xs uppercase tracking-wider text-blue-400">
+      <div className="w-full max-w-md rounded-md border border-fq-line bg-fq-panel p-4 shadow-2xl">
+        <p className="mb-2 font-mono text-xs uppercase tracking-wider text-fq-link">
           One session per account
         </p>
-        <h2 id="session-dialog-title" className="text-lg font-semibold text-white">
+        <h2 id="session-dialog-title" className="text-[13px] font-semibold text-fq-text">
           {title}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-400">{message}</p>
+        <p className="mt-2 text-[13px] leading-relaxed text-fq-muted">{message}</p>
         {error && (
-          <p className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <p className="mt-3 rounded border border-fq-fail-line bg-fq-fail-bg px-3 py-2 text-[13px] text-fq-fail">
             {error}
           </p>
         )}
@@ -54,7 +54,7 @@ export default function SessionDialog({
               type="button"
               onClick={onSecondary}
               disabled={busy}
-              className="rounded-lg border border-white/10 px-4 py-2 text-sm font-medium text-slate-300 transition-colors duration-200 hover:border-white/25 hover:text-white disabled:opacity-50"
+              className="rounded border border-fq-line px-4 py-2 text-[13px] font-medium text-fq-soft transition-colors duration-200 hover:border-fq-line-strong hover:text-fq-text disabled:opacity-50"
             >
               {secondaryLabel}
             </button>
@@ -64,7 +64,7 @@ export default function SessionDialog({
             onClick={onPrimary}
             disabled={busy}
             autoFocus
-            className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 hover:bg-blue-400 disabled:opacity-50"
+            className="rounded bg-fq-action px-4 py-2 text-[13px] font-semibold text-fq-on-action transition-colors duration-200 hover:bg-fq-action-hover disabled:opacity-50"
           >
             {busy ? "Please wait…" : primaryLabel}
           </button>

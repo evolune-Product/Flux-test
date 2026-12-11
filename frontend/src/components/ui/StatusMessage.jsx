@@ -16,13 +16,13 @@ export function StatusMessage({ loading, message, className = "" }) {
 
   return (
     <div
-      className={`flex items-center gap-3 p-4 bg-slate-800/60 border border-slate-700 rounded-xl ${className}`}
+      className={`flex items-center gap-3 p-4 bg-fq-raised border border-fq-line rounded ${className}`}
     >
       {loading && (
-        <Loader size={16} className="text-violet-400 animate-spin flex-shrink-0" />
+        <Loader size={16} className="text-fq-soft animate-spin flex-shrink-0" />
       )}
       {message && (
-        <span className="text-sm text-slate-300">{message}</span>
+        <span className="text-[13px] text-fq-soft">{message}</span>
       )}
     </div>
   );

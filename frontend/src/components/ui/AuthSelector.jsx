@@ -18,11 +18,11 @@ export function AuthSelector({ value, onChange, className = "" }) {
   return (
     <div className={`space-y-3 ${className}`}>
       <div>
-        <label className="block text-xs text-slate-400 mb-1">Auth Type</label>
+        <label className="block text-xs text-fq-muted mb-1">Auth Type</label>
         <select
           value={cfg.type}
           onChange={(e) => set({ type: e.target.value })}
-          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-violet-500"
+          className="w-full bg-fq-raised border border-fq-line rounded px-3 py-2 text-fq-text text-[13px] focus:outline-none focus:border-fq-line"
         >
           <option value="none">No Auth</option>
           <option value="bearer">Bearer Token</option>
@@ -33,13 +33,13 @@ export function AuthSelector({ value, onChange, className = "" }) {
 
       {cfg.type === "bearer" && (
         <div>
-          <label className="block text-xs text-slate-400 mb-1">Token</label>
+          <label className="block text-xs text-fq-muted mb-1">Token</label>
           <input
             type="text"
             value={cfg.token || ""}
             onChange={(e) => set({ token: e.target.value })}
             placeholder="Bearer token"
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-violet-500"
+            className="w-full bg-fq-raised border border-fq-line rounded px-3 py-2 text-fq-text text-[13px] focus:outline-none focus:border-fq-line"
           />
         </div>
       )}
@@ -47,23 +47,23 @@ export function AuthSelector({ value, onChange, className = "" }) {
       {cfg.type === "basic" && (
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Username</label>
+            <label className="block text-xs text-fq-muted mb-1">Username</label>
             <input
               type="text"
               value={cfg.username || ""}
               onChange={(e) => set({ username: e.target.value })}
               placeholder="Username"
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-violet-500"
+              className="w-full bg-fq-raised border border-fq-line rounded px-3 py-2 text-fq-text text-[13px] focus:outline-none focus:border-fq-line"
             />
           </div>
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Password</label>
+            <label className="block text-xs text-fq-muted mb-1">Password</label>
             <input
               type="password"
               value={cfg.password || ""}
               onChange={(e) => set({ password: e.target.value })}
               placeholder="Password"
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-violet-500"
+              className="w-full bg-fq-raised border border-fq-line rounded px-3 py-2 text-fq-text text-[13px] focus:outline-none focus:border-fq-line"
             />
           </div>
         </div>
@@ -73,32 +73,32 @@ export function AuthSelector({ value, onChange, className = "" }) {
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Key</label>
+              <label className="block text-xs text-fq-muted mb-1">Key</label>
               <input
                 type="text"
                 value={cfg.key || ""}
                 onChange={(e) => set({ key: e.target.value })}
                 placeholder="Key name"
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-violet-500"
+                className="w-full bg-fq-raised border border-fq-line rounded px-3 py-2 text-fq-text text-[13px] focus:outline-none focus:border-fq-line"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Value</label>
+              <label className="block text-xs text-fq-muted mb-1">Value</label>
               <input
                 type="text"
                 value={cfg.value || ""}
                 onChange={(e) => set({ value: e.target.value })}
                 placeholder="Key value"
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-violet-500"
+                className="w-full bg-fq-raised border border-fq-line rounded px-3 py-2 text-fq-text text-[13px] focus:outline-none focus:border-fq-line"
               />
             </div>
           </div>
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Add To</label>
+            <label className="block text-xs text-fq-muted mb-1">Add To</label>
             <select
               value={cfg.add_to || "header"}
               onChange={(e) => set({ add_to: e.target.value })}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-violet-500"
+              className="w-full bg-fq-raised border border-fq-line rounded px-3 py-2 text-fq-text text-[13px] focus:outline-none focus:border-fq-line"
             >
               <option value="header">Header</option>
               <option value="query">Query Param</option>

@@ -34,21 +34,21 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-fq-scrim p-4"
       onClick={onClose}
     >
       <div
-        className={`bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full ${maxWidth} max-h-[90vh] overflow-y-auto ${className}`}
+        className={`bg-fq-panel border border-fq-line rounded-md shadow-2xl w-full ${maxWidth} max-h-[90vh] overflow-y-auto ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
         {(title || onClose) && (
-          <div className="flex items-center justify-between p-4 border-b border-slate-700">
+          <div className="flex items-center justify-between p-4 border-b border-fq-line">
             {title && (
-              <h3 className="text-base font-semibold text-white">{title}</h3>
+              <h3 className="text-[13px] font-semibold text-fq-text">{title}</h3>
             )}
             <button
               onClick={onClose}
-              className="ml-auto text-slate-400 hover:text-white transition-colors"
+              className="ml-auto text-fq-muted hover:text-fq-text transition-colors"
             >
               <X size={18} />
             </button>

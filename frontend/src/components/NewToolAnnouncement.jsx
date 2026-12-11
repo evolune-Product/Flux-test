@@ -77,7 +77,7 @@ export default function NewToolAnnouncement({
         type="button"
         onClick={open}
         aria-label={`${title} — ${ctaLabel}`}
-        className="group block w-full rounded-2xl border border-white/10 bg-slate-900/60 text-left transition-colors duration-200 hover:border-blue-400/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70"
+        className="group block w-full rounded-2xl border border-white/10 bg-slate-900 text-left transition-colors duration-200 hover:border-blue-400/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70"
       >
         <div className="flex flex-col items-start gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="min-w-0">

@@ -227,62 +227,62 @@ function GitHubIntegration({ testResults, apiUrl, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white text-gray-900 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
-        <div className="bg-gradient-to-r from-gray-900 to-gray-700 text-white p-6 flex items-center justify-between">
+    <div className="fixed inset-0 bg-fq-scrim flex items-center justify-center z-50 p-4">
+      <div className="bg-fq-panel text-fq-text rounded-md shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+        <div className="bg-fq-app text-fq-text p-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
+            <div className="w-12 h-12 bg-fq-selected rounded-full flex items-center justify-center">
               <Github size={24} />
             </div>
             <div>
-              <h2 className="text-2xl font-bold">GitHub Integration</h2>
-              <p className="text-sm text-gray-300">Save test results to your GitHub repository</p>
+              <h2 className="text-[13px] font-semibold">GitHub Integration</h2>
+              <p className="text-[13px] text-fq-soft">Save test results to your GitHub repository</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/20 transition-all"
+            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-fq-selected transition-all"
           >
             <X size={24} />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+        <div className="p-4 overflow-y-auto max-h-[calc(90vh-120px)]">
           {message.text && (
-            <div className={`mb-6 p-4 rounded-lg flex items-start gap-3 ${
+            <div className={`mb-6 p-4 rounded flex items-start gap-3 ${
               message.type === 'success'
-                ? 'bg-green-50 border border-green-200'
-                : 'bg-red-50 border border-red-200'
+                ? 'bg-fq-pass border border-fq-pass'
+                : 'bg-fq-fail border border-fq-fail-line'
             }`}>
               {message.type === 'success' ? (
-                <CheckCircle className="text-green-500 flex-shrink-0 mt-0.5" size={20} />
+                <CheckCircle className="text-fq-pass flex-shrink-0 mt-0.5" size={20} />
               ) : (
-                <AlertCircle className="text-red-500 flex-shrink-0 mt-0.5" size={20} />
+                <AlertCircle className="text-fq-fail flex-shrink-0 mt-0.5" size={20} />
               )}
-              <p className={`text-sm ${
-                message.type === 'success' ? 'text-green-700' : 'text-red-700'
+              <p className={`text-[13px] ${
+                message.type === 'success' ? 'text-fq-pass' : 'text-fq-fail'
               }`}>
                 {message.text}
               </p>
             </div>
           )}
 
-          <div className={`mb-6 p-6 rounded-lg border-2 ${
+          <div className={`mb-6 p-4 rounded border-2 ${
             connected 
-              ? 'bg-green-50 border-green-200' 
-              : 'bg-gray-50 border-gray-200'
+              ? 'bg-fq-pass border-fq-pass' 
+              : 'bg-fq-raised border-fq-line'
           }`}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
-                <Github size={32} className={connected ? 'text-green-600' : 'text-gray-400'} />
+                <Github size={32} className={connected ? 'text-fq-pass' : 'text-fq-muted'} />
                 <div>
-                  <h3 className="font-bold text-lg">GitHub Status</h3>
+                  <h3 className="font-semibold text-[13px]">GitHub Status</h3>
                   {connected ? (
-                    <p className="text-sm text-green-700">
+                    <p className="text-[13px] text-fq-pass">
                       Connected as <strong>@{githubUsername}</strong>
                     </p>
                   ) : (
-                    <p className="text-sm text-gray-600">Not connected</p>
+                    <p className="text-[13px] text-fq-muted">Not connected</p>
                   )}
                 </div>
               </div>
@@ -291,14 +291,14 @@ function GitHubIntegration({ testResults, apiUrl, onClose }) {
                 <button
                   onClick={handleDisconnect}
                   disabled={loading}
-                  className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-all disabled:opacity-50"
+                  className="px-4 py-2 bg-fq-fail text-fq-app rounded hover:bg-fq-fail transition-all disabled:opacity-50"
                 >
                   Disconnect
                 </button>
               ) : (
                 <button
                   onClick={handleConnectGitHub}
-                  className="px-6 py-3 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-all flex items-center gap-2 font-semibold"
+                  className="px-4 py-3 bg-fq-panel text-fq-text rounded hover:bg-fq-raised transition-all flex items-center gap-2 font-semibold"
                 >
                   <Github size={20} />
                   Connect GitHub
@@ -307,8 +307,8 @@ function GitHubIntegration({ testResults, apiUrl, onClose }) {
             </div>
 
             {!connected && (
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-4">
-                <p className="text-sm text-blue-800">
+              <div className="bg-fq-action border border-fq-focus rounded p-4 mt-4">
+                <p className="text-[13px] text-fq-link">
                   <strong>Why connect GitHub?</strong> Save your test results directly to a GitHub repository for version control, sharing, and historical tracking.
                 </p>
               </div>
@@ -316,74 +316,74 @@ function GitHubIntegration({ testResults, apiUrl, onClose }) {
           </div>
 
           {connected && testResults && (
-            <div className="bg-gradient-to-br from-blue-50 to-purple-50 border-2 border-blue-200 rounded-lg p-6 mb-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+            <div className="bg-fq-app border-2 border-fq-focus rounded p-4 mb-6">
+              <h3 className="text-[15px] font-semibold mb-4 flex items-center gap-2">
                 <FolderGit2 size={24} />
                 Save Current Test Results
               </h3>
               
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium mb-2">Test Suite Name *</label>
+                  <label className="block text-[13px] font-medium mb-2">Test Suite Name *</label>
                   <input
                     type="text"
                     value={saveData.suite_name}
                     onChange={(e) => setSaveData({...saveData, suite_name: e.target.value})}
                     placeholder="e.g., UserAPI_Tests"
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    className="w-full px-4 py-3 border-2 border-fq-line rounded focus:border-transparent outline-none"
                   />
-                  <p className="text-xs text-gray-600 mt-1">This will be used in the filename</p>
+                  <p className="text-xs text-fq-muted mt-1">This will be used in the filename</p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2">Repository Name *</label>
+                  <label className="block text-[13px] font-medium mb-2">Repository Name *</label>
                   <input
                     type="text"
                     value={saveData.repo_name}
                     onChange={(e) => setSaveData({...saveData, repo_name: e.target.value})}
                     placeholder="e.g., api-test-results"
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    className="w-full px-4 py-3 border-2 border-fq-line rounded focus:border-transparent outline-none"
                   />
-                  <p className="text-xs text-gray-600 mt-1">Repository will be created if it doesn't exist (private by default)</p>
+                  <p className="text-xs text-fq-muted mt-1">Repository will be created if it doesn't exist (private by default)</p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2">Folder Path</label>
+                  <label className="block text-[13px] font-medium mb-2">Folder Path</label>
                   <input
                     type="text"
                     value={saveData.file_path}
                     onChange={(e) => setSaveData({...saveData, file_path: e.target.value})}
                     placeholder="test-results"
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    className="w-full px-4 py-3 border-2 border-fq-line rounded focus:border-transparent outline-none"
                   />
-                  <p className="text-xs text-gray-600 mt-1">Folder where results will be saved</p>
+                  <p className="text-xs text-fq-muted mt-1">Folder where results will be saved</p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2">Commit Message (Optional)</label>
+                  <label className="block text-[13px] font-medium mb-2">Commit Message (Optional)</label>
                   <input
                     type="text"
                     value={saveData.commit_message}
                     onChange={(e) => setSaveData({...saveData, commit_message: e.target.value})}
                     placeholder="Add test results for UserAPI"
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    className="w-full px-4 py-3 border-2 border-fq-line rounded focus:border-transparent outline-none"
                   />
                 </div>
 
-                <div className="bg-white border-2 border-gray-200 rounded-lg p-4">
-                  <h4 className="font-semibold text-sm mb-2">Test Results Summary:</h4>
-                  <div className="grid grid-cols-3 gap-4 text-sm">
+                <div className="bg-fq-panel border-2 border-fq-line rounded p-4">
+                  <h4 className="font-semibold text-[13px] mb-2">Test Results Summary:</h4>
+                  <div className="grid grid-cols-3 gap-4 text-[13px]">
                     <div>
-                      <span className="text-gray-600">Total Tests:</span>
-                      <div className="font-bold text-lg">{testResults.summary?.total || 0}</div>
+                      <span className="text-fq-muted">Total Tests:</span>
+                      <div className="font-semibold text-[13px]">{testResults.summary?.total || 0}</div>
                     </div>
                     <div>
-                      <span className="text-gray-600">Passed:</span>
-                      <div className="font-bold text-lg text-green-600">{testResults.summary?.passed || 0}</div>
+                      <span className="text-fq-muted">Passed:</span>
+                      <div className="font-semibold text-[13px] text-fq-pass">{testResults.summary?.passed || 0}</div>
                     </div>
                     <div>
-                      <span className="text-gray-600">Failed:</span>
-                      <div className="font-bold text-lg text-red-600">{testResults.summary?.failed || 0}</div>
+                      <span className="text-fq-muted">Failed:</span>
+                      <div className="font-semibold text-[13px] text-fq-fail">{testResults.summary?.failed || 0}</div>
                     </div>
                   </div>
                 </div>
@@ -391,7 +391,7 @@ function GitHubIntegration({ testResults, apiUrl, onClose }) {
                 <button
                   onClick={handleSaveToGitHub}
                   disabled={loading || !saveData.suite_name.trim() || !saveData.repo_name.trim()}
-                  className="w-full py-3 bg-gradient-to-r from-gray-900 to-gray-700 text-white rounded-lg font-semibold hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full py-3 bg-fq-app text-fq-text rounded font-semibold hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {loading ? (
                     <>
@@ -411,21 +411,21 @@ function GitHubIntegration({ testResults, apiUrl, onClose }) {
 
           {connected && savedResults.length > 0 && (
             <div>
-              <h3 className="text-xl font-bold mb-4">Saved Results History ({savedResults.length})</h3>
+              <h3 className="text-[15px] font-semibold mb-4">Saved Results History ({savedResults.length})</h3>
               <div className="space-y-3 max-h-64 overflow-y-auto">
                 {savedResults.map((result) => (
                   <div
                     key={result.result_id}
-                    className="bg-white border-2 border-gray-200 rounded-lg p-4 hover:shadow-md transition-all"
+                    className="bg-fq-panel border-2 border-fq-line rounded p-4 hover:shadow-md transition-all"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1">
-                        <h4 className="font-bold">{result.suite_name}</h4>
-                        <p className="text-xs text-gray-500 mt-1">
+                        <h4 className="font-semibold">{result.suite_name}</h4>
+                        <p className="text-xs text-fq-muted mt-1">
                           {new Date(result.created_at).toLocaleString()}
                         </p>
                         {result.commit_sha && (
-                          <p className="text-xs text-gray-400 mt-1">
+                          <p className="text-xs text-fq-muted mt-1">
                             Commit: {result.commit_sha.substring(0, 7)}
                           </p>
                         )}
@@ -434,7 +434,7 @@ function GitHubIntegration({ testResults, apiUrl, onClose }) {
                         href={result.github_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-all flex items-center gap-2 text-sm"
+                        className="px-4 py-2 bg-fq-panel text-fq-text rounded hover:bg-fq-raised transition-all flex items-center gap-2 text-[13px]"
                       >
                         <ExternalLink size={16} />
                         View on GitHub

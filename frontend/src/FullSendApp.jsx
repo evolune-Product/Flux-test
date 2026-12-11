@@ -26,40 +26,40 @@ const PHASES = [
     key: "smoke",
     icon: CheckCircle2,
     label: "Smoke",
-    color: "#10b981",
-    glow: "#10b98140",
+    color: "var(--fq-pass)",
+    glow: "var(--fq-pass-bg)",
     desc: "All routes responding",
   },
   {
     key: "functional",
     icon: FlaskConical,
     label: "Functional",
-    color: "#6366f1",
-    glow: "#6366f140",
+    color: "var(--fq-link)",
+    glow: "var(--fq-info-bg)",
     desc: "AI test cases",
   },
   {
     key: "visual",
     icon: Camera,
     label: "Visual",
-    color: "#f59e0b",
-    glow: "#f59e0b40",
+    color: "var(--fq-warn)",
+    glow: "var(--fq-warn-bg)",
     desc: "Full-page screenshots",
   },
   {
     key: "security",
     icon: ShieldCheck,
     label: "Security",
-    color: "#ef4444",
-    glow: "#ef444440",
+    color: "var(--fq-fail)",
+    glow: "var(--fq-fail-bg)",
     desc: "Headers & fuzz probes",
   },
   {
     key: "performance",
     icon: Activity,
     label: "Performance",
-    color: "#06b6d4",
-    glow: "#06b6d440",
+    color: "var(--fq-link)",
+    glow: "var(--fq-info-bg)",
     desc: "Response time baseline",
   },
 ];
@@ -70,8 +70,8 @@ const ALL_CARDS = [
     key: "ai",
     icon: Sparkles,
     label: "AI Report",
-    color: "#a855f7",
-    glow: "#a855f740",
+    color: "var(--fq-shield)",
+    glow: "var(--fq-info-bg)",
     desc: "AI synthesis",
   },
 ];
@@ -95,28 +95,28 @@ function PhaseStatusRow({ statuses, done }) {
         return (
           <div
             key={phase.key}
-            className="relative flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border transition-all duration-500"
+            className="relative flex items-center gap-2.5 px-3.5 py-2.5 rounded-md border transition-all duration-500"
             style={{
               borderColor: isDone
-                ? `${phase.color}35`
+                ? `color-mix(in srgb, ${phase.color} 21%, transparent)`
                 : isActive
-                  ? `${phase.color}55`
-                  : "rgba(255,255,255,0.06)",
+                  ? `color-mix(in srgb, ${phase.color} 33%, transparent)`
+                  : "var(--fq-line)",
               background: isDone
-                ? `${phase.color}08`
+                ? `color-mix(in srgb, ${phase.color} 4%, transparent)`
                 : isActive
-                  ? `${phase.color}12`
-                  : "rgba(255,255,255,0.02)",
+                  ? `color-mix(in srgb, ${phase.color} 7%, transparent)`
+                  : "var(--fq-panel)",
               boxShadow: isActive
-                ? `0 0 20px ${phase.glow}, 0 4px 16px rgba(0,0,0,0.2)`
+                ? 'none'
                 : isDone
-                  ? `0 0 10px ${phase.glow}`
+                  ? 'none'
                   : "none",
             }}
           >
             {isActive && (
               <div
-                className="absolute inset-0 rounded-2xl opacity-15 blur-md"
+                className="absolute inset-0 rounded-md opacity-15 blur-md"
                 style={{
                   background: phase.color,
                   animation: "glowPulse 1.5s ease-in-out infinite",
@@ -124,12 +124,12 @@ function PhaseStatusRow({ statuses, done }) {
               />
             )}
             <div
-              className="relative w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0"
+              className="relative w-6 h-6 rounded flex items-center justify-center flex-shrink-0"
               style={{
                 background:
                   isDone || isActive
-                    ? `${phase.color}20`
-                    : "rgba(255,255,255,0.04)",
+                    ? `color-mix(in srgb, ${phase.color} 13%, transparent)`
+                    : "var(--fq-raised)",
               }}
             >
               {isDone ? (
@@ -149,14 +149,14 @@ function PhaseStatusRow({ statuses, done }) {
                   }}
                 />
               ) : (
-                <Icon size={13} style={{ color: "rgba(255,255,255,0.2)" }} />
+                <Icon size={13} className="text-fq-text" />
               )}
             </div>
             <span
               className="text-[11px] font-semibold"
               style={{
                 color:
-                  isDone || isActive ? phase.color : "rgba(255,255,255,0.22)",
+                  isDone || isActive ? phase.color : "var(--fq-disabled)",
               }}
             >
               {phase.label}
@@ -177,21 +177,21 @@ function ScanVisual({ progress, phase }) {
         <div
           className="absolute inset-0 rounded-full"
           style={{
-            border: "1px solid rgba(139,92,246,0.12)",
+            border: "1px solid var(--fq-line-strong)",
             animation: "spinSlow 22s linear infinite",
           }}
         />
         <div
           className="absolute inset-4 rounded-full"
           style={{
-            border: "1px solid rgba(236,72,153,0.1)",
+            border: "1px solid var(--fq-line-strong)",
             animation: "spinSlow 16s linear infinite reverse",
           }}
         />
         <div
           className="absolute inset-8 rounded-full"
           style={{
-            border: "1px solid rgba(6,182,212,0.09)",
+            border: "1px solid var(--fq-focus)",
             animation: "spinSlow 11s linear infinite",
           }}
         />
@@ -200,19 +200,19 @@ function ScanVisual({ progress, phase }) {
         <div
           className="absolute inset-0 rounded-full border-2 border-transparent"
           style={{
-            borderTopColor: "#8b5cf6",
-            borderRightColor: "#ec4899",
+            borderTopColor: "var(--fq-line-strong)",
+            borderRightColor: "var(--fq-shield)",
             animation: "spin 1s linear infinite",
-            filter: "drop-shadow(0 0 8px #8b5cf6)",
+            filter: "none",
           }}
         />
         <div
           className="absolute inset-5 rounded-full border-2 border-transparent"
           style={{
-            borderBottomColor: "#06b6d4",
-            borderLeftColor: "#8b5cf6",
+            borderBottomColor: "var(--fq-focus)",
+            borderLeftColor: "var(--fq-line-strong)",
             animation: "spin 1.7s linear infinite reverse",
-            filter: "drop-shadow(0 0 6px #06b6d4)",
+            filter: "none",
           }}
         />
 
@@ -221,7 +221,7 @@ function ScanVisual({ progress, phase }) {
           <div
             className="absolute inset-0 rounded-full opacity-35 blur-2xl"
             style={{
-              background: "linear-gradient(135deg,#7c3aed,#db2777)",
+              background: "var(--fq-action)",
               animation: "glowPulse 1.5s ease-in-out infinite",
             }}
           />
@@ -229,16 +229,16 @@ function ScanVisual({ progress, phase }) {
             className="relative w-full h-full rounded-full flex items-center justify-center"
             style={{
               background:
-                "linear-gradient(135deg, rgba(124,58,237,0.25), rgba(219,39,119,0.18))",
-              border: "1px solid rgba(255,255,255,0.1)",
-              backdropFilter: "blur(12px)",
+                "var(--fq-info-bg)",
+              border: "1px solid var(--fq-line-strong)",
+              backdropFilter: "none",
             }}
           >
             <Zap
               size={36}
-              className="text-white"
+              className="text-fq-text"
               style={{
-                filter: "drop-shadow(0 0 10px rgba(255,255,255,0.6))",
+                filter: "none",
                 animation: "glowPulse 1s ease-in-out infinite",
               }}
             />
@@ -252,7 +252,7 @@ function ScanVisual({ progress, phase }) {
         >
           <div
             className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full"
-            style={{ background: "#8b5cf6", boxShadow: "0 0 10px #8b5cf6" }}
+            style={{ background: "var(--fq-action)", boxShadow: "none" }}
           />
         </div>
         <div
@@ -261,7 +261,7 @@ function ScanVisual({ progress, phase }) {
         >
           <div
             className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full"
-            style={{ background: "#ec4899", boxShadow: "0 0 8px #ec4899" }}
+            style={{ background: "var(--fq-action)", boxShadow: "none" }}
           />
         </div>
         <div
@@ -270,39 +270,39 @@ function ScanVisual({ progress, phase }) {
         >
           <div
             className="absolute top-0 right-0 w-2 h-2 rounded-full"
-            style={{ background: "#06b6d4", boxShadow: "0 0 7px #06b6d4" }}
+            style={{ background: "var(--fq-action)", boxShadow: "none" }}
           />
         </div>
       </div>
 
       {/* Status */}
       <p
-        className="text-white font-bold text-xl mb-1.5 text-center"
-        style={{ textShadow: "0 0 24px rgba(139,92,246,0.5)" }}
+        className="text-fq-text font-semibold text-[15px] mb-1.5 text-center"
+        style={{ textShadow: "none" }}
       >
         {phase || "Initializing scan…"}
       </p>
-      <p className="text-white/35 text-sm font-mono mb-5">
+      <p className="text-fq-text text-[13px] font-mono mb-5">
         {progress}% complete
       </p>
 
       {/* Progress track */}
       <div
         className="w-72 h-[3px] rounded-full overflow-hidden"
-        style={{ background: "rgba(255,255,255,0.06)" }}
+        style={{ background: "var(--fq-raised)" }}
       >
         <div
           className="h-full rounded-full transition-all duration-700 relative overflow-hidden"
           style={{
             width: `${progress}%`,
-            background: "linear-gradient(90deg,#7c3aed,#ec4899,#06b6d4)",
+            background: "var(--fq-action)",
           }}
         >
           <div
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent)",
+                "var(--fq-action)",
               animation: "shimmer 1.4s ease-in-out infinite",
             }}
           />
@@ -429,7 +429,7 @@ export default function FullSendApp({ user, onLogout }) {
       subtitle="Zero-config URL scan"
       user={user}
       onLogout={onLogout}
-      className="text-white"
+      className="text-fq-text"
     >
       {/* Subtle BETA corner tag — bottom-right, static, unobtrusive */}
       <div
@@ -449,7 +449,7 @@ export default function FullSendApp({ user, onLogout }) {
             fontSize: "10px",
             fontWeight: 600,
             letterSpacing: "0.18em",
-            color: "rgba(255,255,255,0.16)",
+            color: "var(--fq-disabled)",
             textTransform: "uppercase",
           }}
         >
@@ -460,7 +460,7 @@ export default function FullSendApp({ user, onLogout }) {
             width: "4px",
             height: "4px",
             borderRadius: "50%",
-            background: "rgba(139,92,246,0.45)",
+            background: "var(--fq-info-bg)",
           }}
         />
       </div>
@@ -468,7 +468,7 @@ export default function FullSendApp({ user, onLogout }) {
       {/* ── Scanning state ── */}
       {scanning && (
         <div
-          className="relative flex flex-col items-center justify-center min-h-[calc(var(--fq-page-h)_-_var(--fq-pagebar-h))] px-6 pt-8"
+          className="relative flex flex-col items-center justify-center min-h-[calc(var(--fq-page-h)_-_var(--fq-pagebar-h))] px-4 pt-8"
           style={{ animation: "fadeIn 0.4s ease-out" }}
         >
           <div className="w-full max-w-xl">
@@ -483,7 +483,7 @@ export default function FullSendApp({ user, onLogout }) {
       {/* ── Done state ── */}
       {done && !scanning && (
         <div
-          className="relative px-6 pt-8 pb-24 min-h-[calc(var(--fq-page-h)_-_var(--fq-pagebar-h))]"
+          className="relative px-4 pt-8 pb-24 min-h-[calc(var(--fq-page-h)_-_var(--fq-pagebar-h))]"
           style={{ animation: "fadeInDown 0.5s ease-out" }}
         >
           <div className="w-full max-w-4xl mx-auto">
@@ -494,31 +494,31 @@ export default function FullSendApp({ user, onLogout }) {
                   <div
                     className="absolute inset-0 rounded-full opacity-30 blur-lg"
                     style={{
-                      background: "#10b981",
+                      background: "var(--fq-pass)",
                       animation: "glowPulse 2s ease-in-out infinite",
                     }}
                   />
                   <div
                     className="relative w-full h-full rounded-full flex items-center justify-center"
                     style={{
-                      background: "rgba(16,185,129,0.1)",
-                      border: "2px solid rgba(16,185,129,0.4)",
+                      background: "var(--fq-pass-bg)",
+                      border: "2px solid var(--fq-pass)",
                     }}
                   >
                     <CheckCircle2
                       size={26}
                       style={{
-                        color: "#10b981",
-                        filter: "drop-shadow(0 0 8px #10b981)",
+                        color: "var(--fq-pass)",
+                        filter: "none",
                       }}
                     />
                   </div>
                 </div>
                 <div>
-                  <h2 className="text-3xl font-black text-white leading-tight">
+                  <h2 className="text-[13px] font-semibold text-fq-text leading-tight">
                     Report is live!
                   </h2>
-                  <p className="text-white/35 text-sm mt-1">
+                  <p className="text-fq-text text-[13px] mt-1">
                     {statusData?.phase} · Anyone with the link can view — no
                     login needed
                   </p>
@@ -531,12 +531,12 @@ export default function FullSendApp({ user, onLogout }) {
                   const score = reportData.app_health_score;
                   const color =
                     score >= 90
-                      ? "#10b981"
+                      ? "var(--fq-pass)"
                       : score >= 70
-                        ? "#f59e0b"
+                        ? "var(--fq-warn)"
                         : score >= 50
-                          ? "#f97316"
-                          : "#ef4444";
+                          ? "var(--fq-warn)"
+                          : "var(--fq-fail)";
                   const r = 38;
                   const circ = 2 * Math.PI * r;
                   return (
@@ -552,7 +552,7 @@ export default function FullSendApp({ user, onLogout }) {
                             cy="50"
                             r={r}
                             fill="none"
-                            stroke="rgba(255,255,255,0.06)"
+                            stroke="var(--fq-raised)"
                             strokeWidth="9"
                           />
                           <circle
@@ -569,14 +569,14 @@ export default function FullSendApp({ user, onLogout }) {
                         </svg>
                         <div className="absolute inset-0 flex items-center justify-center">
                           <span
-                            className="text-2xl font-black"
+                            className="text-[13px] font-semibold"
                             style={{ color }}
                           >
                             {score}
                           </span>
                         </div>
                       </div>
-                      <span className="text-white/30 text-[10px] font-semibold tracking-widest uppercase">
+                      <span className="text-fq-text text-[10px] font-semibold tracking-widest uppercase">
                         Health
                       </span>
                     </div>
@@ -598,19 +598,19 @@ export default function FullSendApp({ user, onLogout }) {
                 {/* AI Executive Summary */}
                 {reportData.executive_summary && (
                   <div
-                    className="rounded-2xl p-5 border"
+                    className="rounded-md p-4 border"
                     style={{
-                      background: "rgba(139,92,246,0.05)",
-                      borderColor: "rgba(139,92,246,0.15)",
+                      background: "var(--fq-info-bg)",
+                      borderColor: "var(--fq-line-strong)",
                     }}
                   >
                     <div className="flex items-center gap-2 mb-3">
-                      <Sparkles size={12} style={{ color: "#a78bfa" }} />
-                      <span className="text-[11px] font-semibold text-white/40 tracking-widest uppercase">
+                      <Sparkles size={12} className="text-fq-text" />
+                      <span className="text-[11px] font-semibold text-fq-text tracking-widest uppercase">
                         AI Summary
                       </span>
                     </div>
-                    <p className="text-white/70 text-sm leading-relaxed">
+                    <p className="text-fq-text text-[13px] leading-relaxed">
                       {reportData.executive_summary}
                     </p>
                   </div>
@@ -618,15 +618,15 @@ export default function FullSendApp({ user, onLogout }) {
 
                 {/* Key metrics */}
                 <div
-                  className="rounded-2xl p-5 border"
+                  className="rounded-md p-4 border"
                   style={{
-                    background: "rgba(255,255,255,0.025)",
-                    borderColor: "rgba(255,255,255,0.07)",
+                    background: "var(--fq-panel)",
+                    borderColor: "var(--fq-line)",
                   }}
                 >
                   <div className="flex items-center gap-2 mb-4">
-                    <Activity size={12} style={{ color: "#06b6d4" }} />
-                    <span className="text-[11px] font-semibold text-white/40 tracking-widest uppercase">
+                    <Activity size={12} className="text-fq-text" />
+                    <span className="text-[11px] font-semibold text-fq-text tracking-widest uppercase">
                       Scan Results
                     </span>
                   </div>
@@ -635,12 +635,12 @@ export default function FullSendApp({ user, onLogout }) {
                       {
                         label: "Pages crawled",
                         val: reportData.pages_discovered ?? "—",
-                        color: "#818cf8",
+                        color: "var(--fq-link)",
                       },
                       {
                         label: "Smoke tests",
                         val: `${reportData.smoke?.passed ?? 0}/${reportData.smoke?.total ?? 0}`,
-                        color: "#10b981",
+                        color: "var(--fq-pass)",
                       },
                       {
                         label: "Security issues",
@@ -648,24 +648,24 @@ export default function FullSendApp({ user, onLogout }) {
                           (reportData.security?.critical ?? 0) +
                           (reportData.security?.high ?? 0) +
                           (reportData.security?.medium ?? 0),
-                        color: "#f87171",
+                        color: "var(--fq-fail)",
                       },
                       {
                         label: "Avg response",
                         val: reportData.performance?.avg_ms
                           ? `${reportData.performance.avg_ms}ms`
                           : "—",
-                        color: "#06b6d4",
+                        color: "var(--fq-link)",
                       },
                     ].map((s, i) => (
                       <div key={i}>
                         <p
-                          className="text-2xl font-black leading-none mb-1"
+                          className="text-[13px] font-semibold leading-none mb-1"
                           style={{ color: s.color }}
                         >
                           {s.val}
                         </p>
-                        <p className="text-white/30 text-[11px]">{s.label}</p>
+                        <p className="text-fq-text text-[11px]">{s.label}</p>
                       </div>
                     ))}
                   </div>
@@ -674,15 +674,15 @@ export default function FullSendApp({ user, onLogout }) {
                 {/* Priority actions */}
                 {reportData.priority_actions?.length > 0 && (
                   <div
-                    className="rounded-2xl p-5 border md:col-span-2"
+                    className="rounded-md p-4 border md:col-span-2"
                     style={{
-                      background: "rgba(239,68,68,0.04)",
-                      borderColor: "rgba(239,68,68,0.12)",
+                      background: "var(--fq-fail-bg)",
+                      borderColor: "var(--fq-fail-line)",
                     }}
                   >
                     <div className="flex items-center gap-2 mb-3">
-                      <ShieldCheck size={12} style={{ color: "#f87171" }} />
-                      <span className="text-[11px] font-semibold text-white/40 tracking-widest uppercase">
+                      <ShieldCheck size={12} className="text-fq-text" />
+                      <span className="text-[11px] font-semibold text-fq-text tracking-widest uppercase">
                         Top Priority Actions
                       </span>
                     </div>
@@ -692,15 +692,15 @@ export default function FullSendApp({ user, onLogout }) {
                         .map((action, i) => (
                           <div key={i} className="flex items-start gap-3">
                             <span
-                              className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold mt-0.5"
+                              className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold mt-0.5"
                               style={{
-                                background: "rgba(239,68,68,0.15)",
-                                color: "#f87171",
+                                background: "var(--fq-fail-bg)",
+                                color: "var(--fq-fail)",
                               }}
                             >
                               {i + 1}
                             </span>
-                            <span className="text-white/60 text-sm leading-snug">
+                            <span className="text-fq-text text-[13px] leading-snug">
                               {action}
                             </span>
                           </div>
@@ -713,27 +713,27 @@ export default function FullSendApp({ user, onLogout }) {
 
             {/* Report link card */}
             <div
-              className="rounded-3xl border overflow-hidden mb-5"
+              className="rounded-md border overflow-hidden mb-5"
               style={{
-                borderColor: "rgba(16,185,129,0.18)",
-                background: "rgba(16,185,129,0.04)",
-                backdropFilter: "blur(16px)",
+                borderColor: "var(--fq-pass)",
+                background: "var(--fq-pass-bg)",
+                backdropFilter: "none",
               }}
             >
               <div
-                className="px-5 py-3.5 border-b text-xs font-mono text-white/22 truncate"
-                style={{ borderColor: "rgba(255,255,255,0.05)" }}
+                className="px-5 py-3.5 border-b text-xs font-mono text-fq-text truncate"
+                style={{ borderColor: "var(--fq-line)" }}
               >
                 {reportPageUrl}
               </div>
               <div className="p-4 flex gap-3">
                 <button
                   onClick={() => window.open(reportPageUrl, "_blank")}
-                  className="flex-1 flex items-center justify-center gap-2.5 py-3.5 rounded-2xl font-bold text-sm transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                  className="flex-1 flex items-center justify-center gap-2.5 py-3.5 rounded-md font-semibold text-[13px] transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
                   style={{
-                    background: "linear-gradient(135deg,#7c3aed,#db2777)",
+                    background: "var(--fq-action)",
                     boxShadow:
-                      "0 0 28px rgba(124,58,237,0.4), 0 4px 20px rgba(0,0,0,0.3)",
+                      "none",
                   }}
                 >
                   <ExternalLink size={15} />
@@ -741,15 +741,15 @@ export default function FullSendApp({ user, onLogout }) {
                 </button>
                 <button
                   onClick={copyLink}
-                  className="flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl font-medium text-sm border transition-all duration-200"
+                  className="flex items-center justify-center gap-2 px-5 py-3.5 rounded-md font-medium text-[13px] border transition-all duration-200"
                   style={{
                     borderColor: copied
-                      ? "rgba(16,185,129,0.45)"
-                      : "rgba(255,255,255,0.1)",
+                      ? "var(--fq-pass)"
+                      : "var(--fq-line-strong)",
                     background: copied
-                      ? "rgba(16,185,129,0.1)"
-                      : "rgba(255,255,255,0.04)",
-                    color: copied ? "#34d399" : "rgba(255,255,255,0.6)",
+                      ? "var(--fq-pass-bg)"
+                      : "var(--fq-raised)",
+                    color: copied ? "var(--fq-pass)" : "var(--fq-soft)",
                   }}
                 >
                   <Copy size={14} />
@@ -757,10 +757,10 @@ export default function FullSendApp({ user, onLogout }) {
                 </button>
                 <button
                   onClick={copyLink}
-                  className="flex items-center justify-center px-4 py-3.5 rounded-2xl border border-white/10 transition-all duration-200 hover:border-white/20"
+                  className="flex items-center justify-center px-4 py-3.5 rounded-md border border-fq-line transition-all duration-200 hover:border-fq-line-strong"
                   style={{
-                    background: "rgba(255,255,255,0.04)",
-                    color: "rgba(255,255,255,0.5)",
+                    background: "var(--fq-raised)",
+                    color: "var(--fq-soft)",
                   }}
                 >
                   <Share2 size={14} />
@@ -772,19 +772,19 @@ export default function FullSendApp({ user, onLogout }) {
             <div className="text-center">
               <button
                 onClick={resetScan}
-                className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium transition-all duration-200 hover:scale-[1.03]"
+                className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium transition-all duration-200 hover:scale-[1.03]"
                 style={{
-                  background: "rgba(255,255,255,0.06)",
-                  border: "1px solid rgba(255,255,255,0.14)",
-                  color: "rgba(255,255,255,0.65)",
+                  background: "var(--fq-raised)",
+                  border: "1px solid var(--fq-line-strong)",
+                  color: "var(--fq-soft)",
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "rgba(255,255,255,0.1)";
-                  e.currentTarget.style.color = "rgba(255,255,255,0.9)";
+                  e.currentTarget.style.background = "var(--fq-selected)";
+                  e.currentTarget.style.color = "var(--fq-text)";
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.background = "rgba(255,255,255,0.06)";
-                  e.currentTarget.style.color = "rgba(255,255,255,0.65)";
+                  e.currentTarget.style.background = "var(--fq-raised)";
+                  e.currentTarget.style.color = "var(--fq-soft)";
                 }}
               >
                 <ArrowRight size={13} style={{ transform: "rotate(180deg)" }} />
@@ -804,28 +804,28 @@ export default function FullSendApp({ user, onLogout }) {
             <div style={{ animation: "fadeInLeft 0.65s ease-out both" }}>
               {/* Badge */}
               <div
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold mb-[3vh] border"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[13px] font-semibold mb-[3vh] border"
                 style={{
-                  background: "rgba(124,58,237,0.07)",
-                  borderColor: "rgba(124,58,237,0.22)",
-                  color: "#c4b5fd",
+                  background: "var(--fq-info-bg)",
+                  borderColor: "var(--fq-line-strong)",
+                  color: "var(--fq-link)",
                 }}
               >
-                <Sparkles size={11} style={{ color: "#a78bfa" }} />
+                <Sparkles size={11} className="text-fq-text" />
                 Zero Config · 5 Parallel Suites · AI Report
               </div>
 
               {/* Title — sized from the viewport height so the page fills the
                   screen on any display without scrolling */}
               <h1
-                className="font-black leading-[0.9] tracking-tight mb-[3vh]"
+                className="font-semibold leading-[0.9] tracking-tight mb-[3vh]"
                 style={{ fontSize: "clamp(56px, 16.5vh, 170px)" }}
               >
                 <span
                   className="block"
                   style={{
                     background:
-                      "linear-gradient(135deg, #e879f9, #c084fc, #818cf8)",
+                      "var(--fq-action)",
                     WebkitBackgroundClip: "text",
                     WebkitTextFillColor: "transparent",
                   }}
@@ -836,7 +836,7 @@ export default function FullSendApp({ user, onLogout }) {
                   className="block"
                   style={{
                     background:
-                      "linear-gradient(135deg, #f9a8d4, #c084fc, #67e8f9)",
+                      "var(--fq-action)",
                     WebkitBackgroundClip: "text",
                     WebkitTextFillColor: "transparent",
                   }}
@@ -845,11 +845,11 @@ export default function FullSendApp({ user, onLogout }) {
                 </span>
               </h1>
 
-              <p className="text-white/60 text-xl lg:text-2xl font-medium mb-2 leading-snug">
+              <p className="text-fq-text text-[15px] lg:text-base font-medium mb-2 leading-snug">
                 Drop a URL. We test{" "}
-                <em className="not-italic text-white/80">everything.</em>
+                <em className="not-italic text-fq-text">everything.</em>
               </p>
-              <p className="text-white/40 text-base leading-relaxed mb-[3.5vh] max-w-md">
+              <p className="text-fq-text text-[13px] leading-relaxed mb-[3.5vh] max-w-md">
                 Crawls every page, then runs smoke, functional, visual,
                 security and performance tests. All in under 60s.
               </p>
@@ -863,16 +863,16 @@ export default function FullSendApp({ user, onLogout }) {
                 ].map((s, i) => (
                   <div key={i}>
                     <p
-                      className="text-4xl font-black leading-none mb-1.5"
+                      className="text-4xl font-semibold leading-none mb-1.5"
                       style={{
-                        background: "linear-gradient(135deg,#c084fc,#f0abfc)",
+                        background: "var(--fq-action)",
                         WebkitBackgroundClip: "text",
                         WebkitTextFillColor: "transparent",
                       }}
                     >
                       {s.val}
                     </p>
-                    <p className="text-white/40 text-sm font-medium">
+                    <p className="text-fq-text text-[13px] font-medium">
                       {s.label}
                     </p>
                   </div>
@@ -908,17 +908,17 @@ export default function FullSendApp({ user, onLogout }) {
                     className="flex-1 h-px"
                     style={{
                       background:
-                        "linear-gradient(90deg, transparent, rgba(255,255,255,0.07))",
+                        "var(--fq-raised)",
                     }}
                   />
-                  <span className="text-white/40 text-xs font-semibold tracking-[0.15em] uppercase">
+                  <span className="text-fq-text text-xs font-semibold tracking-[0.15em] uppercase">
                     5 suites run in parallel
                   </span>
                   <div
                     className="flex-1 h-px"
                     style={{
                       background:
-                        "linear-gradient(90deg, rgba(255,255,255,0.07), transparent)",
+                        "var(--fq-raised)",
                     }}
                   />
                 </div>
@@ -929,27 +929,27 @@ export default function FullSendApp({ user, onLogout }) {
                     return (
                       <div
                         key={card.key}
-                        className="group relative flex flex-col justify-center rounded-2xl px-4 py-[1.4vh] border overflow-hidden cursor-default transition-colors duration-200 hover:border-white/20"
+                        className="group relative flex flex-col justify-center rounded-md px-4 py-[1.4vh] border overflow-hidden cursor-default transition-colors duration-200 hover:border-fq-line-strong"
                         style={{
                           minHeight: "clamp(84px, 19.5vh, 220px)",
-                          borderColor: "rgba(255,255,255,0.07)",
-                          background: "rgba(255,255,255,0.025)",
+                          borderColor: "var(--fq-line)",
+                          background: "var(--fq-panel)",
                           animationDelay: `${0.35 + i * 0.06}s`,
                         }}
                       >
                         <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center mb-[1.3vh]"
+                          className="w-10 h-10 rounded flex items-center justify-center mb-[1.3vh]"
                           style={{
-                            background: `${card.color}14`,
-                            border: `1px solid ${card.color}20`,
+                            background: `color-mix(in srgb, ${card.color} 8%, transparent)`,
+                            border: `1px solid color-mix(in srgb, ${card.color} 13%, transparent)`,
                           }}
                         >
                           <Icon size={18} style={{ color: card.color }} />
                         </div>
-                        <p className="text-sm font-bold text-white/85 mb-0.5">
+                        <p className="text-[13px] font-semibold text-fq-text mb-0.5">
                           {card.label}
                         </p>
-                        <p className="text-xs text-white/45 leading-snug">
+                        <p className="text-xs text-fq-text leading-snug">
                           {card.desc}
                         </p>
                       </div>

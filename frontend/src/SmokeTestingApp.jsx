@@ -207,42 +207,42 @@ const SmokeTestingApp = ({ user, onLogout }) => {
   };
   const toggleSelect = (id) => setSelectedIds(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
   const overallColor = results
-    ? results.overallStatus === 'PASS' ? '#22c55e' : results.overallStatus === 'CRITICAL_FAIL' ? '#ef4444' : '#f59e0b'
+    ? results.overallStatus === 'PASS' ? 'var(--fq-pass)' : results.overallStatus === 'CRITICAL_FAIL' ? 'var(--fq-fail)' : 'var(--fq-warn)'
     : null;
 
   const logColor = (type) => {
-    if (type === 'error')   return '#f87171';
-    if (type === 'warning') return '#fbbf24';
-    if (type === 'success') return '#4ade80';
-    return '#475569';
+    if (type === 'error')   return 'var(--fq-fail)';
+    if (type === 'warning') return 'var(--fq-warn)';
+    if (type === 'success') return 'var(--fq-pass)';
+    return 'var(--fq-muted)';
   };
 
   const methodColor = (m) => {
-    const map = { GET: '#22c55e', POST: '#3b82f6', PUT: '#f59e0b', DELETE: '#ef4444', PATCH: '#a855f7', HEAD: '#06b6d4' };
-    return map[m] || '#64748b';
+    const map = { GET: 'var(--fq-pass)', POST: 'var(--fq-link)', PUT: 'var(--fq-warn)', DELETE: 'var(--fq-fail)', PATCH: 'var(--fq-shield)', HEAD: 'var(--fq-link)' };
+    return map[m] || 'var(--fq-muted)';
   };
 
   // ─── Shared card style ─────────────────────────────────────────────────────
   const card = {
-    background: 'rgba(9,12,22,0.80)',
-    border: '1px solid rgba(255,255,255,0.07)',
-    borderRadius: 12,
+    background: 'var(--fq-app)',
+    border: '1px solid var(--fq-line)',
+    borderRadius: 6,
     overflow: 'hidden',
   };
 
   const inputStyle = {
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.09)',
+    background: 'var(--fq-raised)',
+    border: '1px solid var(--fq-line)',
     borderRadius: 8,
-    color: '#e2e8f0',
+    color: 'var(--fq-text)',
     padding: '9px 12px',
     fontSize: 14,
     width: '100%',
     outline: 'none',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font-fq-mono)',
   };
 
-  const labelStyle = { display: 'block', fontSize: 13, fontWeight: 500, color: '#cbd5e1', marginBottom: 6 };
+  const labelStyle = { display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--fq-text)', marginBottom: 6 };
 
   // ─── Render ────────────────────────────────────────────────────────────────
   return (
@@ -254,30 +254,30 @@ const SmokeTestingApp = ({ user, onLogout }) => {
       onLogout={onLogout}
     >
       {/* ── Page Content ── */}
-      <div className="max-w-7xl mx-auto px-6 pt-5 pb-6">
+      <div className="max-w-7xl mx-auto px-4 pt-5 pb-6">
 
         {/* Hero row */}
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-mono text-emerald-500 tracking-widest uppercase">Health Check Suite</span>
+            <div className="w-1.5 h-1.5 rounded-full bg-fq-pass animate-pulse" />
+            <span className="text-xs font-mono text-fq-pass tracking-widest uppercase">Health Check Suite</span>
           </div>
           <div className="flex items-end justify-between flex-wrap gap-3">
             <div>
-              <h1 className="text-2xl font-black text-white">Health checks</h1>
-              <p className="text-base text-slate-400 mt-0.5">Quick go/no-go health checks for critical API endpoints before every deploy.</p>
+              <h1 className="text-[13px] font-semibold text-fq-text">Health checks</h1>
+              <p className="text-[13px] text-fq-muted mt-0.5">Quick go/no-go health checks for critical API endpoints before every deploy.</p>
             </div>
             {/* Quick stat badges */}
             <div className="flex items-center gap-2 flex-wrap">
               {[
-                { label: 'Fast Execution', sub: '< 30s',      color: '#22c55e' },
-                { label: 'Critical Checks', sub: 'must-pass',  color: '#3b82f6' },
-                { label: 'Deploy Gate',     sub: 'pass/fail',  color: '#a855f7' },
+                { label: 'Fast Execution', sub: '< 30s',      color: 'var(--fq-pass)' },
+                { label: 'Critical Checks', sub: 'must-pass',  color: 'var(--fq-link)' },
+                { label: 'Deploy Gate',     sub: 'pass/fail',  color: 'var(--fq-shield)' },
               ].map(b => (
-                <div key={b.label} className="rounded-lg px-3 py-1.5 text-center"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                  <div className="text-xs font-bold font-mono" style={{ color: b.color }}>{b.sub}</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">{b.label}</div>
+                <div key={b.label} className="rounded px-3 py-1.5 text-center"
+                  style={{ background: 'var(--fq-panel)', border: '1px solid var(--fq-line)' }}>
+                  <div className="text-xs font-semibold font-mono" style={{ color: b.color }}>{b.sub}</div>
+                  <div className="text-[11px] text-fq-muted mt-0.5">{b.label}</div>
                 </div>
               ))}
             </div>
@@ -292,19 +292,19 @@ const SmokeTestingApp = ({ user, onLogout }) => {
 
             {/* Presets */}
             <div style={card}>
-              <div className="px-5 py-3.5 flex items-center gap-2.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                <Globe size={15} className="text-emerald-500" />
-                <span className="text-sm font-bold text-slate-200">Quick Presets</span>
+              <div className="px-5 py-3.5 flex items-center gap-2.5" style={{ borderBottom: '1px solid var(--fq-line)' }}>
+                <Globe size={15} className="text-fq-pass" />
+                <span className="text-[13px] font-semibold text-fq-soft">Quick Presets</span>
               </div>
               <div className="p-4 grid grid-cols-2 gap-2.5">
                 <button onClick={() => loadPreset('api')}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-mono transition-all hover:text-emerald-300"
-                  style={{ background: 'rgba(34,197,94,0.07)', border: '1px solid rgba(34,197,94,0.20)', color: '#4ade80' }}>
+                  className="flex items-center gap-2 px-4 py-2.5 rounded text-[13px] font-mono transition-all hover:text-fq-pass"
+                  style={{ background: 'var(--fq-pass-bg)', border: '1px solid var(--fq-pass)', color: 'var(--fq-pass)' }}>
                   <Server size={14} /> REST API
                 </button>
                 <button onClick={() => loadPreset('microservices')}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-mono transition-all hover:text-blue-300"
-                  style={{ background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.20)', color: '#60a5fa' }}>
+                  className="flex items-center gap-2 px-4 py-2.5 rounded text-[13px] font-mono transition-all hover:text-fq-link"
+                  style={{ background: 'var(--fq-info-bg)', border: '1px solid var(--fq-focus)', color: 'var(--fq-link)' }}>
                   <Database size={14} /> Microservices
                 </button>
               </div>
@@ -312,11 +312,11 @@ const SmokeTestingApp = ({ user, onLogout }) => {
 
             {/* AI Generate */}
             <div style={card}>
-              <div className="px-5 py-3.5 flex items-center gap-2.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                <span className="text-sm">✦</span>
-                <span className="text-sm font-bold text-slate-200">AI Generate from Description</span>
+              <div className="px-5 py-3.5 flex items-center gap-2.5" style={{ borderBottom: '1px solid var(--fq-line)' }}>
+                <span className="text-[13px]">✦</span>
+                <span className="text-[13px] font-semibold text-fq-soft">AI Generate from Description</span>
                 <span className="text-xs font-mono px-2 py-0.5 rounded-full ml-auto"
-                  style={{ background: 'rgba(168,85,247,0.12)', color: '#c084fc', border: '1px solid rgba(168,85,247,0.25)' }}>
+                  style={{ background: 'var(--fq-info-bg)', color: 'var(--fq-shield)', border: '1px solid var(--fq-line-strong)' }}>
                   AI
                 </span>
               </div>
@@ -328,8 +328,8 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                   style={{ ...inputStyle, flex: 1 }}
                 />
                 <button onClick={handleGenerateFromNL} disabled={nlGenerating || !nlTestInput.trim()}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-mono transition-all flex-shrink-0"
-                  style={{ background: 'rgba(168,85,247,0.15)', border: '1px solid rgba(168,85,247,0.30)', color: '#c084fc', opacity: (!nlTestInput.trim() || nlGenerating) ? 0.4 : 1 }}>
+                  className="flex items-center gap-1.5 px-3 py-2 rounded text-[13px] font-mono transition-all flex-shrink-0"
+                  style={{ background: 'var(--fq-info-bg)', border: '1px solid var(--fq-line-strong)', color: 'var(--fq-shield)', opacity: (!nlTestInput.trim() || nlGenerating) ? 0.4 : 1 }}>
                   {nlGenerating ? <Loader size={12} style={{ animation: 'spin 1s linear infinite' }} /> : '✦'}
                   {nlGenerating ? 'Generating…' : 'Generate'}
                 </button>
@@ -349,7 +349,7 @@ const SmokeTestingApp = ({ user, onLogout }) => {
               onClear={() => setAuth({ type: 'none' })}
             />
             {auth.type !== 'none' && auth.type !== 'profile' && (
-              <p className="text-xs text-slate-400 -mt-1">
+              <p className="text-xs text-fq-muted -mt-1">
                 Checks are sent with the {auth.type === 'api_key' ? 'API key' : auth.type} credentials carried over from Discover.
                 They are kept for this visit only; save the API above to reuse them.
               </p>
@@ -357,16 +357,16 @@ const SmokeTestingApp = ({ user, onLogout }) => {
 
             {/* Endpoint Form */}
             <div style={card}>
-              <div className="px-5 py-3.5 flex items-center justify-between" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+              <div className="px-5 py-3.5 flex items-center justify-between" style={{ borderBottom: '1px solid var(--fq-line)' }}>
                 <div className="flex items-center gap-2.5">
-                  <Plus size={15} className="text-emerald-500" />
-                  <span className="text-sm font-bold text-slate-200">
+                  <Plus size={15} className="text-fq-pass" />
+                  <span className="text-[13px] font-semibold text-fq-soft">
                     {editingEndpoint !== null ? 'Edit Endpoint' : 'Add Endpoint'}
                   </span>
                 </div>
                 {editingEndpoint !== null && (
                   <button onClick={() => { setEditingEndpoint(null); setEndpointForm({ name:'',url:'',method:'GET',maxTime:2000,critical:true,headers:'',expectedStatus:200 }); }}
-                    className="text-xs font-mono text-slate-400 hover:text-slate-200 transition-colors">cancel</button>
+                    className="text-xs font-mono text-fq-muted hover:text-fq-soft transition-colors">cancel</button>
                 )}
               </div>
               <div className="p-4 space-y-3">
@@ -386,9 +386,9 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                   <div>
                     <label style={labelStyle}>Method</label>
                     <select value={endpointForm.method} onChange={e => setEndpointForm({...endpointForm, method: e.target.value})}
-                      style={{ ...inputStyle, cursor: 'pointer', background: '#0f172a' }}>
+                      style={{ ...inputStyle, cursor: 'pointer', background: 'var(--fq-app)' }}>
                       {['GET','POST','PUT','DELETE','HEAD'].map(m => (
-                        <option key={m} style={{ background: '#0f172a', color: '#e2e8f0' }}>{m}</option>
+                        <option key={m} style={{ background: 'var(--fq-app)', color: 'var(--fq-text)' }}>{m}</option>
                       ))}
                     </select>
                   </div>
@@ -407,20 +407,20 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                   <label style={labelStyle}>Custom Headers (JSON)</label>
                   <textarea value={endpointForm.headers} onChange={e => setEndpointForm({...endpointForm, headers: e.target.value})}
                     placeholder='{"Authorization": "Bearer token"}' rows={2}
-                    style={{ ...inputStyle, resize: 'none', fontFamily: 'monospace' }} />
+                    style={{ ...inputStyle, resize: 'none', fontFamily: 'var(--font-fq-mono)' }} />
                 </div>
                 <div className="flex items-center gap-2.5">
                   <div
                     onClick={() => setEndpointForm({...endpointForm, critical: !endpointForm.critical})}
                     className="w-4 h-4 rounded cursor-pointer flex items-center justify-center flex-shrink-0"
-                    style={{ background: endpointForm.critical ? 'rgba(239,68,68,0.20)' : 'rgba(255,255,255,0.04)', border: `1px solid ${endpointForm.critical ? 'rgba(239,68,68,0.50)' : 'rgba(255,255,255,0.12)'}` }}>
-                    {endpointForm.critical && <div className="w-2 h-2 rounded-sm bg-red-400" />}
+                    style={{ background: endpointForm.critical ? 'var(--fq-fail-bg)' : 'var(--fq-raised)', border: `1px solid ${endpointForm.critical ? 'var(--fq-fail-line)' : 'var(--fq-line-strong)'}` }}>
+                    {endpointForm.critical && <div className="w-2 h-2 rounded-sm bg-fq-fail" />}
                   </div>
-                  <span className="text-sm text-slate-300">Critical endpoint — failure blocks deployment</span>
+                  <span className="text-[13px] text-fq-soft">Critical endpoint — failure blocks deployment</span>
                 </div>
                 <button onClick={handleSaveEndpoint}
-                  className="w-full py-2.5 rounded-lg text-sm font-bold text-white flex items-center justify-center gap-2"
-                  style={{ background: 'linear-gradient(135deg,#16a34a,#059669)', boxShadow: '0 4px 16px rgba(34,197,94,0.25)' }}>
+                  className="w-full py-2.5 rounded text-[13px] font-semibold text-fq-on-action flex items-center justify-center gap-2"
+                  style={{ background: 'var(--fq-action)', boxShadow: 'none' }}>
                   {editingEndpoint !== null ? 'Update Endpoint' : 'Save Endpoint'}
                 </button>
               </div>
@@ -428,20 +428,20 @@ const SmokeTestingApp = ({ user, onLogout }) => {
 
             {/* Endpoint List + Run */}
             <div style={card}>
-              <div className="px-5 py-3.5 flex items-center justify-between" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+              <div className="px-5 py-3.5 flex items-center justify-between" style={{ borderBottom: '1px solid var(--fq-line)' }}>
                 <div className="flex items-center gap-2.5">
-                  <Activity size={15} className="text-emerald-500" />
-                  <span className="text-sm font-bold text-slate-200">Endpoints</span>
+                  <Activity size={15} className="text-fq-pass" />
+                  <span className="text-[13px] font-semibold text-fq-soft">Endpoints</span>
                   <span className="text-xs font-mono px-1.5 py-0.5 rounded"
-                    style={{ background: 'rgba(34,197,94,0.10)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.20)' }}>
+                    style={{ background: 'var(--fq-pass-bg)', color: 'var(--fq-pass)', border: '1px solid var(--fq-pass)' }}>
                     {validCount} ready
                   </span>
                 </div>
                 {validCount > 0 && (
-                  <button onClick={toggleSelectAll} className="flex items-center gap-1.5 text-xs font-mono text-slate-400 hover:text-slate-200 transition-colors">
+                  <button onClick={toggleSelectAll} className="flex items-center gap-1.5 text-xs font-mono text-fq-muted hover:text-fq-soft transition-colors">
                     <div className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
-                      style={{ background: allSelected ? 'rgba(34,197,94,0.20)' : 'rgba(255,255,255,0.04)', border: `1px solid ${allSelected ? 'rgba(34,197,94,0.50)' : 'rgba(255,255,255,0.15)'}` }}>
-                      {allSelected && <div className="w-2 h-2 rounded-sm bg-emerald-400" />}
+                      style={{ background: allSelected ? 'var(--fq-pass-bg)' : 'var(--fq-raised)', border: `1px solid ${allSelected ? 'var(--fq-pass)' : 'var(--fq-line-strong)'}` }}>
+                      {allSelected && <div className="w-2 h-2 rounded-sm bg-fq-pass" />}
                     </div>
                     {allSelected ? 'Deselect all' : `Select all`}
                   </button>
@@ -449,45 +449,45 @@ const SmokeTestingApp = ({ user, onLogout }) => {
               </div>
               <div className="p-4 space-y-2 max-h-72 overflow-y-auto">
                 {endpoints.map(ep => (
-                  <div key={ep.id} className="flex items-start gap-3 rounded-lg px-3 py-2.5"
-                    style={{ background: selectedIds.has(ep.id) ? 'rgba(34,197,94,0.04)' : 'rgba(255,255,255,0.02)', border: `1px solid ${selectedIds.has(ep.id) ? 'rgba(34,197,94,0.15)' : 'rgba(255,255,255,0.05)'}`, transition: 'background 0.15s, border-color 0.15s' }}>
+                  <div key={ep.id} className="flex items-start gap-3 rounded px-3 py-2.5"
+                    style={{ background: selectedIds.has(ep.id) ? 'var(--fq-pass-bg)' : 'var(--fq-panel)', border: `1px solid ${selectedIds.has(ep.id) ? 'var(--fq-pass)' : 'var(--fq-line)'}`, transition: 'background 0.15s, border-color 0.15s' }}>
                     <div className="flex flex-col items-center gap-2 pt-0.5">
                       <div onClick={() => ep.url.trim() && toggleSelect(ep.id)}
                         className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
-                        style={{ background: selectedIds.has(ep.id) ? 'rgba(34,197,94,0.20)' : 'rgba(255,255,255,0.04)', border: `1px solid ${selectedIds.has(ep.id) ? 'rgba(34,197,94,0.50)' : 'rgba(255,255,255,0.15)'}`, cursor: ep.url.trim() ? 'pointer' : 'not-allowed', opacity: ep.url.trim() ? 1 : 0.4 }}>
-                        {selectedIds.has(ep.id) && <div className="w-2 h-2 rounded-sm bg-emerald-400" />}
+                        style={{ background: selectedIds.has(ep.id) ? 'var(--fq-pass-bg)' : 'var(--fq-raised)', border: `1px solid ${selectedIds.has(ep.id) ? 'var(--fq-pass)' : 'var(--fq-line-strong)'}`, cursor: ep.url.trim() ? 'pointer' : 'not-allowed', opacity: ep.url.trim() ? 1 : 0.4 }}>
+                        {selectedIds.has(ep.id) && <div className="w-2 h-2 rounded-sm bg-fq-pass" />}
                       </div>
-                      <span className="text-xs font-black font-mono px-1.5 py-0.5 rounded"
-                        style={{ background: methodColor(ep.method) + '20', color: methodColor(ep.method) }}>
+                      <span className="text-xs font-semibold font-mono px-1.5 py-0.5 rounded"
+                        style={{ background: `color-mix(in srgb, ${methodColor(ep.method)} 13%, transparent)`, color: methodColor(ep.method) }}>
                         {ep.method}
                       </span>
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-semibold text-slate-200 truncate">{ep.name}</span>
+                        <span className="text-[13px] font-semibold text-fq-soft truncate">{ep.name}</span>
                         {ep.critical && (
                           <span className="text-[11px] font-mono px-1.5 py-0.5 rounded flex-shrink-0"
-                            style={{ background: 'rgba(239,68,68,0.12)', color: '#f87171', border: '1px solid rgba(239,68,68,0.25)' }}>
+                            style={{ background: 'var(--fq-fail-bg)', color: 'var(--fq-fail)', border: '1px solid var(--fq-fail-line)' }}>
                             CRITICAL
                           </span>
                         )}
                       </div>
-                      <div className="text-xs font-mono text-slate-400 truncate mt-0.5">
-                        {ep.url || <span style={{ color: '#f97316' }}>No URL set</span>}
+                      <div className="text-xs font-mono text-fq-muted truncate mt-0.5">
+                        {ep.url || <span style={{ color: 'var(--fq-warn)' }}>No URL set</span>}
                       </div>
-                      <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                      <div className="text-[11px] font-mono text-fq-muted mt-0.5">
                         max {ep.maxTime}ms · expect {ep.expectedStatus}
                       </div>
                     </div>
                     <div className="flex gap-1 flex-shrink-0">
                       <button onClick={() => handleEditEndpoint(ep)}
-                        className="p-1.5 rounded text-slate-600 hover:text-slate-300 transition-colors"
-                        style={{ border: '1px solid rgba(255,255,255,0.06)' }}>
+                        className="p-1.5 rounded text-fq-muted hover:text-fq-soft transition-colors"
+                        style={{ border: '1px solid var(--fq-line)' }}>
                         <Edit3 size={11} />
                       </button>
                       <button onClick={() => handleDeleteEndpoint(ep.id)}
-                        className="p-1.5 rounded text-slate-600 hover:text-red-400 transition-colors"
-                        style={{ border: '1px solid rgba(255,255,255,0.06)' }}>
+                        className="p-1.5 rounded text-fq-muted hover:text-fq-fail transition-colors"
+                        style={{ border: '1px solid var(--fq-line)' }}>
                         <Trash2 size={11} />
                       </button>
                     </div>
@@ -498,22 +498,22 @@ const SmokeTestingApp = ({ user, onLogout }) => {
               {/* Progress bar */}
               {isRunning && (
                 <div className="px-4 pb-2">
-                  <div className="h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.05)' }}>
+                  <div className="h-1 rounded-full overflow-hidden" style={{ background: 'var(--fq-raised)' }}>
                     <div className="h-full rounded-full transition-all duration-300"
-                      style={{ width: `${progress}%`, background: 'linear-gradient(90deg,#22c55e,#10b981)' }} />
+                      style={{ width: `${progress}%`, background: 'var(--fq-action)' }} />
                   </div>
-                  <div className="text-xs font-mono text-slate-400 text-right mt-1">{progress.toFixed(0)}%</div>
+                  <div className="text-xs font-mono text-fq-muted text-right mt-1">{progress.toFixed(0)}%</div>
                 </div>
               )}
 
               <div className="px-4 pb-4">
                 <button onClick={runSmokeTests}
                   disabled={isRunning || selectedValidCount === 0}
-                  className="w-full py-2.5 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all"
+                  className="w-full py-2.5 rounded text-[13px] font-semibold text-fq-text flex items-center justify-center gap-2 transition-all"
                   style={{
-                    background: (isRunning || selectedValidCount === 0) ? 'rgba(255,255,255,0.04)' : 'linear-gradient(135deg,#16a34a,#059669)',
+                    background: (isRunning || selectedValidCount === 0) ? 'var(--fq-raised)' : 'var(--fq-action)', color: (isRunning || selectedValidCount === 0) ? 'var(--fq-muted)' : 'var(--fq-on-action)',
                     opacity: (isRunning || selectedValidCount === 0) ? 0.5 : 1,
-                    boxShadow: (isRunning || selectedValidCount === 0) ? 'none' : '0 4px 20px rgba(34,197,94,0.30)',
+                    boxShadow: (isRunning || selectedValidCount === 0) ? 'none' : 'none',
                   }}>
                   {isRunning
                     ? <><Loader size={15} style={{ animation: 'spin 1s linear infinite' }} /> Running Tests…</>
@@ -528,17 +528,17 @@ const SmokeTestingApp = ({ user, onLogout }) => {
           <div className="lg:sticky lg:top-20 self-start">
             <div style={card}>
               {/* Tab bar */}
-              <div className="flex items-center gap-0 px-4 pt-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+              <div className="flex items-center gap-0 px-4 pt-3" style={{ borderBottom: '1px solid var(--fq-line)' }}>
                 {[
                   { id: 'results', label: 'Results' },
                   { id: 'logs',    label: `Logs ${logs.length > 0 ? `(${logs.length})` : ''}` },
                   { id: 'history', label: 'History' },
                 ].map(tab => (
                   <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                    className="px-4 py-2 text-sm font-mono transition-all"
+                    className="px-4 py-2 text-[13px] font-mono transition-all"
                     style={{
-                      color: activeTab === tab.id ? '#4ade80' : '#64748b',
-                      borderBottom: activeTab === tab.id ? '2px solid #22c55e' : '2px solid transparent',
+                      color: activeTab === tab.id ? 'var(--fq-pass)' : 'var(--fq-muted)',
+                      borderBottom: activeTab === tab.id ? '2px solid var(--fq-pass)' : '2px solid transparent',
                       marginBottom: -1,
                     }}>
                     {tab.label}
@@ -546,8 +546,8 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                 ))}
                 {results && (
                   <button onClick={() => setShowGitHub(true)}
-                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-mono mb-2 transition-all hover:text-slate-200"
-                    style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)', color: '#94a3b8' }}>
+                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded text-[13px] font-mono mb-2 transition-all hover:text-fq-soft"
+                    style={{ background: 'var(--fq-raised)', border: '1px solid var(--fq-line)', color: 'var(--fq-text)' }}>
                     <Github size={13} /> GitHub
                   </button>
                 )}
@@ -558,17 +558,17 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                 <div className="p-4 space-y-4">
                   {!results ? (
                     <div className="flex flex-col items-center justify-center py-16 gap-3">
-                      <div className="w-12 h-12 rounded-xl flex items-center justify-center"
-                        style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.15)' }}>
-                        <Zap size={22} style={{ color: 'rgba(34,197,94,0.30)' }} />
+                      <div className="w-12 h-12 rounded flex items-center justify-center"
+                        style={{ background: 'var(--fq-pass-bg)', border: '1px solid var(--fq-pass)' }}>
+                        <Zap size={22} style={{ color: 'var(--fq-pass)' }} />
                       </div>
-                      <p className="text-sm font-mono text-slate-400">configure endpoints and run tests</p>
+                      <p className="text-[13px] font-mono text-fq-muted">configure endpoints and run tests</p>
                     </div>
                   ) : (
                     <>
                       {/* Gate decision */}
-                      <div className="rounded-xl px-5 py-4 flex items-center gap-4"
-                        style={{ background: overallColor + '0D', border: `1px solid ${overallColor}30` }}>
+                      <div className="rounded px-5 py-4 flex items-center gap-4"
+                        style={{ background: `color-mix(in srgb, ${overallColor} 5%, transparent)`, border: `1px solid color-mix(in srgb, ${overallColor} 19%, transparent)` }}>
                         <div>
                           {results.overallStatus === 'PASS'
                             ? <CheckCircle size={28} style={{ color: overallColor }} />
@@ -578,35 +578,35 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                           }
                         </div>
                         <div>
-                          <div className="text-sm font-black" style={{ color: overallColor }}>
+                          <div className="text-[13px] font-semibold" style={{ color: overallColor }}>
                             {results.overallStatus === 'PASS' ? 'All Tests Passed'
                               : results.overallStatus === 'CRITICAL_FAIL' ? 'Critical Failure'
                               : 'Some Tests Failed'}
                           </div>
-                          <div className="text-xs font-mono text-slate-400 mt-0.5">
+                          <div className="text-xs font-mono text-fq-muted mt-0.5">
                             {results.overallStatus === 'PASS' ? 'System is healthy — deploy ready'
                               : results.overallStatus === 'CRITICAL_FAIL' ? 'Critical endpoints failed — block deploy'
                               : 'Non-critical failures — review before deploy'}
                           </div>
                         </div>
                         <div className="ml-auto text-right">
-                          <div className="text-lg font-black font-mono" style={{ color: overallColor }}>{results.passRate}%</div>
-                          <div className="text-xs font-mono text-slate-400">pass rate</div>
+                          <div className="text-[13px] font-semibold font-mono" style={{ color: overallColor }}>{results.passRate}%</div>
+                          <div className="text-xs font-mono text-fq-muted">pass rate</div>
                         </div>
                       </div>
 
                       {/* Stat grid */}
                       <div className="grid grid-cols-2 gap-2.5">
                         {[
-                          { label: 'Passed',       value: results.passed,          color: '#22c55e' },
-                          { label: 'Failed',        value: results.failed,          color: '#ef4444' },
-                          { label: 'Total Time',    value: `${results.totalTime}s`, color: '#3b82f6' },
-                          { label: 'Avg Response',  value: `${results.avgResponseTime}ms`, color: '#a855f7' },
+                          { label: 'Passed',       value: results.passed,          color: 'var(--fq-pass)' },
+                          { label: 'Failed',        value: results.failed,          color: 'var(--fq-fail)' },
+                          { label: 'Total Time',    value: `${results.totalTime}s`, color: 'var(--fq-link)' },
+                          { label: 'Avg Response',  value: `${results.avgResponseTime}ms`, color: 'var(--fq-shield)' },
                         ].map(s => (
-                          <div key={s.label} className="rounded-lg px-3 py-3"
-                            style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)' }}>
-                            <div className="text-base font-black font-mono" style={{ color: s.color }}>{s.value}</div>
-                            <div className="text-xs text-slate-400 mt-0.5">{s.label}</div>
+                          <div key={s.label} className="rounded px-3 py-3"
+                            style={{ background: 'var(--fq-panel)', border: '1px solid var(--fq-line)' }}>
+                            <div className="text-[13px] font-semibold font-mono" style={{ color: s.color }}>{s.value}</div>
+                            <div className="text-xs text-fq-muted mt-0.5">{s.label}</div>
                           </div>
                         ))}
                       </div>
@@ -614,29 +614,29 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                       {/* Individual tests */}
                       <div className="space-y-2 max-h-80 overflow-y-auto">
                         {results.tests.map((test, i) => (
-                          <div key={i} className="rounded-lg px-3 py-2.5"
+                          <div key={i} className="rounded px-3 py-2.5"
                             style={{
-                              background: test.passed ? 'rgba(34,197,94,0.05)' : test.critical ? 'rgba(239,68,68,0.05)' : 'rgba(245,158,11,0.05)',
-                              border: `1px solid ${test.passed ? 'rgba(34,197,94,0.18)' : test.critical ? 'rgba(239,68,68,0.18)' : 'rgba(245,158,11,0.18)'}`,
+                              background: test.passed ? 'var(--fq-pass-bg)' : test.critical ? 'var(--fq-fail-bg)' : 'var(--fq-warn-bg)',
+                              border: `1px solid ${test.passed ? 'var(--fq-pass)' : test.critical ? 'var(--fq-fail-line)' : 'var(--fq-warn)'}`,
                             }}>
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
                                 <div className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                                  style={{ background: test.passed ? '#22c55e' : test.critical ? '#ef4444' : '#f59e0b' }} />
-                                <span className="text-sm font-semibold text-slate-200 truncate">{test.name}</span>
+                                  style={{ background: test.passed ? 'var(--fq-pass)' : test.critical ? 'var(--fq-fail)' : 'var(--fq-warn)' }} />
+                                <span className="text-[13px] font-semibold text-fq-soft truncate">{test.name}</span>
                                 {test.critical && !test.passed && (
                                   <span className="text-xs font-mono flex-shrink-0 px-1.5 rounded"
-                                    style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171' }}>CRIT</span>
+                                    style={{ background: 'var(--fq-fail-bg)', color: 'var(--fq-fail)' }}>CRIT</span>
                                 )}
                               </div>
-                              <span className="text-xs font-mono flex-shrink-0" style={{ color: test.passed ? '#22c55e' : '#ef4444' }}>
+                              <span className="text-xs font-mono flex-shrink-0" style={{ color: test.passed ? 'var(--fq-pass)' : 'var(--fq-fail)' }}>
                                 {test.responseTime}ms
                               </span>
                             </div>
-                            <div className="text-xs font-mono text-slate-400 mt-1 truncate">
+                            <div className="text-xs font-mono text-fq-muted mt-1 truncate">
                               <span style={{ color: methodColor(test.method) }}>{test.method}</span> {test.url}
                             </div>
-                            <div className="text-xs font-mono mt-0.5" style={{ color: test.passed ? '#4ade80' : '#f87171' }}>
+                            <div className="text-xs font-mono mt-0.5" style={{ color: test.passed ? 'var(--fq-pass)' : 'var(--fq-fail)' }}>
                               {test.message}
                             </div>
                           </div>
@@ -649,21 +649,21 @@ const SmokeTestingApp = ({ user, onLogout }) => {
 
               {/* ── Logs Tab (terminal) ── */}
               {activeTab === 'logs' && (
-                <div className="font-mono text-sm" style={{ background: 'rgba(4,7,15,0.95)' }}>
+                <div className="font-mono text-[13px]" style={{ background: 'var(--fq-app)' }}>
                   <div className="flex items-center gap-1.5 px-4 py-2.5 border-b"
-                    style={{ borderColor: 'rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.25)' }}>
+                    style={{ borderColor: 'var(--fq-line)', background: 'var(--fq-app)' }}>
                     <div className="w-2 h-2 rounded-full bg-[#ff5f57]" />
                     <div className="w-2 h-2 rounded-full bg-[#febc2e]" />
                     <div className="w-2 h-2 rounded-full bg-[#28c840]" />
-                    <span className="ml-2 text-xs tracking-wider text-slate-500">smoke / test-log</span>
+                    <span className="ml-2 text-xs tracking-wider text-fq-muted">smoke / test-log</span>
                   </div>
                   <div className="p-4 overflow-y-auto space-y-0.5" style={{ maxHeight: 480 }}>
                     {logs.length === 0 ? (
-                      <div className="text-slate-500 py-12 text-center">$ awaiting test run...</div>
+                      <div className="text-fq-muted py-12 text-center">$ awaiting test run...</div>
                     ) : (
                       logs.map((log, i) => (
                         <div key={i} className="leading-relaxed">
-                          <span style={{ color: '#475569' }}>[{log.timestamp}]</span>
+                          <span style={{ color: 'var(--fq-muted)' }}>[{log.timestamp}]</span>
                           {' '}
                           <span style={{ color: logColor(log.type) }}>{log.message}</span>
                         </div>
@@ -672,8 +672,8 @@ const SmokeTestingApp = ({ user, onLogout }) => {
                     <div ref={logsEndRef} />
                     {isRunning && (
                       <div className="flex items-center gap-1 mt-1">
-                        <span style={{ color: '#22c55e60' }}>$</span>
-                        <span className="inline-block w-1.5 h-3 ml-0.5 animate-pulse" style={{ background: '#334155' }} />
+                        <span style={{ color: 'var(--fq-pass)' }}>$</span>
+                        <span className="inline-block w-1.5 h-3 ml-0.5 animate-pulse" style={{ background: 'var(--fq-app)' }} />
                       </div>
                     )}
                   </div>

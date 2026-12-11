@@ -36,7 +36,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
       requests: 100,
       concurrency: 1,
       description: 'Measures avg, P95, and P99 response times',
-      color: '#60a5fa',
+      color: 'var(--fq-link)',
     },
     'load-100': {
       name: 'Load — 100 Users',
@@ -44,7 +44,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
       requests: 1000,
       concurrency: 100,
       description: 'Simulates 100 concurrent users',
-      color: '#34d399',
+      color: 'var(--fq-pass)',
     },
     'load-1000': {
       name: 'Load — 1,000 Users',
@@ -52,7 +52,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
       requests: 10000,
       concurrency: 1000,
       description: 'Simulates 1,000 concurrent users',
-      color: '#a78bfa',
+      color: 'var(--fq-shield)',
     },
     'stress': {
       name: 'Stress Test',
@@ -60,7 +60,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
       requests: 5000,
       concurrency: 500,
       description: 'Finds the breaking point of your API',
-      color: '#f87171',
+      color: 'var(--fq-fail)',
     },
     'spike': {
       name: 'Spike Test',
@@ -68,7 +68,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
       requests: 2000,
       concurrency: 1000,
       description: 'Sudden traffic surge (10 → 10,000 users)',
-      color: '#fb923c',
+      color: 'var(--fq-warn)',
     },
     'endurance': {
       name: 'Endurance Test',
@@ -76,7 +76,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
       requests: 10000,
       concurrency: 50,
       description: 'Long-running test for memory leaks',
-      color: '#fbbf24',
+      color: 'var(--fq-warn)',
     }
   };
 
@@ -291,46 +291,46 @@ const PerformanceTestingApp = ({ onLogout }) => {
   };
 
   const getStatusColor = (value, thresholds) => {
-    if (value < thresholds.good) return '#34d399';
-    if (value < thresholds.warning) return '#fbbf24';
-    return '#f87171';
+    if (value < thresholds.good) return 'var(--fq-pass)';
+    if (value < thresholds.warning) return 'var(--fq-warn)';
+    return 'var(--fq-fail)';
   };
 
   // ─── Design tokens ────────────────────────────────────────────────
-  const BLUE = '#60a5fa';
-  const BLUE_DIM = 'rgba(96,165,250,0.12)';
+  const BLUE = 'var(--fq-link)';
+  const BLUE_DIM = 'var(--fq-info-bg)';
 
   const card = {
-    background: 'rgba(9,12,22,0.80)',
-    border: '1px solid rgba(255,255,255,0.07)',
-    borderRadius: 16,
-    backdropFilter: 'blur(20px)',
+    background: 'var(--fq-app)',
+    border: '1px solid var(--fq-line)',
+    borderRadius: 6,
+    backdropFilter: 'none',
   };
   const inputStyle = {
     width: '100%',
     padding: '10px 14px',
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.09)',
-    borderRadius: 10,
-    color: '#e2e8f0',
+    background: 'var(--fq-raised)',
+    border: '1px solid var(--fq-line)',
+    borderRadius: 6,
+    color: 'var(--fq-text)',
     fontSize: 14,
     outline: 'none',
-    fontFamily: 'inherit',
+    fontFamily: 'var(--font-fq)',
     boxSizing: 'border-box',
   };
   const labelStyle = {
     display: 'block',
     fontSize: 12,
     fontWeight: 600,
-    color: 'rgba(255,255,255,0.45)',
+    color: 'var(--fq-muted)',
     textTransform: 'uppercase',
     letterSpacing: '0.08em',
     marginBottom: 6,
   };
   const logColor = (type) => {
-    if (type === 'error')   return { color: '#f87171' };
-    if (type === 'warning') return { color: '#fbbf24' };
-    if (type === 'success') return { color: '#34d399' };
+    if (type === 'error')   return { color: 'var(--fq-fail)' };
+    if (type === 'warning') return { color: 'var(--fq-warn)' };
+    if (type === 'success') return { color: 'var(--fq-pass)' };
     return { color: BLUE };
   };
 
@@ -341,7 +341,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
       user={user}
       onLogout={onLogout}
       style={{
-        color: '#e2e8f0',
+        color: 'var(--fq-text)',
         fontFamily: '"Inter","SF Pro Display",system-ui,sans-serif',
         position: 'relative',
       }}
@@ -353,22 +353,22 @@ const PerformanceTestingApp = ({ onLogout }) => {
         <div style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
             <span style={{
-              padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700,
+              padding: '3px 12px', borderRadius: 6, fontSize: 11, fontWeight: 700,
               background: BLUE_DIM, color: BLUE,
-              border: `1px solid rgba(96,165,250,0.25)`, letterSpacing: '0.06em', textTransform: 'uppercase',
+              border: `1px solid var(--fq-focus)`, letterSpacing: '0.06em', textTransform: 'uppercase',
             }}>Performance Suite</span>
             <span style={{
-              padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 600,
-              background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.40)',
-              border: '1px solid rgba(255,255,255,0.07)', letterSpacing: '0.06em',
+              padding: '3px 12px', borderRadius: 6, fontSize: 11, fontWeight: 600,
+              background: 'var(--fq-raised)', color: 'var(--fq-muted)',
+              border: '1px solid var(--fq-line)', letterSpacing: '0.06em',
             }}>
               {testConfigs[testType].name}
             </span>
           </div>
-          <h1 style={{ fontSize: 28, fontWeight: 800, color: '#fff', letterSpacing: '-0.02em', margin: 0, marginBottom: 8 }}>
+          <h1 style={{ fontSize: 28, fontWeight: 800, color: 'var(--fq-text)', letterSpacing: '-0.02em', margin: 0, marginBottom: 8 }}>
             Performance Testing Dashboard
           </h1>
-          <p style={{ color: 'rgba(255,255,255,0.40)', fontSize: 14, margin: 0 }}>
+          <p style={{ color: 'var(--fq-muted)', fontSize: 14, margin: 0 }}>
             Comprehensive load, stress, spike, and endurance API performance analysis.
           </p>
 
@@ -376,18 +376,18 @@ const PerformanceTestingApp = ({ onLogout }) => {
           {results && (
             <div style={{ display: 'flex', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
               {[
-                { label: 'Success Rate', value: `${results.successRate}%`, color: parseFloat(results.successRate) >= 99 ? '#34d399' : '#fbbf24' },
+                { label: 'Success Rate', value: `${results.successRate}%`, color: parseFloat(results.successRate) >= 99 ? 'var(--fq-pass)' : 'var(--fq-warn)' },
                 { label: 'Throughput',   value: `${results.throughput} req/s`, color: BLUE },
                 { label: 'Avg',          value: `${results.stats.avg}ms`, color: getStatusColor(parseFloat(results.stats.avg), { good: 200, warning: 500 }) },
                 { label: 'P95',          value: `${results.stats.p95}ms`, color: getStatusColor(parseFloat(results.stats.p95), { good: 500, warning: 1000 }) },
               ].map(s => (
                 <div key={s.label} style={{
                   padding: '8px 18px',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.07)',
-                  borderRadius: 10, fontSize: 13,
+                  background: 'var(--fq-panel)',
+                  border: '1px solid var(--fq-line)',
+                  borderRadius: 6, fontSize: 13,
                 }}>
-                  <span style={{ color: 'rgba(255,255,255,0.40)' }}>{s.label}: </span>
+                  <span style={{ color: 'var(--fq-muted)' }}>{s.label}: </span>
                   <span style={{ color: s.color, fontWeight: 700 }}>{s.value}</span>
                 </div>
               ))}
@@ -408,26 +408,26 @@ const PerformanceTestingApp = ({ onLogout }) => {
               }}>
                 <Settings size={14} color={BLUE} />
               </div>
-              <span style={{ fontWeight: 700, fontSize: 15, color: '#fff' }}>Configuration</span>
+              <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--fq-text)' }}>Configuration</span>
             </div>
 
             {/* Tab bar */}
             <div style={{
               display: 'flex', gap: 4, marginBottom: 22,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.07)',
-              borderRadius: 10, padding: 4,
+              background: 'var(--fq-panel)',
+              border: '1px solid var(--fq-line)',
+              borderRadius: 6, padding: 4,
             }}>
               {[
                 { key: 'basic',    label: 'Basic',     accent: BLUE },
-                { key: 'testtype', label: 'Test Type', accent: '#a78bfa' },
-                { key: 'request',  label: 'Request',   accent: '#34d399' },
+                { key: 'testtype', label: 'Test Type', accent: 'var(--fq-shield)' },
+                { key: 'request',  label: 'Request',   accent: 'var(--fq-pass)' },
               ].map(t => (
                 <button key={t.key} onClick={() => setConfigTab(t.key)} style={{
                   flex: 1, padding: '7px 0', borderRadius: 7, fontSize: 13, fontWeight: 600,
                   border: 'none', cursor: 'pointer', transition: 'all 0.18s',
-                  background: configTab === t.key ? 'rgba(255,255,255,0.07)' : 'transparent',
-                  color: configTab === t.key ? t.accent : 'rgba(255,255,255,0.35)',
+                  background: configTab === t.key ? 'var(--fq-raised)' : 'transparent',
+                  color: configTab === t.key ? t.accent : 'var(--fq-muted)',
                 }}>
                   {t.label}
                 </button>
@@ -456,24 +456,24 @@ const PerformanceTestingApp = ({ onLogout }) => {
                     style={{ ...inputStyle, cursor: isRunning ? 'not-allowed' : 'pointer' }}
                   >
                     {['GET','POST','PUT','PATCH','DELETE'].map(m => (
-                      <option key={m} value={m} style={{ background: '#0a0e1a' }}>{m}</option>
+                      <option key={m} value={m} style={{ background: 'var(--fq-app)' }}>{m}</option>
                     ))}
                   </select>
                 </div>
 
                 {/* Selected test info */}
                 <div style={{
-                  padding: '14px 16px', borderRadius: 10,
+                  padding: '14px 16px', borderRadius: 6,
                   background: `rgba(${testConfigs[testType].color.slice(1).match(/../g).map(h => parseInt(h,16)).join(',')},0.08)`,
-                  border: `1px solid ${testConfigs[testType].color}30`,
+                  border: `1px solid color-mix(in srgb, ${testConfigs[testType].color} 19%, transparent)`,
                 }}>
                   <div style={{ fontWeight: 700, color: testConfigs[testType].color, fontSize: 13, marginBottom: 4 }}>
                     {testConfigs[testType].name}
                   </div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>
+                  <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>
                     {testConfigs[testType].description}
                   </div>
-                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.30)', marginTop: 6, fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
+                  <div style={{ fontSize: 11, color: 'var(--fq-muted)', marginTop: 6, fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
                     {testConfigs[testType].requests.toLocaleString()} requests @ {testConfigs[testType].concurrency} concurrency
                   </div>
                 </div>
@@ -492,26 +492,26 @@ const PerformanceTestingApp = ({ onLogout }) => {
                       onClick={() => setTestType(key)}
                       disabled={isRunning}
                       style={{
-                        width: '100%', padding: '12px 14px', borderRadius: 10,
+                        width: '100%', padding: '12px 14px', borderRadius: 6,
                         cursor: isRunning ? 'not-allowed' : 'pointer', textAlign: 'left',
-                        background: isActive ? `${config.color}18` : 'rgba(255,255,255,0.02)',
-                        border: `1px solid ${isActive ? config.color + '45' : 'rgba(255,255,255,0.07)'}`,
+                        background: isActive ? `color-mix(in srgb, ${config.color} 9%, transparent)` : 'var(--fq-panel)',
+                        border: `1px solid ${isActive ? `color-mix(in srgb, ${config.color} 27%, transparent)` : 'var(--fq-line)'}`,
                         display: 'flex', alignItems: 'center', gap: 12,
                         opacity: isRunning ? 0.5 : 1, transition: 'all 0.18s',
                       }}
                     >
                       <div style={{
                         width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-                        background: isActive ? `${config.color}20` : 'rgba(255,255,255,0.04)',
+                        background: isActive ? `color-mix(in srgb, ${config.color} 13%, transparent)` : 'var(--fq-raised)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                       }}>
-                        <Icon size={14} color={isActive ? config.color : 'rgba(255,255,255,0.35)'} />
+                        <Icon size={14} color={isActive ? config.color : 'var(--fq-muted)'} />
                       </div>
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: 13, color: isActive ? config.color : '#e2e8f0' }}>
+                        <div style={{ fontWeight: 600, fontSize: 13, color: isActive ? config.color : 'var(--fq-text)' }}>
                           {config.name}
                         </div>
-                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--fq-muted)', marginTop: 2 }}>
                           {config.description}
                         </div>
                       </div>
@@ -558,14 +558,14 @@ const PerformanceTestingApp = ({ onLogout }) => {
                 disabled={isRunning || !apiEndpoint}
                 style={{
                   flex: 1, padding: '13px 0',
-                  borderRadius: 10, fontWeight: 700, fontSize: 14,
+                  borderRadius: 6, fontWeight: 700, fontSize: 14,
                   border: 'none', cursor: isRunning || !apiEndpoint ? 'not-allowed' : 'pointer',
                   background: isRunning || !apiEndpoint
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'linear-gradient(135deg,#2563eb,#7c3aed)',
-                  color: isRunning || !apiEndpoint ? 'rgba(255,255,255,0.30)' : '#fff',
+                    ? 'var(--fq-raised)'
+                    : 'var(--fq-action)',
+                  color: isRunning || !apiEndpoint ? 'var(--fq-muted)' : 'var(--fq-text)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  boxShadow: isRunning || !apiEndpoint ? 'none' : '0 0 24px rgba(37,99,235,0.35)',
+                  boxShadow: isRunning || !apiEndpoint ? 'none' : 'none',
                   transition: 'all 0.2s',
                 }}
               >
@@ -578,11 +578,11 @@ const PerformanceTestingApp = ({ onLogout }) => {
                 <button
                   onClick={cancelTest}
                   style={{
-                    padding: '13px 18px', borderRadius: 10, fontWeight: 700, fontSize: 14,
+                    padding: '13px 18px', borderRadius: 6, fontWeight: 700, fontSize: 14,
                     border: 'none', cursor: 'pointer',
-                    background: 'rgba(248,113,113,0.15)',
-                    border: '1px solid rgba(248,113,113,0.30)',
-                    color: '#f87171',
+                    background: 'var(--fq-fail-bg)',
+                    border: '1px solid var(--fq-fail-line)',
+                    color: 'var(--fq-fail)',
                     display: 'flex', alignItems: 'center', gap: 6,
                   }}
                 >
@@ -593,14 +593,14 @@ const PerformanceTestingApp = ({ onLogout }) => {
 
             {isRunning && (
               <div style={{ marginTop: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--fq-muted)', marginBottom: 6 }}>
                   <span>Running performance test…</span>
                   <span>{progress.toFixed(0)}%</span>
                 </div>
-                <div style={{ width: '100%', height: 4, borderRadius: 4, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                <div style={{ width: '100%', height: 4, borderRadius: 4, background: 'var(--fq-raised)', overflow: 'hidden' }}>
                   <div style={{
                     height: '100%', borderRadius: 4,
-                    background: 'linear-gradient(90deg,#2563eb,#7c3aed)',
+                    background: 'var(--fq-action)',
                     width: `${progress}%`, transition: 'width 0.3s ease',
                   }} />
                 </div>
@@ -614,19 +614,19 @@ const PerformanceTestingApp = ({ onLogout }) => {
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               padding: '14px 22px',
-              borderBottom: '1px solid rgba(255,255,255,0.07)',
+              borderBottom: '1px solid var(--fq-line)',
             }}>
               <div style={{ display: 'flex', gap: 4 }}>
                 {[
                   { key: 'results', label: 'Results',       accent: BLUE },
-                  { key: 'logs',    label: `Logs (${logs.length})`, accent: '#34d399' },
-                  { key: 'history', label: 'History',       accent: '#fbbf24' },
+                  { key: 'logs',    label: `Logs (${logs.length})`, accent: 'var(--fq-pass)' },
+                  { key: 'history', label: 'History',       accent: 'var(--fq-warn)' },
                 ].map(t => (
                   <button key={t.key} onClick={() => setActiveTab(t.key)} style={{
                     padding: '6px 14px', borderRadius: 7, fontSize: 13, fontWeight: 600,
                     border: 'none', cursor: 'pointer', transition: 'all 0.18s',
-                    background: activeTab === t.key ? 'rgba(255,255,255,0.07)' : 'transparent',
-                    color: activeTab === t.key ? t.accent : 'rgba(255,255,255,0.35)',
+                    background: activeTab === t.key ? 'var(--fq-raised)' : 'transparent',
+                    color: activeTab === t.key ? t.accent : 'var(--fq-muted)',
                   }}>
                     {t.label}
                   </button>
@@ -638,9 +638,9 @@ const PerformanceTestingApp = ({ onLogout }) => {
                   style={{
                     display: 'flex', alignItems: 'center', gap: 6,
                     padding: '6px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600,
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.10)',
-                    color: 'rgba(255,255,255,0.60)', cursor: 'pointer',
+                    background: 'var(--fq-raised)',
+                    border: '1px solid var(--fq-line-strong)',
+                    color: 'var(--fq-soft)', cursor: 'pointer',
                   }}
                 >
                   <Github size={13} /> Save
@@ -654,7 +654,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
               {activeTab === 'results' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                   {!results ? (
-                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 7vh, 60px) 0', color: 'rgba(255,255,255,0.20)' }}>
+                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 7vh, 60px) 0', color: 'var(--fq-muted)' }}>
                       <BarChart3 size={44} style={{ margin: '0 auto 12px', display: 'block', opacity: 0.20 }} />
                       <p style={{ margin: 0, fontSize: 14 }}>Run a performance test to see results</p>
                     </div>
@@ -663,16 +663,16 @@ const PerformanceTestingApp = ({ onLogout }) => {
                       {/* Top 4 stats */}
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                         {[
-                          { label: 'Total Requests', value: results.totalRequests.toLocaleString(), color: '#e2e8f0', bg: 'rgba(255,255,255,0.03)' },
-                          { label: 'Success Rate',   value: `${results.successRate}%`, color: parseFloat(results.successRate) >= 99 ? '#34d399' : '#fbbf24', bg: 'rgba(52,211,153,0.05)' },
+                          { label: 'Total Requests', value: results.totalRequests.toLocaleString(), color: 'var(--fq-text)', bg: 'var(--fq-panel)' },
+                          { label: 'Success Rate',   value: `${results.successRate}%`, color: parseFloat(results.successRate) >= 99 ? 'var(--fq-pass)' : 'var(--fq-warn)', bg: 'var(--fq-pass-bg)' },
                           { label: 'Duration',       value: `${results.totalDuration}s`, color: BLUE, bg: BLUE_DIM },
-                          { label: 'Throughput',     value: `${results.throughput} req/s`, color: '#a78bfa', bg: 'rgba(167,139,250,0.08)' },
+                          { label: 'Throughput',     value: `${results.throughput} req/s`, color: 'var(--fq-shield)', bg: 'var(--fq-info-bg)' },
                         ].map(c => (
                           <div key={c.label} style={{
-                            padding: '14px 16px', borderRadius: 10,
-                            background: c.bg, border: '1px solid rgba(255,255,255,0.06)',
+                            padding: '14px 16px', borderRadius: 6,
+                            background: c.bg, border: '1px solid var(--fq-line)',
                           }}>
-                            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>{c.label}</div>
+                            <div style={{ fontSize: 11, color: 'var(--fq-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>{c.label}</div>
                             <div style={{ fontSize: 22, fontWeight: 800, color: c.color, fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>{c.value}</div>
                           </div>
                         ))}
@@ -683,15 +683,15 @@ const PerformanceTestingApp = ({ onLogout }) => {
                         {[
                           { label: 'Total Data',   value: `${results.totalDataTransferred} KB` },
                           { label: 'Avg Size',     value: `${results.avgResponseSize} KB` },
-                          { label: 'Failures',     value: results.failureCount, color: results.failureCount > 0 ? '#f87171' : '#34d399' },
+                          { label: 'Failures',     value: results.failureCount, color: results.failureCount > 0 ? 'var(--fq-fail)' : 'var(--fq-pass)' },
                         ].map(m => (
                           <div key={m.label} style={{
                             padding: '12px 14px', borderRadius: 9,
-                            background: 'rgba(255,255,255,0.02)',
-                            border: '1px solid rgba(255,255,255,0.06)',
+                            background: 'var(--fq-panel)',
+                            border: '1px solid var(--fq-line)',
                           }}>
-                            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{m.label}</div>
-                            <div style={{ fontSize: 16, fontWeight: 700, color: m.color || '#e2e8f0', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>{m.value}</div>
+                            <div style={{ fontSize: 10, color: 'var(--fq-muted)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{m.label}</div>
+                            <div style={{ fontSize: 16, fontWeight: 700, color: m.color || 'var(--fq-text)', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>{m.value}</div>
                           </div>
                         ))}
                       </div>
@@ -699,15 +699,15 @@ const PerformanceTestingApp = ({ onLogout }) => {
                       {/* Error distribution */}
                       {results.failureCount > 0 && Object.keys(results.errorTypes).length > 0 && (
                         <div style={{
-                          padding: '14px 16px', borderRadius: 10,
-                          background: 'rgba(248,113,113,0.07)',
-                          border: '1px solid rgba(248,113,113,0.20)',
+                          padding: '14px 16px', borderRadius: 6,
+                          background: 'var(--fq-fail-bg)',
+                          border: '1px solid var(--fq-fail-line)',
                         }}>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: '#f87171', marginBottom: 10 }}>Error Distribution</div>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fq-fail)', marginBottom: 10 }}>Error Distribution</div>
                           {Object.entries(results.errorTypes).map(([error, count]) => (
                             <div key={error} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4, fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
-                              <span style={{ color: 'rgba(255,255,255,0.55)' }}>{error}</span>
-                              <span style={{ color: '#f87171', fontWeight: 700 }}>{count}×</span>
+                              <span style={{ color: 'var(--fq-soft)' }}>{error}</span>
+                              <span style={{ color: 'var(--fq-fail)', fontWeight: 700 }}>{count}×</span>
                             </div>
                           ))}
                         </div>
@@ -715,24 +715,24 @@ const PerformanceTestingApp = ({ onLogout }) => {
 
                       {/* Response time stats */}
                       <div style={{
-                        padding: '16px', borderRadius: 10,
-                        background: 'rgba(255,255,255,0.02)',
-                        border: '1px solid rgba(255,255,255,0.07)',
+                        padding: '16px', borderRadius: 6,
+                        background: 'var(--fq-panel)',
+                        border: '1px solid var(--fq-line)',
                       }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 14 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fq-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 14 }}>
                           Response Time Statistics (ms)
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
                           {[
                             { label: 'Average', value: results.stats.avg, thresholds: { good: 200, warning: 500 } },
-                            { label: 'Min',     value: results.stats.min, color: '#34d399' },
-                            { label: 'Max',     value: results.stats.max, color: '#f87171' },
-                            { label: 'P50',     value: results.stats.p50, color: '#e2e8f0' },
+                            { label: 'Min',     value: results.stats.min, color: 'var(--fq-pass)' },
+                            { label: 'Max',     value: results.stats.max, color: 'var(--fq-fail)' },
+                            { label: 'P50',     value: results.stats.p50, color: 'var(--fq-text)' },
                             { label: 'P95',     value: results.stats.p95, thresholds: { good: 500, warning: 1000 } },
                             { label: 'P99',     value: results.stats.p99, thresholds: { good: 1000, warning: 2000 } },
                           ].map(s => (
                             <div key={s.label}>
-                              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.label}</div>
+                              <div style={{ fontSize: 10, color: 'var(--fq-muted)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.label}</div>
                               <div style={{
                                 fontSize: 16, fontWeight: 700,
                                 color: s.color || getStatusColor(parseFloat(s.value), s.thresholds),
@@ -746,16 +746,16 @@ const PerformanceTestingApp = ({ onLogout }) => {
 
                       {/* Assessment */}
                       <div style={{
-                        padding: '14px 16px', borderRadius: 10,
-                        background: !results.hasValidStats ? 'rgba(248,113,113,0.07)' : BLUE_DIM,
-                        border: `1px solid ${!results.hasValidStats ? 'rgba(248,113,113,0.20)' : 'rgba(96,165,250,0.25)'}`,
+                        padding: '14px 16px', borderRadius: 6,
+                        background: !results.hasValidStats ? 'var(--fq-fail-bg)' : BLUE_DIM,
+                        border: `1px solid ${!results.hasValidStats ? 'var(--fq-fail-line)' : 'var(--fq-focus)'}`,
                         fontSize: 13, lineHeight: 1.8,
                       }}>
                         <div style={{ fontWeight: 700, color: BLUE, marginBottom: 6, fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Performance Assessment</div>
                         {!results.hasValidStats ? (
-                          <div style={{ color: '#f87171' }}>All requests failed at network level — check URL and CORS settings.</div>
+                          <div style={{ color: 'var(--fq-fail)' }}>All requests failed at network level — check URL and CORS settings.</div>
                         ) : (
-                          <ul style={{ margin: 0, paddingLeft: 16, color: 'rgba(255,255,255,0.55)' }}>
+                          <ul style={{ margin: 0, paddingLeft: 16, color: 'var(--fq-soft)' }}>
                             <li style={{ color: getStatusColor(parseFloat(results.stats.avg), { good: 200, warning: 500 }) }}>
                               Avg {results.stats.avg}ms — {parseFloat(results.stats.avg) < 200 ? 'Excellent' : parseFloat(results.stats.avg) < 500 ? 'Good' : 'Needs Optimization'}
                             </li>
@@ -776,31 +776,31 @@ const PerformanceTestingApp = ({ onLogout }) => {
               {/* ─ Logs Tab ─ */}
               {activeTab === 'logs' && (
                 <div style={{
-                  background: '#050810',
-                  border: '1px solid rgba(255,255,255,0.07)',
-                  borderRadius: 12, overflow: 'hidden',
+                  background: 'var(--fq-app)',
+                  border: '1px solid var(--fq-line)',
+                  borderRadius: 6, overflow: 'hidden',
                 }}>
                   <div style={{
                     padding: '9px 14px',
-                    background: 'rgba(255,255,255,0.03)',
-                    borderBottom: '1px solid rgba(255,255,255,0.06)',
+                    background: 'var(--fq-panel)',
+                    borderBottom: '1px solid var(--fq-line)',
                     display: 'flex', alignItems: 'center', gap: 7,
                   }}>
-                    {['#ff5f57','#febc2e','#28c840'].map(c => (
+                    {['var(--fq-fail)','var(--fq-warn)','var(--fq-pass)'].map(c => (
                       <div key={c} style={{ width: 10, height: 10, borderRadius: '50%', background: c, opacity: 0.85 }} />
                     ))}
-                    <span style={{ marginLeft: 8, fontSize: 11, color: 'rgba(255,255,255,0.25)', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
+                    <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--fq-muted)', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
                       performance.log — {logs.length} entries
                     </span>
                   </div>
                   <div style={{ padding: 14, maxHeight: 500, overflowY: 'auto', fontFamily: '"JetBrains Mono","Fira Code",monospace', fontSize: 12 }}>
                     {logs.length === 0 ? (
-                      <div style={{ textAlign: 'center', color: 'rgba(255,255,255,0.20)', padding: '40px 0' }}>No log entries yet</div>
+                      <div style={{ textAlign: 'center', color: 'var(--fq-muted)', padding: '40px 0' }}>No log entries yet</div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                         {logs.map((log, i) => (
                           <div key={i} style={{ display: 'flex', gap: 10, lineHeight: 1.5 }}>
-                            <span style={{ color: 'rgba(255,255,255,0.22)', flexShrink: 0 }}>{log.timestamp}</span>
+                            <span style={{ color: 'var(--fq-muted)', flexShrink: 0 }}>{log.timestamp}</span>
                             <span style={logColor(log.type)}>{log.message}</span>
                           </div>
                         ))}
@@ -813,9 +813,9 @@ const PerformanceTestingApp = ({ onLogout }) => {
               {/* ─ History Tab ─ */}
               {activeTab === 'history' && (
                 <div style={{
-                  background: 'rgba(255,255,255,0.02)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                  borderRadius: 10, padding: 16,
+                  background: 'var(--fq-panel)',
+                  border: '1px solid var(--fq-line)',
+                  borderRadius: 6, padding: 16,
                 }}>
                   <RecentRuns module="performance" />
                 </div>

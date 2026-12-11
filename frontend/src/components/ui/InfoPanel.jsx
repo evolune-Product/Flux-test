@@ -12,16 +12,16 @@ import React from "react";
 export function InfoPanel({ title, rows = [], className = "" }) {
   return (
     <div
-      className={`bg-slate-800/60 border border-slate-700 rounded-xl p-4 ${className}`}
+      className={`bg-fq-raised border border-fq-line rounded p-4 ${className}`}
     >
       {title && (
-        <h3 className="text-sm font-semibold text-white mb-3">{title}</h3>
+        <h3 className="text-[13px] font-semibold text-fq-text mb-3">{title}</h3>
       )}
       <div className="space-y-2">
         {rows.map(({ label, value }, i) => (
           <div key={i} className="flex items-center justify-between gap-4">
-            <span className="text-xs text-slate-400 flex-shrink-0">{label}</span>
-            <span className="text-xs text-white text-right">{value}</span>
+            <span className="text-xs text-fq-muted flex-shrink-0">{label}</span>
+            <span className="text-xs text-fq-text text-right">{value}</span>
           </div>
         ))}
       </div>

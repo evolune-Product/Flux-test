@@ -20,11 +20,11 @@ export function SectionHeader({
 }) {
   return (
     <div className={className}>
-      <h2 className={`text-lg font-semibold text-white ${titleClassName}`}>
+      <h2 className={`text-[13px] font-semibold text-fq-text ${titleClassName}`}>
         {title}
       </h2>
       {subtitle && (
-        <p className={`text-sm text-slate-400 mt-0.5 ${subtitleClassName}`}>
+        <p className={`text-[13px] text-fq-muted mt-0.5 ${subtitleClassName}`}>
           {subtitle}
         </p>
       )}

@@ -82,17 +82,17 @@ export default function ApiProfileBar({ baseUrl, auth, onUse, onClear, urlLabel 
 
   const row = compact ? 'flex flex-col items-stretch gap-2' : 'flex flex-wrap items-center gap-2';
   const grow = compact ? 'w-full min-w-0' : 'flex-1 min-w-[10rem]';
-  const field = 'px-3 py-2 bg-slate-900/60 border border-slate-700/70 rounded-lg text-sm text-white placeholder-slate-500 outline-none focus:border-blue-500/60';
-  const ghost = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-600/60 text-slate-300 hover:text-white hover:bg-white/5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
+  const field = 'px-3 py-2 bg-fq-panel border border-fq-line rounded text-[13px] text-fq-text placeholder:text-fq-disabled outline-none focus:border-fq-focus';
+  const ghost = 'inline-flex items-center gap-1.5 px-3 py-2 rounded text-xs font-semibold border border-fq-line-strong text-fq-soft hover:text-fq-text hover:bg-fq-raised transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
 
   return (
-    <div className={`rounded-xl border border-slate-700/60 bg-slate-800/40 ${compact ? 'p-2' : 'p-3'} ${className}`} data-testid="api-profile-bar">
+    <div className={`rounded border border-fq-line bg-fq-raised ${compact ? 'p-2' : 'p-3'} ${className}`} data-testid="api-profile-bar">
       {active ? (
         <div className={row}>
-          <p className={`text-slate-200 min-w-0 flex-1 ${compact ? 'text-xs leading-relaxed' : 'text-sm'}`}>
-            <Lock size={compact ? 12 : 14} className="inline-block text-emerald-400 mr-1.5 -mt-0.5" />
-            Using saved API <span className="font-semibold text-white break-words">{active.profile_name || 'saved API'}</span>
-            <span className="text-slate-400">
+          <p className={`text-fq-soft min-w-0 flex-1 ${compact ? 'text-xs leading-relaxed' : 'text-[13px]'}`}>
+            <Lock size={compact ? 12 : 14} className="inline-block text-fq-pass mr-1.5 -mt-0.5" />
+            Using saved API <span className="font-semibold text-fq-text break-words">{active.profile_name || 'saved API'}</span>
+            <span className="text-fq-muted">
               {' '}· {AUTH_TYPE_LABELS[(activeProfile || active).auth_type] || 'credentials'} · credentials stay encrypted on the server
             </span>
           </p>
@@ -151,7 +151,7 @@ export default function ApiProfileBar({ baseUrl, auth, onUse, onClear, urlLabel 
           )}
         </div>
       )}
-      {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-xs text-fq-fail">{error}</p>}
     </div>
   );
 }

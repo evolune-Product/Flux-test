@@ -28,37 +28,37 @@ const SUITES = [
   {
     id: 'health', name: 'Health & Availability',
     desc: 'Ping endpoints, verify uptime, response codes and latency',
-    icon: Globe, color: '#22c55e', glow: 'rgba(34,197,94,0.15)',
+    icon: Globe, color: 'var(--fq-pass)', glow: 'var(--fq-pass-bg)',
     weight: 0.25, alwaysOn: true,
   },
   {
     id: 'security', name: 'Security Probe',
     desc: 'SQL injection, XSS, path traversal, oversized payloads',
-    icon: Shield, color: '#ef4444', glow: 'rgba(239,68,68,0.15)',
+    icon: Shield, color: 'var(--fq-fail)', glow: 'var(--fq-fail-bg)',
     weight: 0.30,
   },
   {
     id: 'load', name: 'Load Simulation',
     desc: 'Concurrent requests, latency percentiles, throughput',
-    icon: TrendingUp, color: '#a855f7', glow: 'rgba(168,85,247,0.15)',
+    icon: TrendingUp, color: 'var(--fq-shield)', glow: 'var(--fq-info-bg)',
     weight: 0.20,
   },
   {
     id: 'functional', name: 'Functional Check',
     desc: 'Endpoint validation, JSON schema, status codes',
-    icon: CheckCircle, color: '#3b82f6', glow: 'rgba(59,130,246,0.15)',
+    icon: CheckCircle, color: 'var(--fq-link)', glow: 'var(--fq-info-bg)',
     weight: 0.15,
   },
   {
     id: 'rate_limit', name: 'Rate Limit Validation',
     desc: 'Burst detection, 429 responses, X-RateLimit headers',
-    icon: Gauge, color: '#f59e0b', glow: 'rgba(245,158,11,0.15)',
+    icon: Gauge, color: 'var(--fq-warn)', glow: 'var(--fq-warn-bg)',
     weight: 0.07,
   },
   {
     id: 'data_integrity', name: 'Data Integrity',
     desc: 'Response consistency, Content-Type, schema stability',
-    icon: Database, color: '#06b6d4', glow: 'rgba(6,182,212,0.15)',
+    icon: Database, color: 'var(--fq-link)', glow: 'var(--fq-info-bg)',
     weight: 0.03,
   },
 ];
@@ -75,49 +75,49 @@ function calcScore(results, selected) {
 
 function gateDecision(score, results) {
   const hasCritical = Object.values(results).some(r => r?.findings?.some(f => f.severity === 'CRITICAL'));
-  if (hasCritical || score < 50) return { label: 'DO NOT DEPLOY', color: '#ef4444', bg: 'rgba(239,68,68,0.08)', border: 'rgba(239,68,68,0.30)' };
-  if (score < 75)                 return { label: 'NEEDS ATTENTION', color: '#f59e0b', bg: 'rgba(245,158,11,0.08)', border: 'rgba(245,158,11,0.30)' };
-  return                                  { label: 'DEPLOY READY',   color: '#22c55e', bg: 'rgba(34,197,94,0.08)',  border: 'rgba(34,197,94,0.30)' };
+  if (hasCritical || score < 50) return { label: 'DO NOT DEPLOY', color: 'var(--fq-fail)', bg: 'var(--fq-fail-bg)', border: 'var(--fq-fail-line)' };
+  if (score < 75)                 return { label: 'NEEDS ATTENTION', color: 'var(--fq-warn)', bg: 'var(--fq-warn-bg)', border: 'var(--fq-warn)' };
+  return                                  { label: 'DEPLOY READY',   color: 'var(--fq-pass)', bg: 'var(--fq-pass-bg)',  border: 'var(--fq-pass)' };
 }
 
 function statusColor(s) {
-  if (s === 'PASS') return '#22c55e';
-  if (s === 'WARN') return '#f59e0b';
-  return '#ef4444';
+  if (s === 'PASS') return 'var(--fq-pass)';
+  if (s === 'WARN') return 'var(--fq-warn)';
+  return 'var(--fq-fail)';
 }
 
 function scoreColor(n) {
-  if (n >= 80) return '#22c55e';
-  if (n >= 55) return '#f59e0b';
-  return '#ef4444';
+  if (n >= 80) return 'var(--fq-pass)';
+  if (n >= 55) return 'var(--fq-warn)';
+  return 'var(--fq-fail)';
 }
 
 // ─── Small reusable UI parts ─────────────────────────────────────────────────
 const Card = ({ children, className = '', style = {} }) => (
-  <div className={`rounded-xl overflow-hidden ${className}`}
-    style={{ background: 'rgba(9,12,22,0.80)', border: '1px solid rgba(255,255,255,0.07)', ...style }}>
+  <div className={`rounded overflow-hidden ${className}`}
+    style={{ background: 'var(--fq-app)', border: '1px solid var(--fq-line)', ...style }}>
     {children}
   </div>
 );
 
 const Input = ({ label, ...props }) => (
   <div>
-    {label && <label className="block text-sm font-medium text-slate-400 mb-1.5">{label}</label>}
+    {label && <label className="block text-[13px] font-medium text-fq-muted mb-1.5">{label}</label>}
     <input
       {...props}
-      className="w-full px-3 py-2 rounded-lg text-base text-slate-200 placeholder-slate-600 outline-none focus:ring-1 font-mono"
-      style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)', focusRingColor: '#3b82f6' }}
+      className="w-full px-3 py-2 rounded text-[13px] text-fq-soft placeholder:text-fq-disabled outline-none font-mono"
+      style={{ background: 'var(--fq-raised)', border: '1px solid var(--fq-line)', focusRingColor: 'var(--fq-link)' }}
     />
   </div>
 );
 
 const Select = ({ label, children, ...props }) => (
   <div>
-    {label && <label className="block text-sm font-medium text-slate-400 mb-1.5">{label}</label>}
+    {label && <label className="block text-[13px] font-medium text-fq-muted mb-1.5">{label}</label>}
     <select
       {...props}
-      className="w-full px-3 py-2 rounded-lg text-base text-slate-200 outline-none"
-      style={{ background: 'rgba(20,24,40,0.95)', border: '1px solid rgba(255,255,255,0.09)' }}
+      className="w-full px-3 py-2 rounded text-[13px] text-fq-soft outline-none"
+      style={{ background: 'var(--fq-app)', border: '1px solid var(--fq-line)' }}
     >
       {children}
     </select>
@@ -418,36 +418,36 @@ export default function ProductionGateApp({ user, onLogout }) {
             onClick={() => setProfilesOpen(o => !o)}
           >
             <div className="flex items-center gap-2.5">
-              <FileText size={15} className="text-slate-500" />
-              <span className="text-sm font-semibold text-slate-300">Saved Profiles</span>
+              <FileText size={15} className="text-fq-muted" />
+              <span className="text-[13px] font-semibold text-fq-soft">Saved Profiles</span>
               {savedProfiles.length > 0 && (
                 <span className="text-xs px-2 py-0.5 rounded-full font-mono"
-                  style={{ background: 'rgba(59,130,246,0.15)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.25)' }}>
+                  style={{ background: 'var(--fq-info-bg)', color: 'var(--fq-link)', border: '1px solid var(--fq-focus)' }}>
                   {savedProfiles.length}
                 </span>
               )}
             </div>
-            <ChevronRight size={14} className="text-slate-600" style={{ transform: profilesOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }} />
+            <ChevronRight size={14} className="text-fq-muted" style={{ transform: profilesOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }} />
           </button>
           {profilesOpen && (
-            <div className="px-5 pb-4 space-y-2" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+            <div className="px-5 pb-4 space-y-2" style={{ borderTop: '1px solid var(--fq-line)' }}>
               {savedProfiles.length === 0 ? (
-                <p className="text-sm text-slate-600 py-2 font-mono">no saved profiles — save one below</p>
+                <p className="text-[13px] text-fq-muted py-2 font-mono">no saved profiles — save one below</p>
               ) : savedProfiles.map(p => (
-                <div key={p.profileId} className="flex items-center justify-between gap-2 rounded-lg px-3 py-2"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                <div key={p.profileId} className="flex items-center justify-between gap-2 rounded px-3 py-2"
+                  style={{ background: 'var(--fq-panel)', border: '1px solid var(--fq-line)' }}>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-300 truncate">{p.name}</div>
-                    <div className="text-xs font-mono text-slate-600 truncate">{p.baseUrl}</div>
+                    <div className="text-[13px] font-semibold text-fq-soft truncate">{p.name}</div>
+                    <div className="text-xs font-mono text-fq-muted truncate">{p.baseUrl}</div>
                   </div>
                   <div className="flex items-center gap-1.5 flex-shrink-0">
                     <button onClick={() => loadProfile(p)}
-                      className="text-sm px-2.5 py-1 rounded font-mono text-blue-400 hover:text-blue-300 transition-colors"
-                      style={{ background: 'rgba(59,130,246,0.10)', border: '1px solid rgba(59,130,246,0.20)' }}>
+                      className="text-[13px] px-2.5 py-1 rounded font-mono text-fq-link hover:text-fq-link transition-colors"
+                      style={{ background: 'var(--fq-info-bg)', border: '1px solid var(--fq-focus)' }}>
                       Load
                     </button>
                     <button onClick={() => deleteProfile(p.profileId)}
-                      className="p-1 rounded text-slate-600 hover:text-red-400 transition-colors">
+                      className="p-1 rounded text-fq-muted hover:text-fq-fail transition-colors">
                       <Trash2 size={12} />
                     </button>
                   </div>
@@ -461,8 +461,8 @@ export default function ProductionGateApp({ user, onLogout }) {
         <Card>
           <div className="px-5 py-4 space-y-4">
             <div className="flex items-center gap-2.5 mb-1">
-              <Globe size={15} className="text-blue-400" />
-              <span className="text-sm font-semibold text-slate-200">Environment Config</span>
+              <Globe size={15} className="text-fq-link" />
+              <span className="text-[13px] font-semibold text-fq-soft">Environment Config</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -491,15 +491,15 @@ export default function ProductionGateApp({ user, onLogout }) {
 
             {/* Auth */}
             <div>
-              <label className="block text-sm font-medium text-slate-400 mb-2">Authentication</label>
+              <label className="block text-[13px] font-medium text-fq-muted mb-2">Authentication</label>
               <div className="flex gap-1.5 flex-wrap mb-3">
                 {['none', 'bearer', 'api_key', 'basic'].map(t => (
                   <button key={t} onClick={() => setProfile(p => ({ ...p, authType: t }))}
-                    className="px-3 py-1 rounded text-sm font-mono transition-all"
+                    className="px-3 py-1 rounded text-[13px] font-mono transition-all"
                     style={{
-                      background: profile.authType === t ? 'rgba(59,130,246,0.20)' : 'rgba(255,255,255,0.04)',
-                      border: `1px solid ${profile.authType === t ? 'rgba(59,130,246,0.50)' : 'rgba(255,255,255,0.08)'}`,
-                      color: profile.authType === t ? '#93c5fd' : '#64748b',
+                      background: profile.authType === t ? 'var(--fq-info-bg)' : 'var(--fq-raised)',
+                      border: `1px solid ${profile.authType === t ? 'var(--fq-focus)' : 'var(--fq-line)'}`,
+                      color: profile.authType === t ? 'var(--fq-link)' : 'var(--fq-muted)',
                     }}>
                     {t === 'none' ? 'None' : t === 'bearer' ? 'Bearer Token' : t === 'api_key' ? 'API Key' : 'Basic Auth'}
                   </button>
@@ -529,28 +529,28 @@ export default function ProductionGateApp({ user, onLogout }) {
 
             {/* Custom Headers */}
             <div>
-              <label className="block text-sm font-medium text-slate-400 mb-1.5">Custom Headers (JSON)</label>
+              <label className="block text-[13px] font-medium text-fq-muted mb-1.5">Custom Headers (JSON)</label>
               <textarea rows={2} value={profile.customHeaders}
                 onChange={e => setProfile(p => ({ ...p, customHeaders: e.target.value }))}
                 placeholder='{"X-Environment": "production", "X-App-Version": "2.1.0"}'
-                className="w-full px-3 py-2 rounded-lg text-sm text-slate-300 placeholder-slate-700 outline-none font-mono resize-none"
-                style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)' }}
+                className="w-full px-3 py-2 rounded text-[13px] text-fq-soft placeholder:text-fq-disabled outline-none font-mono resize-none"
+                style={{ background: 'var(--fq-raised)', border: '1px solid var(--fq-line)' }}
               />
             </div>
 
             {/* Load Config */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1.5">
+                <label className="block text-[13px] font-medium text-fq-muted mb-1.5">
                   Concurrent Users
-                  <span className="ml-1.5 text-blue-400 font-mono">{profile.concurrentUsers}</span>
+                  <span className="ml-1.5 text-fq-link font-mono">{profile.concurrentUsers}</span>
                 </label>
                 <input type="range" min={5} max={50} step={5} value={profile.concurrentUsers}
                   onChange={e => setProfile(p => ({ ...p, concurrentUsers: +e.target.value }))}
                   className="w-full h-1.5 rounded-full appearance-none cursor-pointer"
-                  style={{ background: `linear-gradient(to right, #3b82f6 ${(profile.concurrentUsers - 5) / 45 * 100}%, rgba(255,255,255,0.1) 0%)` }}
+                  style={{ background: `var(--fq-action)${(profile.concurrentUsers - 5) / 45 * 100}%, var(--fq-selected) 0%)` }}
                 />
-                <div className="flex justify-between text-sm font-mono text-slate-700 mt-1">
+                <div className="flex justify-between text-[13px] font-mono text-fq-muted mt-1">
                   <span>5</span><span>50</span>
                 </div>
               </div>
@@ -566,41 +566,41 @@ export default function ProductionGateApp({ user, onLogout }) {
         <Card>
           <div className="px-5 py-4">
             <div className="flex items-center gap-2.5 mb-3">
-              <ArrowRight size={14} className="text-slate-500" />
-              <span className="text-sm font-semibold text-slate-200">Endpoint Paths</span>
-              <span className="text-xs text-slate-600 font-mono">(optional — improves accuracy)</span>
+              <ArrowRight size={14} className="text-fq-muted" />
+              <span className="text-[13px] font-semibold text-fq-soft">Endpoint Paths</span>
+              <span className="text-xs text-fq-muted font-mono">(optional — improves accuracy)</span>
             </div>
             {/* Add endpoint row */}
             <div className="flex gap-2 mb-3">
               <select value={newEndpointMethod} onChange={e => setNewEndpointMethod(e.target.value)}
-                className="px-2 py-1.5 rounded text-sm font-mono text-slate-300 outline-none flex-shrink-0"
-                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)', minWidth: 80 }}>
+                className="px-2 py-1.5 rounded text-[13px] font-mono text-fq-soft outline-none flex-shrink-0"
+                style={{ background: 'var(--fq-raised)', border: '1px solid var(--fq-line)', minWidth: 80 }}>
                 {['GET','POST','PUT','PATCH','DELETE'].map(m => <option key={m}>{m}</option>)}
               </select>
               <input value={newEndpointPath} onChange={e => setNewEndpointPath(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && addEndpoint()}
                 placeholder="/api/users"
-                className="flex-1 px-3 py-1.5 rounded text-sm font-mono text-slate-300 placeholder-slate-700 outline-none"
-                style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)' }}
+                className="flex-1 px-3 py-1.5 rounded text-[13px] font-mono text-fq-soft placeholder:text-fq-disabled outline-none"
+                style={{ background: 'var(--fq-raised)', border: '1px solid var(--fq-line)' }}
               />
               <button onClick={addEndpoint}
-                className="flex-shrink-0 px-3 py-1.5 rounded flex items-center gap-1 text-sm font-mono text-emerald-400 transition-colors hover:text-emerald-300"
-                style={{ background: 'rgba(34,197,94,0.10)', border: '1px solid rgba(34,197,94,0.25)' }}>
+                className="flex-shrink-0 px-3 py-1.5 rounded flex items-center gap-1 text-[13px] font-mono text-fq-pass transition-colors hover:text-fq-pass"
+                style={{ background: 'var(--fq-pass-bg)', border: '1px solid var(--fq-pass)' }}>
                 <Plus size={12} /> Add
               </button>
             </div>
             {/* Endpoint list */}
             {profile.endpoints.length === 0 ? (
-              <p className="text-sm font-mono text-slate-700">no endpoints added — base URL will be probed</p>
+              <p className="text-[13px] font-mono text-fq-muted">no endpoints added — base URL will be probed</p>
             ) : (
               <div className="space-y-1.5">
                 {profile.endpoints.map((ep, i) => (
                   <div key={i} className="flex items-center gap-2 rounded px-3 py-1.5"
-                    style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                    <span className="text-xs font-black font-mono px-1.5 py-0.5 rounded flex-shrink-0"
-                      style={{ background: 'rgba(59,130,246,0.15)', color: '#93c5fd' }}>{ep.method}</span>
-                    <span className="text-sm font-mono text-slate-400 flex-1 truncate">{ep.path}</span>
-                    <button onClick={() => removeEndpoint(i)} className="text-slate-700 hover:text-red-400 transition-colors flex-shrink-0">
+                    style={{ background: 'var(--fq-panel)', border: '1px solid var(--fq-line)' }}>
+                    <span className="text-xs font-semibold font-mono px-1.5 py-0.5 rounded flex-shrink-0"
+                      style={{ background: 'var(--fq-info-bg)', color: 'var(--fq-link)' }}>{ep.method}</span>
+                    <span className="text-[13px] font-mono text-fq-muted flex-1 truncate">{ep.path}</span>
+                    <button onClick={() => removeEndpoint(i)} className="text-fq-muted hover:text-fq-fail transition-colors flex-shrink-0">
                       <X size={12} />
                     </button>
                   </div>
@@ -613,20 +613,20 @@ export default function ProductionGateApp({ user, onLogout }) {
         {/* Save Profile + Launch */}
         <div className="flex gap-3">
           <button onClick={saveProfile}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-mono text-slate-400 transition-all hover:text-slate-200"
-            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)' }}>
+            className="flex items-center gap-2 px-4 py-2.5 rounded text-[13px] font-mono text-fq-muted transition-all hover:text-fq-soft"
+            style={{ background: 'var(--fq-raised)', border: '1px solid var(--fq-line)' }}>
             <Save size={14} /> Save Profile
           </button>
           <button
             disabled={!profile.baseUrl.trim()}
             onClick={runGate}
-            className="flex-1 flex items-center justify-center gap-2.5 py-2.5 rounded-xl text-sm font-bold text-white transition-all"
+            className="flex-1 flex items-center justify-center gap-2.5 py-2.5 rounded text-[13px] font-semibold text-fq-text transition-all"
             style={{
               background: profile.baseUrl.trim()
-                ? 'linear-gradient(135deg,#1d4ed8,#7c3aed)'
-                : 'rgba(255,255,255,0.04)',
+                ? 'var(--fq-action)'
+                : 'var(--fq-raised)', color: profile.baseUrl.trim() ? 'var(--fq-on-action)' : 'var(--fq-muted)',
               opacity: profile.baseUrl.trim() ? 1 : 0.4,
-              boxShadow: profile.baseUrl.trim() ? '0 4px 20px rgba(59,130,246,0.35)' : 'none',
+              boxShadow: profile.baseUrl.trim() ? 'none' : 'none',
             }}>
             <Play size={16} />
             Launch Production Gate
@@ -639,8 +639,8 @@ export default function ProductionGateApp({ user, onLogout }) {
         <Card>
           <div className="px-5 py-4">
             <div className="flex items-center gap-2.5 mb-4">
-              <Shield size={15} className="text-purple-400" />
-              <span className="text-sm font-semibold text-slate-200">Test Suites</span>
+              <Shield size={15} className="text-fq-shield" />
+              <span className="text-[13px] font-semibold text-fq-soft">Test Suites</span>
             </div>
             <div className="space-y-2">
               {SUITES.map(suite => {
@@ -648,39 +648,39 @@ export default function ProductionGateApp({ user, onLogout }) {
                 const on    = selectedSuites.includes(suite.id);
                 return (
                   <button key={suite.id} onClick={() => toggleSuite(suite.id)}
-                    className="w-full text-left rounded-lg px-3 py-3 transition-all duration-150"
+                    className="w-full text-left rounded px-3 py-3 transition-all duration-150"
                     style={{
-                      background: on ? suite.glow : 'rgba(255,255,255,0.02)',
-                      border: `1px solid ${on ? suite.color + '40' : 'rgba(255,255,255,0.06)'}`,
+                      background: on ? suite.glow : 'var(--fq-panel)',
+                      border: `1px solid ${on ? `color-mix(in srgb, ${suite.color} 25%, transparent)` : 'var(--fq-line)'}`,
                     }}>
                     <div className="flex items-start gap-3">
-                      <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                        style={{ background: on ? suite.color + '25' : 'rgba(255,255,255,0.04)' }}>
-                        <SIcon size={14} style={{ color: on ? suite.color : '#475569' }} />
+                      <div className="w-7 h-7 rounded flex items-center justify-center flex-shrink-0"
+                        style={{ background: on ? `color-mix(in srgb, ${suite.color} 15%, transparent)` : 'var(--fq-raised)' }}>
+                        <SIcon size={14} style={{ color: on ? suite.color : 'var(--fq-muted)' }} />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-sm font-bold" style={{ color: on ? '#e2e8f0' : '#475569' }}>
+                          <span className="text-[13px] font-semibold" style={{ color: on ? 'var(--fq-text)' : 'var(--fq-muted)' }}>
                             {suite.name}
                           </span>
                           <div className="flex items-center gap-1 flex-shrink-0">
                             {suite.alwaysOn && (
                               <span className="text-xs font-mono px-1.5 py-0.5 rounded"
-                                style={{ background: 'rgba(34,197,94,0.12)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.25)' }}>
+                                style={{ background: 'var(--fq-pass-bg)', color: 'var(--fq-pass)', border: '1px solid var(--fq-pass)' }}>
                                 required
                               </span>
                             )}
                             <span className="text-xs font-mono px-1.5 py-0.5 rounded"
-                              style={{ background: 'rgba(255,255,255,0.04)', color: '#475569', border: '1px solid rgba(255,255,255,0.07)' }}>
+                              style={{ background: 'var(--fq-raised)', color: 'var(--fq-muted)', border: '1px solid var(--fq-line)' }}>
                               {Math.round(suite.weight * 100)}%
                             </span>
                             <div className="w-4 h-4 rounded border flex items-center justify-center flex-shrink-0"
-                              style={{ borderColor: on ? suite.color : '#334155', background: on ? suite.color + '30' : 'transparent' }}>
+                              style={{ borderColor: on ? suite.color : 'var(--fq-line)', background: on ? `color-mix(in srgb, ${suite.color} 19%, transparent)` : 'transparent' }}>
                               {on && <div className="w-2 h-2 rounded-sm" style={{ background: suite.color }} />}
                             </div>
                           </div>
                         </div>
-                        <p className="text-sm mt-0.5 leading-relaxed" style={{ color: on ? '#64748b' : '#1e293b' }}>
+                        <p className="text-[13px] mt-0.5 leading-relaxed" style={{ color: on ? 'var(--fq-muted)' : 'var(--fq-text)' }}>
                           {suite.desc}
                         </p>
                       </div>
@@ -691,9 +691,9 @@ export default function ProductionGateApp({ user, onLogout }) {
             </div>
 
             {/* Weight total */}
-            <div className="mt-4 pt-3 flex items-center justify-between" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-              <span className="text-sm font-mono text-slate-700">weighted coverage</span>
-              <span className="text-sm font-mono font-bold text-blue-400">
+            <div className="mt-4 pt-3 flex items-center justify-between" style={{ borderTop: '1px solid var(--fq-line)' }}>
+              <span className="text-[13px] font-mono text-fq-muted">weighted coverage</span>
+              <span className="text-[13px] font-mono font-semibold text-fq-link">
                 {Math.round(selectedSuites.reduce((acc, id) => acc + (SUITES.find(s=>s.id===id)?.weight||0), 0) * 100)}%
               </span>
             </div>
@@ -711,16 +711,16 @@ export default function ProductionGateApp({ user, onLogout }) {
         <Card>
           <div className="px-5 py-4">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-sm font-bold text-slate-200">Suite Progress</span>
+              <span className="text-[13px] font-semibold text-fq-soft">Suite Progress</span>
               <div className="flex items-center gap-2">
                 <button onClick={() => { stopRef.current = true; }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-mono text-red-400 transition-all hover:text-red-300"
-                  style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.25)' }}>
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded text-[13px] font-mono text-fq-fail transition-all hover:text-fq-fail"
+                  style={{ background: 'var(--fq-fail-bg)', border: '1px solid var(--fq-fail-line)' }}>
                   <Square size={10} /> Stop
                 </button>
                 <button onClick={loadNewSuite}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-mono text-emerald-400 transition-all hover:text-emerald-300"
-                  style={{ background: 'rgba(34,197,94,0.10)', border: '1px solid rgba(34,197,94,0.25)' }}>
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded text-[13px] font-mono text-fq-pass transition-all hover:text-fq-pass"
+                  style={{ background: 'var(--fq-pass-bg)', border: '1px solid var(--fq-pass)' }}>
                   <Plus size={10} /> New Suite
                 </button>
               </div>
@@ -736,38 +736,38 @@ export default function ProductionGateApp({ user, onLogout }) {
                 return (
                   <div key={id}>
                     <div className="flex items-center gap-3 mb-1.5">
-                      <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                        style={{ background: active ? suite?.color + '25' : done ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)' }}>
+                      <div className="w-7 h-7 rounded flex items-center justify-center flex-shrink-0"
+                        style={{ background: active ? `color-mix(in srgb, ${suite?.color} 15%, transparent)` : done ? 'var(--fq-pass-bg)' : 'var(--fq-raised)' }}>
                         {active
                           ? <Loader size={13} style={{ color: suite?.color, animation: 'spin 1s linear infinite' }} />
                           : done
                           ? <CheckCircle size={13} style={{ color: statusColor(result?.status) }} />
-                          : <SIcon size={13} style={{ color: '#1e293b' }} />
+                          : <SIcon size={13} style={{ color: 'var(--fq-text)' }} />
                         }
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-semibold" style={{ color: active ? '#e2e8f0' : done ? '#94a3b8' : '#334155' }}>
+                          <span className="text-[13px] font-semibold" style={{ color: active ? 'var(--fq-text)' : done ? 'var(--fq-text)' : 'var(--fq-text)' }}>
                             {suite?.name}
                           </span>
                           {done && result && (
-                            <span className="text-sm font-mono font-bold" style={{ color: scoreColor(result.score) }}>
+                            <span className="text-[13px] font-mono font-semibold" style={{ color: scoreColor(result.score) }}>
                               {result.score}/100
                             </span>
                           )}
-                          {active && <span className="text-sm font-mono text-blue-400 animate-pulse">running...</span>}
-                          {waiting && <span className="text-sm font-mono text-slate-700">waiting</span>}
+                          {active && <span className="text-[13px] font-mono text-fq-link animate-pulse">running...</span>}
+                          {waiting && <span className="text-[13px] font-mono text-fq-muted">waiting</span>}
                         </div>
                       </div>
                     </div>
                     {/* Progress bar */}
-                    <div className="h-1 rounded-full overflow-hidden ml-10" style={{ background: 'rgba(255,255,255,0.05)' }}>
+                    <div className="h-1 rounded-full overflow-hidden ml-10" style={{ background: 'var(--fq-raised)' }}>
                       <div className="h-full rounded-full transition-all duration-500"
                         style={{
                           width: done ? '100%' : active ? '60%' : '0%',
                           background: done
-                            ? `linear-gradient(90deg, ${statusColor(result?.status)}, ${statusColor(result?.status)}bb)`
-                            : `linear-gradient(90deg, ${suite?.color}, ${suite?.color}88)`,
+                            ? `var(--fq-action)${statusColor(result?.status)}, color-mix(in srgb, ${statusColor(result?.status)} 73%, transparent))`
+                            : `var(--fq-action)${suite?.color}, color-mix(in srgb, ${suite?.color} 53%, transparent))`,
                           animation: active ? 'loadPulse 1.5s ease-in-out infinite' : 'none',
                         }}
                       />
@@ -783,14 +783,14 @@ export default function ProductionGateApp({ user, onLogout }) {
         {Object.keys(suiteResults).length > 0 && (
           <Card>
             <div className="px-5 py-4">
-              <span className="text-sm font-semibold text-slate-400">Live Results</span>
+              <span className="text-[13px] font-semibold text-fq-muted">Live Results</span>
               <div className="mt-3 space-y-1.5">
                 {Object.entries(suiteResults).map(([id, r]) => (
                   <div key={id} className="flex items-center justify-between">
-                    <span className="text-sm text-slate-500">{SUITES.find(s=>s.id===id)?.name}</span>
+                    <span className="text-[13px] text-fq-muted">{SUITES.find(s=>s.id===id)?.name}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-mono" style={{ color: scoreColor(r.score) }}>{r.score}/100</span>
-                      <span className="text-sm font-bold font-mono" style={{ color: statusColor(r.status) }}>{r.status}</span>
+                      <span className="text-[13px] font-mono" style={{ color: scoreColor(r.score) }}>{r.score}/100</span>
+                      <span className="text-[13px] font-semibold font-mono" style={{ color: statusColor(r.status) }}>{r.status}</span>
                     </div>
                   </div>
                 ))}
@@ -802,15 +802,15 @@ export default function ProductionGateApp({ user, onLogout }) {
 
       {/* Live Log terminal */}
       <div className="xl:col-span-3">
-        <div className="rounded-xl overflow-hidden font-mono text-sm h-full" style={{ background: 'rgba(4,7,15,0.97)', border: '1px solid rgba(255,255,255,0.08)' }}>
-          <div className="flex items-center gap-1.5 px-4 py-2.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.3)' }}>
+        <div className="rounded overflow-hidden font-mono text-[13px] h-full" style={{ background: 'var(--fq-app)', border: '1px solid var(--fq-line)' }}>
+          <div className="flex items-center gap-1.5 px-4 py-2.5" style={{ borderBottom: '1px solid var(--fq-line)', background: 'var(--fq-app)' }}>
             <div className="w-2.5 h-2.5 rounded-full bg-[#ff5f57]" />
             <div className="w-2.5 h-2.5 rounded-full bg-[#febc2e]" />
             <div className="w-2.5 h-2.5 rounded-full bg-[#28c840]" />
-            <span className="ml-2 text-xs tracking-wider text-slate-600">flasqo / prod-gate / live-log</span>
+            <span className="ml-2 text-xs tracking-wider text-fq-muted">flasqo / prod-gate / live-log</span>
             <div className="ml-auto flex items-center gap-1.5">
-              <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs text-green-400/70">running</span>
+              <div className="w-1.5 h-1.5 rounded-full bg-fq-pass animate-pulse" />
+              <span className="text-xs text-fq-pass">running</span>
             </div>
           </div>
           <div className="p-4 overflow-y-auto" style={{ height: 420 }}>
@@ -823,12 +823,12 @@ export default function ProductionGateApp({ user, onLogout }) {
               return (
                 <div key={i} className="leading-relaxed"
                   style={{
-                    color: isGate ? '#f0abfc'
-                         : isError ? '#f87171'
-                         : isWarn  ? '#fbbf24'
-                         : isSuccess ? '#4ade80'
-                         : l.startsWith('[') && l.indexOf(']') < 12 ? '#64748b'
-                         : '#475569',
+                    color: isGate ? 'var(--fq-shield)'
+                         : isError ? 'var(--fq-fail)'
+                         : isWarn  ? 'var(--fq-warn)'
+                         : isSuccess ? 'var(--fq-pass)'
+                         : l.startsWith('[') && l.indexOf(']') < 12 ? 'var(--fq-muted)'
+                         : 'var(--fq-muted)',
                     marginTop: isSection ? '12px' : undefined,
                     fontWeight: isGate ? '700' : undefined,
                   }}>
@@ -838,9 +838,9 @@ export default function ProductionGateApp({ user, onLogout }) {
             })}
             <div ref={logsEndRef} />
             {currentSuite && (
-              <div className="flex items-center gap-1 mt-2" style={{ color: '#475569' }}>
+              <div className="flex items-center gap-1 mt-2" style={{ color: 'var(--fq-muted)' }}>
                 <span>&gt;</span>
-                <span className="inline-block w-1.5 h-3 ml-0.5 animate-pulse" style={{ background: '#475569' }} />
+                <span className="inline-block w-1.5 h-3 ml-0.5 animate-pulse" style={{ background: 'var(--fq-selected)' }} />
               </div>
             )}
           </div>
@@ -867,41 +867,41 @@ export default function ProductionGateApp({ user, onLogout }) {
       <div className="space-y-5">
         {/* Score header */}
         <Card>
-          <div className="px-6 py-6">
+          <div className="px-4 py-4">
             <div className="flex flex-col sm:flex-row items-center gap-6">
               {/* Score ring */}
               <div className="relative flex-shrink-0">
                 <svg width={130} height={130} viewBox="0 0 130 130">
-                  <circle cx={65} cy={65} r={52} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={10} />
+                  <circle cx={65} cy={65} r={52} fill="none" stroke="var(--fq-raised)" strokeWidth={10} />
                   <circle cx={65} cy={65} r={52} fill="none"
                     stroke={scoreColor(score)} strokeWidth={10}
                     strokeDasharray={ringDash} strokeDashoffset={ringOffset}
                     strokeLinecap="round"
-                    style={{ transform: 'rotate(-90deg)', transformOrigin: '65px 65px', transition: 'stroke-dashoffset 1.2s ease-out', filter: `drop-shadow(0 0 8px ${scoreColor(score)}70)` }}
+                    style={{ transform: 'rotate(-90deg)', transformOrigin: '65px 65px', transition: 'stroke-dashoffset 1.2s ease-out', filter: `drop-shadow(0 0 8px color-mix(in srgb, ${scoreColor(score)} 44%, transparent))` }}
                   />
                   <text x={65} y={60} textAnchor="middle" fill={scoreColor(score)} fontSize={28} fontWeight={800} fontFamily="monospace">{score}</text>
-                  <text x={65} y={76} textAnchor="middle" fill="#475569" fontSize={10} fontFamily="monospace">/100</text>
+                  <text x={65} y={76} textAnchor="middle" fill="var(--fq-muted)" fontSize={10} fontFamily="monospace">/100</text>
                 </svg>
               </div>
 
               {/* Decision + stats */}
               <div className="flex-1 w-full">
-                <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl mb-4"
+                <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded mb-4"
                   style={{ background: decision.bg, border: `1px solid ${decision.border}` }}>
                   <div className="w-2 h-2 rounded-full animate-pulse" style={{ background: decision.color }} />
-                  <span className="text-base font-black tracking-wider" style={{ color: decision.color }}>{decision.label}</span>
+                  <span className="text-[13px] font-semibold tracking-wider" style={{ color: decision.color }}>{decision.label}</span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
                   {[
-                    { label: 'Critical', value: criticals.length, color: '#ef4444' },
-                    { label: 'Warnings', value: warnings.length, color: '#f59e0b' },
-                    { label: 'Suites Run', value: selectedSuites.length, color: '#3b82f6' },
+                    { label: 'Critical', value: criticals.length, color: 'var(--fq-fail)' },
+                    { label: 'Warnings', value: warnings.length, color: 'var(--fq-warn)' },
+                    { label: 'Suites Run', value: selectedSuites.length, color: 'var(--fq-link)' },
                   ].map(stat => (
-                    <div key={stat.label} className="rounded-lg px-3 py-2.5 text-center"
-                      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                      <div className="text-lg font-black font-mono" style={{ color: stat.color }}>{stat.value}</div>
-                      <div className="text-sm text-slate-600 mt-0.5">{stat.label}</div>
+                    <div key={stat.label} className="rounded px-3 py-2.5 text-center"
+                      style={{ background: 'var(--fq-panel)', border: '1px solid var(--fq-line)' }}>
+                      <div className="text-[13px] font-semibold font-mono" style={{ color: stat.color }}>{stat.value}</div>
+                      <div className="text-[13px] text-fq-muted mt-0.5">{stat.label}</div>
                     </div>
                   ))}
                 </div>
@@ -910,13 +910,13 @@ export default function ProductionGateApp({ user, onLogout }) {
               {/* Actions */}
               <div className="flex sm:flex-col gap-2 flex-shrink-0">
                 <button onClick={() => { setPhase('config'); }}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-mono text-slate-400 transition-all hover:text-slate-200"
-                  style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)' }}>
+                  className="flex items-center gap-1.5 px-4 py-2 rounded text-[13px] font-mono text-fq-muted transition-all hover:text-fq-soft"
+                  style={{ background: 'var(--fq-raised)', border: '1px solid var(--fq-line)' }}>
                   <RefreshCw size={12} /> Re-run
                 </button>
                 <button onClick={loadNewSuite}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-mono text-emerald-400 transition-all hover:text-emerald-300"
-                  style={{ background: 'rgba(34,197,94,0.10)', border: '1px solid rgba(34,197,94,0.25)' }}>
+                  className="flex items-center gap-1.5 px-4 py-2 rounded text-[13px] font-mono text-fq-pass transition-all hover:text-fq-pass"
+                  style={{ background: 'var(--fq-pass-bg)', border: '1px solid var(--fq-pass)' }}>
                   <Plus size={12} /> New Suite
                 </button>
                 <button onClick={() => {
@@ -924,8 +924,8 @@ export default function ProductionGateApp({ user, onLogout }) {
                   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `prod-gate-${Date.now()}.json` });
                   a.click();
                 }}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-mono text-blue-400 transition-all hover:text-blue-300"
-                  style={{ background: 'rgba(59,130,246,0.10)', border: '1px solid rgba(59,130,246,0.25)' }}>
+                  className="flex items-center gap-1.5 px-4 py-2 rounded text-[13px] font-mono text-fq-link transition-all hover:text-fq-link"
+                  style={{ background: 'var(--fq-info-bg)', border: '1px solid var(--fq-focus)' }}>
                   <Download size={12} /> Export
                 </button>
               </div>
@@ -941,18 +941,18 @@ export default function ProductionGateApp({ user, onLogout }) {
             const SIcon = suite?.icon || Activity;
             if (!r) return null;
             return (
-              <div key={id} className="rounded-xl overflow-hidden"
-                style={{ background: 'rgba(9,12,22,0.80)', border: `1px solid ${statusColor(r.status)}25` }}>
-                <div className="h-0.5" style={{ background: `linear-gradient(90deg, ${suite?.color}, ${suite?.color}80)` }} />
+              <div key={id} className="rounded overflow-hidden"
+                style={{ background: 'var(--fq-app)', border: `1px solid color-mix(in srgb, ${statusColor(r.status)} 15%, transparent)` }}>
+                <div className="h-0.5" style={{ background: `var(--fq-action)${suite?.color}, color-mix(in srgb, ${suite?.color} 50%, transparent))` }} />
                 <div className="p-3 text-center">
-                  <div className="w-8 h-8 rounded-lg mx-auto mb-2 flex items-center justify-center"
-                    style={{ background: suite?.color + '20' }}>
+                  <div className="w-8 h-8 rounded mx-auto mb-2 flex items-center justify-center"
+                    style={{ background: `color-mix(in srgb, ${suite?.color} 13%, transparent)` }}>
                     <SIcon size={15} style={{ color: suite?.color }} />
                   </div>
-                  <div className="text-lg font-black font-mono" style={{ color: scoreColor(r.score) }}>{r.score}</div>
-                  <div className="text-sm font-mono mt-0.5" style={{ color: statusColor(r.status) }}>{r.status}</div>
-                  <div className="text-sm text-slate-700 mt-1 truncate">{suite?.name}</div>
-                  {r.summary && <div className="text-sm text-slate-700 mt-1 leading-tight truncate">{r.summary}</div>}
+                  <div className="text-[13px] font-semibold font-mono" style={{ color: scoreColor(r.score) }}>{r.score}</div>
+                  <div className="text-[13px] font-mono mt-0.5" style={{ color: statusColor(r.status) }}>{r.status}</div>
+                  <div className="text-[13px] text-fq-muted mt-1 truncate">{suite?.name}</div>
+                  {r.summary && <div className="text-[13px] text-fq-muted mt-1 leading-tight truncate">{r.summary}</div>}
                 </div>
               </div>
             );
@@ -964,25 +964,25 @@ export default function ProductionGateApp({ user, onLogout }) {
           <Card>
             <div className="px-5 py-4">
               <div className="flex items-center gap-2.5 mb-4">
-                <AlertTriangle size={15} className="text-yellow-500" />
-                <span className="text-sm font-bold text-slate-200">Findings</span>
-                <span className="text-xs font-mono text-slate-600">{findings.length} total</span>
+                <AlertTriangle size={15} className="text-fq-warn" />
+                <span className="text-[13px] font-semibold text-fq-soft">Findings</span>
+                <span className="text-xs font-mono text-fq-muted">{findings.length} total</span>
               </div>
               <div className="space-y-2">
                 {[...criticals, ...warnings].map((f, i) => (
-                  <div key={i} className="flex items-start gap-3 rounded-lg px-3 py-2.5"
+                  <div key={i} className="flex items-start gap-3 rounded px-3 py-2.5"
                     style={{
-                      background: f.severity === 'CRITICAL' ? 'rgba(239,68,68,0.06)' : 'rgba(245,158,11,0.06)',
-                      border: `1px solid ${f.severity === 'CRITICAL' ? 'rgba(239,68,68,0.20)' : 'rgba(245,158,11,0.20)'}`,
+                      background: f.severity === 'CRITICAL' ? 'var(--fq-fail-bg)' : 'var(--fq-warn-bg)',
+                      border: `1px solid ${f.severity === 'CRITICAL' ? 'var(--fq-fail-line)' : 'var(--fq-warn)'}`,
                     }}>
-                    <span className="text-xs font-black font-mono px-1.5 py-0.5 rounded flex-shrink-0 mt-0.5"
+                    <span className="text-xs font-semibold font-mono px-1.5 py-0.5 rounded flex-shrink-0 mt-0.5"
                       style={{
-                        background: f.severity === 'CRITICAL' ? 'rgba(239,68,68,0.20)' : 'rgba(245,158,11,0.20)',
-                        color: f.severity === 'CRITICAL' ? '#f87171' : '#fbbf24',
+                        background: f.severity === 'CRITICAL' ? 'var(--fq-fail-bg)' : 'var(--fq-warn-bg)',
+                        color: f.severity === 'CRITICAL' ? 'var(--fq-fail)' : 'var(--fq-warn)',
                       }}>
                       {f.severity}
                     </span>
-                    <span className="text-sm text-slate-400">{f.message}</span>
+                    <span className="text-[13px] text-fq-muted">{f.message}</span>
                   </div>
                 ))}
               </div>
@@ -1001,21 +1001,21 @@ export default function ProductionGateApp({ user, onLogout }) {
               <Card key={id}>
                 <div className="px-5 py-4">
                   <div className="flex items-center gap-2.5 mb-3">
-                    <div className="w-6 h-6 rounded-lg flex items-center justify-center"
-                      style={{ background: suite?.color + '20' }}>
+                    <div className="w-6 h-6 rounded flex items-center justify-center"
+                      style={{ background: `color-mix(in srgb, ${suite?.color} 13%, transparent)` }}>
                       <SIcon size={13} style={{ color: suite?.color }} />
                     </div>
-                    <span className="text-sm font-bold text-slate-300">{suite?.name}</span>
-                    <span className="ml-auto text-sm font-mono font-bold" style={{ color: scoreColor(r.score) }}>{r.score}/100</span>
+                    <span className="text-[13px] font-semibold text-fq-soft">{suite?.name}</span>
+                    <span className="ml-auto text-[13px] font-mono font-semibold" style={{ color: scoreColor(r.score) }}>{r.score}/100</span>
                   </div>
                   <div className="space-y-1.5">
                     {r.tests.map((t, ti) => (
                       <div key={ti} className="flex items-center gap-3 rounded px-3 py-1.5"
-                        style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)' }}>
+                        style={{ background: 'var(--fq-panel)', border: '1px solid var(--fq-line)' }}>
                         <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: statusColor(t.status) }} />
-                        <span className="text-sm text-slate-400 flex-1 truncate">{t.name}</span>
-                        {t.latency > 0 && <span className="text-xs font-mono text-slate-700">{t.latency}ms</span>}
-                        <span className="text-xs font-mono font-bold flex-shrink-0" style={{ color: statusColor(t.status) }}>{t.status}</span>
+                        <span className="text-[13px] text-fq-muted flex-1 truncate">{t.name}</span>
+                        {t.latency > 0 && <span className="text-xs font-mono text-fq-muted">{t.latency}ms</span>}
+                        <span className="text-xs font-mono font-semibold flex-shrink-0" style={{ color: statusColor(t.status) }}>{t.status}</span>
                       </div>
                     ))}
                   </div>
@@ -1033,36 +1033,36 @@ export default function ProductionGateApp({ user, onLogout }) {
     <Card>
       <div className="px-5 py-4">
         <div className="flex items-center gap-2.5 mb-4">
-          <History size={15} className="text-slate-500" />
-          <span className="text-sm font-bold text-slate-200">Gate Run History</span>
-          <span className="text-xs font-mono text-slate-600">last 20 runs</span>
+          <History size={15} className="text-fq-muted" />
+          <span className="text-[13px] font-semibold text-fq-soft">Gate Run History</span>
+          <span className="text-xs font-mono text-fq-muted">last 20 runs</span>
         </div>
         {histLoading ? (
-          <div className="flex items-center gap-2 py-4 text-slate-600 text-sm font-mono">
+          <div className="flex items-center gap-2 py-4 text-fq-muted text-[13px] font-mono">
             <Loader size={13} style={{ animation: 'spin 1s linear infinite' }} /> Loading...
           </div>
         ) : history.length === 0 ? (
-          <p className="text-sm font-mono text-slate-700 py-4">no gate runs yet — run your first gate above</p>
+          <p className="text-[13px] font-mono text-fq-muted py-4">no gate runs yet — run your first gate above</p>
         ) : (
           <div className="space-y-2">
             {history.map(s => {
-              const dec = s.gateDecision === 'DEPLOY READY' ? '#22c55e'
-                        : s.gateDecision === 'NEEDS ATTENTION' ? '#f59e0b' : '#ef4444';
+              const dec = s.gateDecision === 'DEPLOY READY' ? 'var(--fq-pass)'
+                        : s.gateDecision === 'NEEDS ATTENTION' ? 'var(--fq-warn)' : 'var(--fq-fail)';
               return (
-                <div key={s.sessionId} className="flex items-center gap-4 rounded-lg px-4 py-3"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <div className="text-lg font-black font-mono w-10 flex-shrink-0" style={{ color: scoreColor(s.score) }}>
+                <div key={s.sessionId} className="flex items-center gap-4 rounded px-4 py-3"
+                  style={{ background: 'var(--fq-panel)', border: '1px solid var(--fq-line)' }}>
+                  <div className="text-[13px] font-semibold font-mono w-10 flex-shrink-0" style={{ color: scoreColor(s.score) }}>
                     {s.score}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-mono text-slate-400 truncate">{s.profileName || s.baseUrl}</div>
-                    <div className="text-xs font-mono text-slate-700 truncate">{s.baseUrl}</div>
+                    <div className="text-[13px] font-mono text-fq-muted truncate">{s.profileName || s.baseUrl}</div>
+                    <div className="text-xs font-mono text-fq-muted truncate">{s.baseUrl}</div>
                   </div>
                   <div className="flex items-center gap-1.5 flex-shrink-0">
                     <div className="w-1.5 h-1.5 rounded-full" style={{ background: dec }} />
-                    <span className="text-sm font-mono font-bold hidden sm:block" style={{ color: dec }}>{s.gateDecision}</span>
+                    <span className="text-[13px] font-mono font-semibold hidden sm:block" style={{ color: dec }}>{s.gateDecision}</span>
                   </div>
-                  <div className="text-sm font-mono text-slate-700 flex-shrink-0">
+                  <div className="text-[13px] font-mono text-fq-muted flex-shrink-0">
                     {new Date(s.executedAt).toLocaleDateString()}
                   </div>
                 </div>
@@ -1085,15 +1085,15 @@ export default function ProductionGateApp({ user, onLogout }) {
       onLogout={onLogout}
     >
       {/* Page hero */}
-      <div className="max-w-7xl mx-auto px-6 pt-5 pb-4">
+      <div className="max-w-7xl mx-auto px-4 pt-5 pb-4">
         <div className="flex items-end justify-between mb-6">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
-              <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-              <span className="text-xs font-mono text-blue-400/70 tracking-widest uppercase">Production Simulation</span>
+              <div className="w-1.5 h-1.5 rounded-full bg-fq-action animate-pulse" />
+              <span className="text-xs font-mono text-fq-link tracking-widest uppercase">Production Simulation</span>
             </div>
-            <h1 className="text-3xl font-black text-white">Production Gate</h1>
-            <p className="text-base text-slate-500 mt-1">Test your APIs exactly as they'd behave in production — before you deploy.</p>
+            <h1 className="text-[13px] font-semibold text-fq-text">Production Gate</h1>
+            <p className="text-[13px] text-fq-muted mt-1">Test your APIs exactly as they'd behave in production — before you deploy.</p>
           </div>
 
           {/* Phase indicator */}
@@ -1104,14 +1104,14 @@ export default function ProductionGateApp({ user, onLogout }) {
               { id: 'report',  label: 'Report'  },
             ].map((p, i) => (
               <React.Fragment key={p.id}>
-                {i > 0 && <div className="w-5 h-px" style={{ background: phase === p.id || (phase === 'report' && i < 2) ? '#3b82f6' : 'rgba(255,255,255,0.08)' }} />}
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-mono transition-all"
+                {i > 0 && <div className="w-5 h-px" style={{ background: phase === p.id || (phase === 'report' && i < 2) ? 'var(--fq-action)' : 'var(--fq-raised)' , color: phase === p.id || (phase === 'report' && i < 2) ? 'var(--fq-on-action)' : 'var(--fq-muted)'}} />}
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-mono transition-all"
                   style={{
-                    background: phase === p.id ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${phase === p.id ? 'rgba(59,130,246,0.35)' : 'rgba(255,255,255,0.07)'}`,
-                    color: phase === p.id ? '#93c5fd' : '#334155',
+                    background: phase === p.id ? 'var(--fq-info-bg)' : 'var(--fq-panel)',
+                    border: `1px solid ${phase === p.id ? 'var(--fq-focus)' : 'var(--fq-line)'}`,
+                    color: phase === p.id ? 'var(--fq-link)' : 'var(--fq-text)',
                   }}>
-                  {phase === p.id && <div className="w-1 h-1 rounded-full bg-blue-400 animate-pulse" />}
+                  {phase === p.id && <div className="w-1 h-1 rounded-full bg-fq-action animate-pulse" />}
                   {p.label}
                 </div>
               </React.Fragment>
@@ -1129,11 +1129,11 @@ export default function ProductionGateApp({ user, onLogout }) {
               const TIcon = tab.icon;
               return (
                 <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-mono transition-all"
+                  className="flex items-center gap-2 px-4 py-2 rounded text-[13px] font-mono transition-all"
                   style={{
-                    background: activeTab === tab.id ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${activeTab === tab.id ? 'rgba(59,130,246,0.30)' : 'rgba(255,255,255,0.07)'}`,
-                    color: activeTab === tab.id ? '#93c5fd' : '#475569',
+                    background: activeTab === tab.id ? 'var(--fq-info-bg)' : 'var(--fq-panel)',
+                    border: `1px solid ${activeTab === tab.id ? 'var(--fq-focus)' : 'var(--fq-line)'}`,
+                    color: activeTab === tab.id ? 'var(--fq-link)' : 'var(--fq-muted)',
                   }}>
                   <TIcon size={12} />
                   {tab.label}
@@ -1152,10 +1152,10 @@ export default function ProductionGateApp({ user, onLogout }) {
       </div>
 
       {/* Footer */}
-      <div className="max-w-7xl mx-auto px-6 py-6 mt-4">
-        <div className="flex items-center justify-between pt-4" style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
-          <p className="text-xs font-mono text-slate-800">Flasqo Production Gate · by EvoluneEdgeTech</p>
-          <p className="text-xs font-mono text-slate-800">
+      <div className="max-w-7xl mx-auto px-4 py-4 mt-4">
+        <div className="flex items-center justify-between pt-4" style={{ borderTop: '1px solid var(--fq-line)' }}>
+          <p className="text-xs font-mono text-fq-muted">Flasqo Production Gate · by EvoluneEdgeTech</p>
+          <p className="text-xs font-mono text-fq-muted">
             {profile.baseUrl ? `target: ${profile.baseUrl}` : 'no target configured'}
           </p>
         </div>

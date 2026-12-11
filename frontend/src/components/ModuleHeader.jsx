@@ -46,10 +46,10 @@ export default function ModuleHeader({
   const inShell = useInShell();
   if (inShell) {
     return (
-      <div className={`${pinned ? "sticky top-[calc(var(--fq-header-h)+var(--fq-tabs-h))] z-30" : ""} flex min-h-[var(--fq-pagebar-h)] flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-white/10 bg-slate-950/80 px-4 py-1 backdrop-blur-xl`}>
+      <div className={`${pinned ? "sticky top-[calc(var(--fq-header-h)+var(--fq-tabs-h))] z-30" : ""} flex min-h-[var(--fq-pagebar-h)] flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-fq-line bg-fq-app px-4 py-1`}>
         <div className="flex min-w-0 items-baseline gap-2.5">
-          <span className="flex-shrink-0 text-sm font-semibold text-white">{title}</span>
-          {subtitle && <span className="hidden truncate text-xs text-slate-400 md:inline">{subtitle}</span>}
+          <span className="flex-shrink-0 text-[13px] font-semibold text-fq-text">{title}</span>
+          {subtitle && <span className="hidden truncate text-xs text-fq-muted md:inline">{subtitle}</span>}
         </div>
         {children && <div className="flex min-w-0 items-center gap-3">{children}</div>}
       </div>
@@ -58,11 +58,11 @@ export default function ModuleHeader({
 
   const hasUser = Boolean(user?.username);
   const avatarClass =
-    "flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-sm font-semibold text-white";
+    "flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-fq-line bg-fq-raised text-[13px] font-semibold text-fq-text";
   const initial = hasUser ? user.username.charAt(0).toUpperCase() : "";
 
   return (
-    <header className="sticky top-0 z-50 h-[60px] flex-shrink-0 border-b border-white/10 bg-slate-950/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 h-[60px] flex-shrink-0 border-b border-fq-line bg-fq-app">
       <div
         className={`flex h-full items-center justify-between gap-4 px-4 sm:px-6 ${
           fluid ? "" : "mx-auto max-w-7xl"
@@ -78,7 +78,7 @@ export default function ModuleHeader({
             <img
               src="/flasqo-logo.png"
               alt="Flasqo"
-              className="mix-blend-screen"
+              className="fq-logo"
               style={{
                 height: "40px",
                 width: "auto",
@@ -93,16 +93,16 @@ export default function ModuleHeader({
             state={{ restoreScroll: true }}
             aria-label="Back to all modules"
             title="Back to all modules"
-            className="ml-2 inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-sm font-medium text-slate-300 transition-colors duration-200 hover:border-white/25 hover:text-white"
+            className="ml-2 inline-flex flex-shrink-0 items-center gap-1.5 rounded border border-fq-line px-3 py-2 text-[13px] font-medium text-fq-soft transition-colors duration-200 hover:border-fq-line-strong hover:text-fq-text"
           >
             <ArrowLeft size={15} />
             <span className="hidden sm:inline">Back</span>
           </Link>
-          <span aria-hidden="true" className="h-5 w-px flex-shrink-0 bg-white/10" />
+          <span aria-hidden="true" className="h-5 w-px flex-shrink-0 bg-fq-raised" />
           <div className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate text-sm font-semibold text-white">{title}</span>
+            <span className="truncate text-[13px] font-semibold text-fq-text">{title}</span>
             {subtitle && (
-              <span className="hidden truncate text-xs text-slate-500 lg:inline">
+              <span className="hidden truncate text-xs text-fq-muted lg:inline">
                 {subtitle}
               </span>
             )}
@@ -118,10 +118,10 @@ export default function ModuleHeader({
               onClick={openCommandBar}
               aria-label="Open the command bar"
               title="Go anywhere or type a command (Ctrl+K)"
-              className="inline-flex flex-shrink-0 items-center gap-2 rounded-lg border border-white/10 px-2.5 py-2 text-xs text-slate-400 transition-colors duration-200 hover:border-white/25 hover:text-white"
+              className="inline-flex flex-shrink-0 items-center gap-2 rounded border border-fq-line px-2.5 py-2 text-xs text-fq-muted transition-colors duration-200 hover:border-fq-line-strong hover:text-fq-text"
             >
               <Search size={14} />
-              <kbd className="hidden font-sans text-[10px] text-slate-500 2xl:inline">Ctrl K</kbd>
+              <kbd className="hidden font-sans text-[10px] text-fq-muted 2xl:inline">Ctrl K</kbd>
             </button>
           )}
           {hasUser && (
@@ -131,7 +131,7 @@ export default function ModuleHeader({
                   type="button"
                   onClick={onAvatarClick}
                   title={`${user.username} — view profile`}
-                  className={`${avatarClass} transition-colors duration-200 hover:border-white/30`}
+                  className={`${avatarClass} transition-colors duration-200 hover:border-fq-line-strong`}
                 >
                   {initial}
                 </button>
@@ -142,30 +142,30 @@ export default function ModuleHeader({
                   aria-label="Open settings"
                   className="group flex items-center gap-2.5"
                 >
-                  <span className={`${avatarClass} transition-colors duration-200 group-hover:border-white/30`}>{initial}</span>
+                  <span className={`${avatarClass} transition-colors duration-200 group-hover:border-fq-line-strong`}>{initial}</span>
                   {!compact && (
-                    <span className="hidden max-w-[12rem] truncate text-sm font-medium text-slate-200 transition-colors group-hover:text-white md:inline">
+                    <span className="hidden max-w-[12rem] truncate text-[13px] font-medium text-fq-soft transition-colors group-hover:text-fq-text md:inline">
                       {user.username}
                     </span>
                   )}
                 </Link>
               )}
               {!compact && onAvatarClick && (
-                <span className="hidden max-w-[12rem] truncate text-sm font-medium text-slate-200 md:inline">
+                <span className="hidden max-w-[12rem] truncate text-[13px] font-medium text-fq-soft md:inline">
                   {user.username}
                 </span>
               )}
             </div>
           )}
           {hasUser && onLogout && (
-            <span aria-hidden="true" className="h-5 w-px flex-shrink-0 bg-white/10" />
+            <span aria-hidden="true" className="h-5 w-px flex-shrink-0 bg-fq-raised" />
           )}
           {onLogout && (
             <button
               onClick={onLogout}
               aria-label="Log out"
               title="Log out"
-              className="inline-flex flex-shrink-0 items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm font-medium text-slate-300 transition-colors duration-200 hover:border-white/25 hover:text-white"
+              className="inline-flex flex-shrink-0 items-center gap-2 rounded border border-fq-line px-3 py-2 text-[13px] font-medium text-fq-soft transition-colors duration-200 hover:border-fq-line-strong hover:text-fq-text"
             >
               <LogOut size={15} />
               {!compact && <span className="hidden sm:inline">Log out</span>}

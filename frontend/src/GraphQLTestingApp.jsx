@@ -11,9 +11,9 @@ import AreaTabs from './components/AreaTabs.jsx';
 import { TEST_AREA_TABS } from './lib/areas.js';
 import { redactAuth } from './lib/apiProfiles.js';
 
-const FUCHSIA = '#e879f9';
-const FUCHSIA_DIM = 'rgba(232,121,249,0.12)';
-const FUCHSIA_BORDER = 'rgba(232,121,249,0.25)';
+const FUCHSIA = 'var(--fq-link)';
+const FUCHSIA_DIM = 'var(--fq-info-bg)';
+const FUCHSIA_BORDER = 'var(--fq-focus)';
 
 const GraphQLTestingApp = ({ user, onLogout }) => {
   const [step, setStep] = useState(1);
@@ -318,20 +318,20 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
 
   // ── Shared style tokens
   const card = {
-    background: 'rgba(9,12,22,0.80)',
-    border: '1px solid rgba(255,255,255,0.07)',
-    borderRadius: 16,
-    backdropFilter: 'blur(20px)',
+    background: 'var(--fq-app)',
+    border: '1px solid var(--fq-line)',
+    borderRadius: 6,
+    backdropFilter: 'none',
     padding: 28,
   };
 
   const inputStyle = {
     width: '100%',
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.09)',
-    borderRadius: 10,
+    background: 'var(--fq-raised)',
+    border: '1px solid var(--fq-line)',
+    borderRadius: 6,
     padding: '11px 14px',
-    color: '#fff',
+    color: 'var(--fq-text)',
     fontSize: 14,
     outline: 'none',
     boxSizing: 'border-box',
@@ -343,17 +343,17 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
     fontWeight: 600,
     letterSpacing: '0.08em',
     textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.45)',
+    color: 'var(--fq-muted)',
     marginBottom: 6,
   };
 
   const btnPrimary = {
     width: '100%',
-    background: `linear-gradient(135deg, #a21caf 0%, #7c3aed 100%)`,
+    background: `var(--fq-action)`,
     border: 'none',
-    borderRadius: 10,
+    borderRadius: 6,
     padding: '13px 20px',
-    color: '#fff',
+    color: 'var(--fq-text)',
     fontWeight: 700,
     fontSize: 14,
     cursor: 'pointer',
@@ -364,11 +364,11 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
   };
 
   const btnSecondary = {
-    background: 'rgba(255,255,255,0.06)',
-    border: '1px solid rgba(255,255,255,0.10)',
-    borderRadius: 10,
+    background: 'var(--fq-raised)',
+    border: '1px solid var(--fq-line-strong)',
+    borderRadius: 6,
     padding: '12px 20px',
-    color: 'rgba(255,255,255,0.7)',
+    color: 'var(--fq-soft)',
     fontWeight: 600,
     fontSize: 14,
     cursor: 'pointer',
@@ -380,14 +380,14 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
 
   const testTypeMeta = {
     queries:     { label: 'Query Tests',       desc: 'Test all queries',            color: FUCHSIA },
-    mutations:   { label: 'Mutation Tests',     desc: 'Test all mutations',          color: '#34d399' },
-    nested:      { label: 'Nested Queries',     desc: 'Test deep relationships',     color: '#60a5fa' },
-    fragments:   { label: 'Fragment Tests',     desc: 'Test reusable fragments',     color: '#fbbf24' },
-    errors:      { label: 'Error Handling',     desc: 'Test error scenarios',        color: '#f87171' },
-    performance: { label: 'Performance Tests',  desc: 'N+1 detection & complexity',  color: '#a78bfa' },
+    mutations:   { label: 'Mutation Tests',     desc: 'Test all mutations',          color: 'var(--fq-pass)' },
+    nested:      { label: 'Nested Queries',     desc: 'Test deep relationships',     color: 'var(--fq-link)' },
+    fragments:   { label: 'Fragment Tests',     desc: 'Test reusable fragments',     color: 'var(--fq-warn)' },
+    errors:      { label: 'Error Handling',     desc: 'Test error scenarios',        color: 'var(--fq-fail)' },
+    performance: { label: 'Performance Tests',  desc: 'N+1 detection & complexity',  color: 'var(--fq-shield)' },
   };
 
-  const testTypeBadgeColor = { query: '#60a5fa', mutation: '#34d399', performance: '#a78bfa', custom: '#fbbf24' };
+  const testTypeBadgeColor = { query: 'var(--fq-link)', mutation: 'var(--fq-pass)', performance: 'var(--fq-shield)', custom: 'var(--fq-warn)' };
 
   return (
     <ModuleLayout
@@ -410,7 +410,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
         </>
       }
       style={{
-        fontFamily: 'Inter, system-ui, sans-serif',
+        fontFamily: 'var(--font-fq)',
         position: 'relative',
       }}
     >
@@ -418,9 +418,9 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .gql-input:focus { border-color: ${FUCHSIA_BORDER} !important; box-shadow: 0 0 0 3px ${FUCHSIA_DIM}; }
         .gql-btn-primary:hover { opacity: 0.88; }
-        .gql-btn-secondary:hover { background: rgba(255,255,255,0.10) !important; color: #fff !important; }
-        .gql-card-hover:hover { border-color: rgba(232,121,249,0.20) !important; }
-        .gql-explorer-row:hover { background: rgba(255,255,255,0.04); }
+        .gql-btn-secondary:hover { background: var(--fq-selected) !important; color: var(--fq-text) !important; }
+        .gql-card-hover:hover { border-color: var(--fq-line-strong) !important; }
+        .gql-explorer-row:hover { background: var(--fq-raised); }
         .gql-explorer-row:hover .gql-add-btn { opacity: 1 !important; }
       `}</style>
 
@@ -445,20 +445,20 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                 <div style={{
                   width: 44, height: 44, borderRadius: '50%',
                   background: step >= s.num
-                    ? `linear-gradient(135deg,#a21caf,#7c3aed)`
-                    : 'rgba(255,255,255,0.05)',
+                    ? `var(--fq-action)`
+                    : 'var(--fq-raised)',
                   border: step >= s.num
                     ? `2px solid ${FUCHSIA}`
-                    : '2px solid rgba(255,255,255,0.10)',
+                    : '2px solid var(--fq-line-strong)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: step >= s.num ? `0 0 14px rgba(232,121,249,0.35)` : 'none',
+                  boxShadow: step >= s.num ? `none` : 'none',
                   transition: 'all 0.3s',
                 }}>
-                  <s.Icon size={18} color={step >= s.num ? '#fff' : 'rgba(255,255,255,0.3)'} />
+                  <s.Icon size={18} color={step >= s.num ? 'var(--fq-text)' : 'var(--fq-muted)'} />
                 </div>
                 <span style={{
                   fontSize: 11, fontWeight: 600,
-                  color: step >= s.num ? FUCHSIA : 'rgba(255,255,255,0.3)',
+                  color: step >= s.num ? FUCHSIA : 'var(--fq-muted)',
                   letterSpacing: '0.04em',
                 }}>
                   {s.label}
@@ -468,8 +468,8 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                 <div style={{
                   flex: 1, height: 2, margin: '0 10px', marginBottom: 24,
                   background: step > s.num
-                    ? `linear-gradient(90deg,#a21caf,${FUCHSIA})`
-                    : 'rgba(255,255,255,0.08)',
+                    ? `var(--fq-action)${FUCHSIA})`
+                    : 'var(--fq-raised)',
                   borderRadius: 2,
                   transition: 'background 0.3s',
                 }} />
@@ -487,15 +487,15 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
               {/* Card header */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
                 <div style={{
-                  width: 40, height: 40, borderRadius: 10,
+                  width: 40, height: 40, borderRadius: 6,
                   background: FUCHSIA_DIM, border: `1px solid ${FUCHSIA_BORDER}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
                   <Code size={18} color={FUCHSIA} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>Configure GraphQL Endpoint</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Connect and discover your schema</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--fq-text)' }}>Configure GraphQL Endpoint</div>
+                  <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>Connect and discover your schema</div>
                 </div>
               </div>
 
@@ -511,7 +511,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                     style={inputStyle}
                     className="gql-input"
                   />
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginTop: 6 }}>
+                  <div style={{ fontSize: 12, color: 'var(--fq-muted)', marginTop: 6 }}>
                     We'll automatically discover the schema using introspection.
                   </div>
                 </div>
@@ -623,7 +623,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                 >
                   {loading ? (
                     <>
-                      <div style={{ width: 18, height: 18, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+                      <div style={{ width: 18, height: 18, border: '2px solid var(--fq-line-strong)', borderTopColor: 'var(--fq-line-strong)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
                       Discovering Schema...
                     </>
                   ) : (
@@ -647,15 +647,15 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
               {/* Card header */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
                 <div style={{
-                  width: 40, height: 40, borderRadius: 10,
+                  width: 40, height: 40, borderRadius: 6,
                   background: FUCHSIA_DIM, border: `1px solid ${FUCHSIA_BORDER}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
                   <Zap size={18} color={FUCHSIA} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>AI-Powered Test Generation</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Explore schema and configure test types</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--fq-text)' }}>AI-Powered Test Generation</div>
+                  <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>Explore schema and configure test types</div>
                 </div>
               </div>
 
@@ -666,17 +666,17 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
               }}>
                 {[
                   { val: schema.queries?.length || 0, label: 'Queries', color: FUCHSIA },
-                  { val: schema.mutations?.length || 0, label: 'Mutations', color: '#34d399' },
-                  { val: schema.types?.length || 0, label: 'Types', color: '#60a5fa' },
+                  { val: schema.mutations?.length || 0, label: 'Mutations', color: 'var(--fq-pass)' },
+                  { val: schema.types?.length || 0, label: 'Types', color: 'var(--fq-link)' },
                 ].map(({ val, label, color }) => (
                   <div key={label} style={{
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.07)',
-                    borderRadius: 12, padding: '16px 18px',
+                    background: 'var(--fq-panel)',
+                    border: '1px solid var(--fq-line)',
+                    borderRadius: 6, padding: '16px 18px',
                     textAlign: 'center',
                   }}>
                     <div style={{ fontSize: 28, fontWeight: 800, color, marginBottom: 4 }}>{val}</div>
-                    <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>{label}</div>
+                    <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>{label}</div>
                   </div>
                 ))}
               </div>
@@ -686,10 +686,10 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <List size={15} color={FUCHSIA} />
-                    <span style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>Schema Explorer</span>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--fq-text)' }}>Schema Explorer</span>
                   </div>
                   <div style={{ position: 'relative' }}>
-                    <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.35)' }} />
+                    <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--fq-muted)' }} />
                     <input
                       type="text"
                       value={schemaSearch}
@@ -700,19 +700,19 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                     />
                   </div>
                 </div>
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', marginBottom: 12 }}>
-                  Browse discovered operations. Hover any row and click <span style={{ color: FUCHSIA }}>+</span> to cherry-pick individual tests, or use <strong style={{ color: 'rgba(255,255,255,0.6)' }}>Generate AI Tests</strong> for full coverage.
+                <div style={{ fontSize: 11, color: 'var(--fq-muted)', marginBottom: 12 }}>
+                  Browse discovered operations. Hover any row and click <span style={{ color: FUCHSIA }}>+</span> to cherry-pick individual tests, or use <strong style={{ color: 'var(--fq-soft)' }}>Generate AI Tests</strong> for full coverage.
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {/* Queries */}
                   {schema.queries?.length > 0 && (
-                    <div style={{ border: `1px solid ${FUCHSIA_BORDER}`, borderRadius: 10, overflow: 'hidden' }}>
+                    <div style={{ border: `1px solid ${FUCHSIA_BORDER}`, borderRadius: 6, overflow: 'hidden' }}>
                       <button
                         onClick={() => setExpandedSections(s => ({ ...s, queries: !s.queries }))}
                         style={{
                           width: '100%', display: 'flex', alignItems: 'center', gap: 8,
-                          padding: '10px 14px', background: 'rgba(232,121,249,0.06)',
+                          padding: '10px 14px', background: 'var(--fq-info-bg)',
                           border: 'none', cursor: 'pointer',
                         }}
                       >
@@ -733,13 +733,13 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                               <div key={idx} className="gql-explorer-row" style={{
                                 display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
                                 padding: '10px 14px',
-                                borderBottom: '1px solid rgba(255,255,255,0.04)',
+                                borderBottom: '1px solid var(--fq-line)',
                               }}>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                                    <span style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 600, color: '#fff' }}>{q.name}</span>
+                                    <span style={{ fontFamily: 'var(--font-fq-mono)', fontSize: 13, fontWeight: 600, color: 'var(--fq-text)' }}>{q.name}</span>
                                     {q.type && (
-                                      <span style={{ fontFamily: 'monospace', fontSize: 11, color: FUCHSIA }}>
+                                      <span style={{ fontFamily: 'var(--font-fq-mono)', fontSize: 11, color: FUCHSIA }}>
                                         → {typeof q.type === 'string' ? q.type : q.type?.name || 'Object'}
                                       </span>
                                     )}
@@ -749,8 +749,8 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                                       {q.args.map((arg, i) => (
                                         <span key={i} style={{
                                           fontSize: 10, padding: '2px 6px', borderRadius: 4,
-                                          background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.5)',
-                                          fontFamily: 'monospace',
+                                          background: 'var(--fq-raised)', color: 'var(--fq-soft)',
+                                          fontFamily: 'var(--font-fq-mono)',
                                         }}>
                                           {arg.name}: {typeof arg.type === 'string' ? arg.type : arg.type?.name || 'String'}
                                         </span>
@@ -779,39 +779,39 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
 
                   {/* Mutations */}
                   {schema.mutations?.length > 0 && (
-                    <div style={{ border: '1px solid rgba(52,211,153,0.25)', borderRadius: 10, overflow: 'hidden' }}>
+                    <div style={{ border: '1px solid var(--fq-pass)', borderRadius: 6, overflow: 'hidden' }}>
                       <button
                         onClick={() => setExpandedSections(s => ({ ...s, mutations: !s.mutations }))}
                         style={{
                           width: '100%', display: 'flex', alignItems: 'center', gap: 8,
-                          padding: '10px 14px', background: 'rgba(52,211,153,0.06)',
+                          padding: '10px 14px', background: 'var(--fq-pass-bg)',
                           border: 'none', cursor: 'pointer',
                         }}
                       >
                         {expandedSections.mutations
-                          ? <ChevronDown size={14} color="#34d399" />
-                          : <ChevronRight size={14} color="#34d399" />}
-                        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: '#34d399' }}>MUTATIONS</span>
+                          ? <ChevronDown size={14} color="var(--fq-pass)" />
+                          : <ChevronRight size={14} color="var(--fq-pass)" />}
+                        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: 'var(--fq-pass)' }}>MUTATIONS</span>
                         <span style={{
                           padding: '1px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700,
-                          background: 'rgba(52,211,153,0.12)', color: '#34d399', border: '1px solid rgba(52,211,153,0.25)',
+                          background: 'var(--fq-pass-bg)', color: 'var(--fq-pass)', border: '1px solid var(--fq-pass)',
                         }}>{schema.mutations.length}</span>
                       </button>
                       {expandedSections.mutations && (
-                        <div style={{ maxHeight: 240, overflowY: 'auto', borderTop: '1px solid rgba(52,211,153,0.20)' }}>
+                        <div style={{ maxHeight: 240, overflowY: 'auto', borderTop: '1px solid var(--fq-pass)' }}>
                           {schema.mutations
                             .filter(m => !schemaSearch || m.name?.toLowerCase().includes(schemaSearch.toLowerCase()))
                             .map((m, idx) => (
                               <div key={idx} className="gql-explorer-row" style={{
                                 display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
                                 padding: '10px 14px',
-                                borderBottom: '1px solid rgba(255,255,255,0.04)',
+                                borderBottom: '1px solid var(--fq-line)',
                               }}>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                                    <span style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 600, color: '#fff' }}>{m.name}</span>
+                                    <span style={{ fontFamily: 'var(--font-fq-mono)', fontSize: 13, fontWeight: 600, color: 'var(--fq-text)' }}>{m.name}</span>
                                     {m.type && (
-                                      <span style={{ fontFamily: 'monospace', fontSize: 11, color: '#34d399' }}>
+                                      <span style={{ fontFamily: 'var(--font-fq-mono)', fontSize: 11, color: 'var(--fq-pass)' }}>
                                         → {typeof m.type === 'string' ? m.type : m.type?.name || 'Object'}
                                       </span>
                                     )}
@@ -821,8 +821,8 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                                       {m.args.map((arg, i) => (
                                         <span key={i} style={{
                                           fontSize: 10, padding: '2px 6px', borderRadius: 4,
-                                          background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.5)',
-                                          fontFamily: 'monospace',
+                                          background: 'var(--fq-raised)', color: 'var(--fq-soft)',
+                                          fontFamily: 'var(--font-fq-mono)',
                                         }}>
                                           {arg.name}: {typeof arg.type === 'string' ? arg.type : arg.type?.name || 'String'}
                                         </span>
@@ -835,8 +835,8 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                                   className="gql-add-btn"
                                   style={{
                                     marginLeft: 10, padding: 6, borderRadius: 6,
-                                    background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.25)',
-                                    color: '#34d399', cursor: 'pointer', opacity: 0,
+                                    background: 'var(--fq-pass-bg)', border: '1px solid var(--fq-pass)',
+                                    color: 'var(--fq-pass)', cursor: 'pointer', opacity: 0,
                                     display: 'flex', alignItems: 'center', transition: 'opacity 0.15s',
                                   }}
                                 >
@@ -851,38 +851,38 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
 
                   {/* Types */}
                   {schema.types?.length > 0 && (
-                    <div style={{ border: '1px solid rgba(96,165,250,0.25)', borderRadius: 10, overflow: 'hidden' }}>
+                    <div style={{ border: '1px solid var(--fq-focus)', borderRadius: 6, overflow: 'hidden' }}>
                       <button
                         onClick={() => setExpandedSections(s => ({ ...s, types: !s.types }))}
                         style={{
                           width: '100%', display: 'flex', alignItems: 'center', gap: 8,
-                          padding: '10px 14px', background: 'rgba(96,165,250,0.06)',
+                          padding: '10px 14px', background: 'var(--fq-info-bg)',
                           border: 'none', cursor: 'pointer',
                         }}
                       >
                         {expandedSections.types
-                          ? <ChevronDown size={14} color="#60a5fa" />
-                          : <ChevronRight size={14} color="#60a5fa" />}
-                        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: '#60a5fa' }}>TYPES</span>
+                          ? <ChevronDown size={14} color="var(--fq-link)" />
+                          : <ChevronRight size={14} color="var(--fq-link)" />}
+                        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: 'var(--fq-link)' }}>TYPES</span>
                         <span style={{
                           padding: '1px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700,
-                          background: 'rgba(96,165,250,0.12)', color: '#60a5fa', border: '1px solid rgba(96,165,250,0.25)',
+                          background: 'var(--fq-info-bg)', color: 'var(--fq-link)', border: '1px solid var(--fq-focus)',
                         }}>{schema.types.length}</span>
                       </button>
                       {expandedSections.types && (
-                        <div style={{ maxHeight: 240, overflowY: 'auto', borderTop: '1px solid rgba(96,165,250,0.20)' }}>
+                        <div style={{ maxHeight: 240, overflowY: 'auto', borderTop: '1px solid var(--fq-focus)' }}>
                           {schema.types
                             .filter(t => !schemaSearch || t.name?.toLowerCase().includes(schemaSearch.toLowerCase()))
                             .map((t, idx) => (
-                              <div key={idx} style={{ padding: '10px 14px', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                                <div style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 600, color: '#fff', marginBottom: 4 }}>{t.name}</div>
+                              <div key={idx} style={{ padding: '10px 14px', borderBottom: '1px solid var(--fq-line)' }}>
+                                <div style={{ fontFamily: 'var(--font-fq-mono)', fontSize: 13, fontWeight: 600, color: 'var(--fq-text)', marginBottom: 4 }}>{t.name}</div>
                                 {t.fields?.length > 0 && (
                                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                                     {t.fields.map((field, i) => (
                                       <span key={i} style={{
                                         fontSize: 10, padding: '2px 6px', borderRadius: 4,
-                                        background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.5)',
-                                        fontFamily: 'monospace',
+                                        background: 'var(--fq-raised)', color: 'var(--fq-soft)',
+                                        fontFamily: 'var(--font-fq-mono)',
                                       }}>
                                         {field.name}: {typeof field.type === 'string' ? field.type : field.type?.name || 'String'}
                                       </span>
@@ -901,7 +901,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                   <div style={{
                     marginTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                     background: FUCHSIA_DIM, border: `1px solid ${FUCHSIA_BORDER}`,
-                    borderRadius: 10, padding: '10px 16px',
+                    borderRadius: 6, padding: '10px 16px',
                   }}>
                     <span style={{ fontSize: 13, color: FUCHSIA }}>
                       {generatedTests.length} test{generatedTests.length !== 1 ? 's' : ''} cherry-picked
@@ -910,8 +910,8 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                       onClick={() => setStep(3)}
                       style={{
                         padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600,
-                        background: 'linear-gradient(135deg,#a21caf,#7c3aed)',
-                        border: 'none', color: '#fff', cursor: 'pointer',
+                        background: 'var(--fq-action)',
+                        border: 'none', color: 'var(--fq-on-action)', cursor: 'pointer',
                       }}
                     >
                       Review Selected →
@@ -922,14 +922,14 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
 
               {/* Test Type Selection */}
               <div style={{ marginBottom: 28 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 14 }}>Select Test Types</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--fq-text)', marginBottom: 14 }}>Select Test Types</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                   {Object.entries(testTypeMeta).map(([key, meta]) => (
                     <label key={key} style={{
                       display: 'flex', alignItems: 'center', gap: 12,
-                      padding: '12px 16px', borderRadius: 10,
-                      background: selectedTestTypes[key] ? `rgba(${key === 'queries' ? '232,121,249' : key === 'mutations' ? '52,211,153' : key === 'nested' ? '96,165,250' : key === 'fragments' ? '251,191,36' : key === 'errors' ? '248,113,113' : '167,139,250'},0.08)` : 'rgba(255,255,255,0.03)',
-                      border: `1px solid ${selectedTestTypes[key] ? meta.color + '40' : 'rgba(255,255,255,0.07)'}`,
+                      padding: '12px 16px', borderRadius: 6,
+                      background: selectedTestTypes[key] ? 'var(--fq-selected)' : 'var(--fq-panel)',
+                      border: `1px solid ${selectedTestTypes[key] ? `color-mix(in srgb, ${meta.color} 25%, transparent)` : 'var(--fq-line)'}`,
                       cursor: 'pointer',
                       transition: 'all 0.2s',
                     }}>
@@ -940,8 +940,8 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                         style={{ width: 15, height: 15, accentColor: meta.color }}
                       />
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>{meta.label}</div>
-                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>{meta.desc}</div>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--fq-text)' }}>{meta.label}</div>
+                        <div style={{ fontSize: 11, color: 'var(--fq-muted)' }}>{meta.desc}</div>
                       </div>
                     </label>
                   ))}
@@ -965,7 +965,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                 >
                   {loading ? (
                     <>
-                      <div style={{ width: 17, height: 17, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+                      <div style={{ width: 17, height: 17, border: '2px solid var(--fq-line-strong)', borderTopColor: 'var(--fq-line-strong)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
                       Generating Tests...
                     </>
                   ) : (
@@ -989,52 +989,52 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
             <div style={card}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
                 <div style={{
-                  width: 40, height: 40, borderRadius: 10,
+                  width: 40, height: 40, borderRadius: 6,
                   background: FUCHSIA_DIM, border: `1px solid ${FUCHSIA_BORDER}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
                   <Play size={18} color={FUCHSIA} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>Review & Run Tests</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Inspect, add custom queries, then execute</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--fq-text)' }}>Review & Run Tests</div>
+                  <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>Inspect, add custom queries, then execute</div>
                 </div>
               </div>
 
               {/* 4-stat grid */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 24 }}>
                 {[
-                  { val: generatedTests.length, label: 'Total Tests', color: '#fff' },
-                  { val: generatedTests.filter(t => t.type === 'query').length, label: 'Query Tests', color: '#60a5fa' },
-                  { val: generatedTests.filter(t => t.type === 'mutation').length, label: 'Mutation Tests', color: '#34d399' },
+                  { val: generatedTests.length, label: 'Total Tests', color: 'var(--fq-text)' },
+                  { val: generatedTests.filter(t => t.type === 'query').length, label: 'Query Tests', color: 'var(--fq-link)' },
+                  { val: generatedTests.filter(t => t.type === 'mutation').length, label: 'Mutation Tests', color: 'var(--fq-pass)' },
                   { val: generatedTests.filter(t => t.type === 'performance').length, label: 'Performance', color: FUCHSIA },
                 ].map(({ val, label, color }) => (
                   <div key={label} style={{
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.07)',
-                    borderRadius: 12, padding: '14px 16px', textAlign: 'center',
+                    background: 'var(--fq-panel)',
+                    border: '1px solid var(--fq-line)',
+                    borderRadius: 6, padding: '14px 16px', textAlign: 'center',
                   }}>
                     <div style={{ fontSize: 26, fontWeight: 800, color, marginBottom: 4 }}>{val}</div>
-                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>{label}</div>
+                    <div style={{ fontSize: 11, color: 'var(--fq-muted)' }}>{label}</div>
                   </div>
                 ))}
               </div>
 
               {/* AI Query Builder */}
               <div style={{
-                background: 'linear-gradient(135deg, rgba(162,28,175,0.15) 0%, rgba(124,58,237,0.10) 100%)',
+                background: 'var(--fq-info-bg)',
                 border: `1px solid ${FUCHSIA_BORDER}`,
-                borderRadius: 14, padding: 20, marginBottom: 20,
+                borderRadius: 6, padding: 20, marginBottom: 20,
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <Zap size={16} color={FUCHSIA} />
-                  <span style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>AI Query Builder</span>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--fq-text)' }}>AI Query Builder</span>
                   <span style={{
                     padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700,
-                    background: 'linear-gradient(135deg,#a21caf,#7c3aed)', color: '#fff',
+                    background: 'var(--fq-action)', color: 'var(--fq-on-action)',
                   }}>NEW</span>
                 </div>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', marginBottom: 14 }}>
+                <div style={{ fontSize: 12, color: 'var(--fq-muted)', marginBottom: 14 }}>
                   Describe what you want to query in plain English — AI generates the GraphQL for you.
                 </div>
 
@@ -1056,7 +1056,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                   disabled={nlGenerating}
                   style={{
                     ...btnPrimary,
-                    background: 'linear-gradient(135deg,#a21caf,#4f46e5)',
+                    background: 'var(--fq-action)',
                     opacity: nlGenerating ? 0.6 : 1,
                     cursor: nlGenerating ? 'not-allowed' : 'pointer',
                   }}
@@ -1064,7 +1064,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                 >
                   {nlGenerating ? (
                     <>
-                      <div style={{ width: 17, height: 17, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+                      <div style={{ width: 17, height: 17, border: '2px solid var(--fq-line-strong)', borderTopColor: 'var(--fq-line-strong)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
                       Generating Query with AI...
                     </>
                   ) : (
@@ -1078,24 +1078,24 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                 {generatedQuery && (
                   <div style={{
                     marginTop: 14, padding: 14,
-                    background: 'rgba(52,211,153,0.07)', border: '1px solid rgba(52,211,153,0.25)',
-                    borderRadius: 10,
+                    background: 'var(--fq-pass-bg)', border: '1px solid var(--fq-pass)',
+                    borderRadius: 6,
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                      <CheckCircle size={15} color="#34d399" />
-                      <span style={{ fontSize: 13, fontWeight: 700, color: '#34d399' }}>Query Generated!</span>
+                      <CheckCircle size={15} color="var(--fq-pass)" />
+                      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--fq-pass)' }}>Query Generated!</span>
                     </div>
                     {queryExplanation && (
-                      <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginBottom: 10, fontStyle: 'italic' }}>{queryExplanation}</p>
+                      <p style={{ fontSize: 12, color: 'var(--fq-soft)', marginBottom: 10, fontStyle: 'italic' }}>{queryExplanation}</p>
                     )}
                     <pre style={{
-                      fontFamily: 'monospace', fontSize: 12, color: '#e2e8f0',
-                      background: 'rgba(0,0,0,0.35)', padding: 12, borderRadius: 8,
+                      fontFamily: 'var(--font-fq-mono)', fontSize: 12, color: 'var(--fq-text)',
+                      background: 'var(--fq-app)', padding: 12, borderRadius: 8,
                       overflowX: 'auto', whiteSpace: 'pre-wrap', margin: 0,
                     }}>
                       {generatedQuery}
                     </pre>
-                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 8 }}>
+                    <div style={{ fontSize: 11, color: 'var(--fq-muted)', marginTop: 8 }}>
                       Query auto-filled below. Edit before adding to tests.
                     </div>
                   </div>
@@ -1104,19 +1104,19 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
 
               {/* Custom query */}
               <div style={{
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.07)',
-                borderRadius: 14, padding: 20, marginBottom: 20,
+                background: 'var(--fq-panel)',
+                border: '1px solid var(--fq-line)',
+                borderRadius: 6, padding: 20, marginBottom: 20,
               }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 6 }}>Add Custom Query</div>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 12 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--fq-text)', marginBottom: 6 }}>Add Custom Query</div>
+                <div style={{ fontSize: 12, color: 'var(--fq-muted)', marginBottom: 12 }}>
                   Manually write or edit the AI-generated query below:
                 </div>
                 <textarea
                   value={customQuery}
                   onChange={(e) => setCustomQuery(e.target.value)}
                   placeholder="query { users { id name email } }"
-                  style={{ ...inputStyle, height: 110, fontFamily: 'monospace', fontSize: 12, resize: 'vertical' }}
+                  style={{ ...inputStyle, height: 110, fontFamily: 'var(--font-fq-mono)', fontSize: 12, resize: 'vertical' }}
                   className="gql-input"
                 />
                 <button
@@ -1146,7 +1146,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                 >
                   {loading ? (
                     <>
-                      <div style={{ width: 17, height: 17, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+                      <div style={{ width: 17, height: 17, border: '2px solid var(--fq-line-strong)', borderTopColor: 'var(--fq-line-strong)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
                       Running Tests...
                     </>
                   ) : (
@@ -1161,28 +1161,28 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
 
             {/* Test Preview */}
             <div style={card}>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#fff', marginBottom: 16 }}>Test Preview (First 5)</div>
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--fq-text)', marginBottom: 16 }}>Test Preview (First 5)</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {generatedTests.slice(0, 5).map((test, idx) => (
                   <div key={idx} style={{
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.07)',
-                    borderRadius: 10, padding: '12px 16px',
+                    background: 'var(--fq-panel)',
+                    border: '1px solid var(--fq-line)',
+                    borderRadius: 6, padding: '12px 16px',
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>{test.name}</span>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fq-text)' }}>{test.name}</span>
                       <span style={{
                         padding: '3px 10px', borderRadius: 99, fontSize: 10, fontWeight: 700,
-                        background: `${testTypeBadgeColor[test.type] || '#888'}22`,
-                        color: testTypeBadgeColor[test.type] || '#888',
-                        border: `1px solid ${testTypeBadgeColor[test.type] || '#888'}44`,
+                        background: `color-mix(in srgb, ${testTypeBadgeColor[test.type] || 'var(--fq-selected)'} 13%, transparent)`,
+                        color: testTypeBadgeColor[test.type] || 'var(--fq-muted)',
+                        border: `1px solid color-mix(in srgb, ${testTypeBadgeColor[test.type] || 'var(--fq-line-strong)'} 27%, transparent)`,
                         textTransform: 'uppercase', letterSpacing: '0.05em',
                       }}>
                         {test.type}
                       </span>
                     </div>
                     <pre style={{
-                      fontFamily: 'monospace', fontSize: 11, color: 'rgba(255,255,255,0.5)',
+                      fontFamily: 'var(--font-fq-mono)', fontSize: 11, color: 'var(--fq-soft)',
                       overflowX: 'auto', whiteSpace: 'pre-wrap', margin: 0,
                     }}>
                       {test.query?.substring(0, 100)}...
@@ -1203,70 +1203,70 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
             <div style={card}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
                 <div style={{
-                  width: 40, height: 40, borderRadius: 10,
+                  width: 40, height: 40, borderRadius: 6,
                   background: FUCHSIA_DIM, border: `1px solid ${FUCHSIA_BORDER}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
                   <TrendingUp size={18} color={FUCHSIA} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>Test Results</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>GraphQL test suite execution complete</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--fq-text)' }}>Test Results</div>
+                  <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>GraphQL test suite execution complete</div>
                 </div>
               </div>
 
               {/* 4 stat cards */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 14, marginBottom: 24 }}>
                 <div style={{
-                  background: 'rgba(52,211,153,0.08)', border: '1px solid rgba(52,211,153,0.25)',
-                  borderRadius: 14, padding: 20,
+                  background: 'var(--fq-pass-bg)', border: '1px solid var(--fq-pass)',
+                  borderRadius: 6, padding: 20,
                 }}>
-                  <CheckCircle size={22} color="#34d399" style={{ marginBottom: 8 }} />
-                  <div style={{ fontSize: 28, fontWeight: 800, color: '#34d399' }}>{testResults.summary?.passed || 0}</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>Passed</div>
+                  <CheckCircle size={22} color="var(--fq-pass)" style={{ marginBottom: 8 }} />
+                  <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--fq-pass)' }}>{testResults.summary?.passed || 0}</div>
+                  <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>Passed</div>
                 </div>
                 <div style={{
-                  background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.25)',
-                  borderRadius: 14, padding: 20,
+                  background: 'var(--fq-fail-bg)', border: '1px solid var(--fq-fail-line)',
+                  borderRadius: 6, padding: 20,
                 }}>
-                  <XCircle size={22} color="#f87171" style={{ marginBottom: 8 }} />
-                  <div style={{ fontSize: 28, fontWeight: 800, color: '#f87171' }}>{testResults.summary?.failed || 0}</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>Failed</div>
+                  <XCircle size={22} color="var(--fq-fail)" style={{ marginBottom: 8 }} />
+                  <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--fq-fail)' }}>{testResults.summary?.failed || 0}</div>
+                  <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>Failed</div>
                 </div>
                 <div style={{
-                  background: 'rgba(96,165,250,0.08)', border: '1px solid rgba(96,165,250,0.25)',
-                  borderRadius: 14, padding: 20,
+                  background: 'var(--fq-info-bg)', border: '1px solid var(--fq-focus)',
+                  borderRadius: 6, padding: 20,
                 }}>
-                  <Zap size={22} color="#60a5fa" style={{ marginBottom: 8 }} />
-                  <div style={{ fontSize: 28, fontWeight: 800, color: '#60a5fa' }}>{testResults.summary?.avg_response_time || 0}ms</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>Avg Response</div>
+                  <Zap size={22} color="var(--fq-link)" style={{ marginBottom: 8 }} />
+                  <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--fq-link)' }}>{testResults.summary?.avg_response_time || 0}ms</div>
+                  <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>Avg Response</div>
                 </div>
                 <div style={{
                   background: FUCHSIA_DIM, border: `1px solid ${FUCHSIA_BORDER}`,
-                  borderRadius: 14, padding: 20,
+                  borderRadius: 6, padding: 20,
                 }}>
                   <AlertCircle size={22} color={FUCHSIA} style={{ marginBottom: 8 }} />
                   <div style={{ fontSize: 28, fontWeight: 800, color: FUCHSIA }}>{testResults.summary?.n_plus_one_detected || 0}</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>N+1 Detected</div>
+                  <div style={{ fontSize: 12, color: 'var(--fq-muted)' }}>N+1 Detected</div>
                 </div>
               </div>
 
               {/* AI Insights */}
               {testResults.ai_insights && (
                 <div style={{
-                  background: 'linear-gradient(135deg,rgba(162,28,175,0.18) 0%,rgba(79,70,229,0.12) 100%)',
+                  background: 'var(--fq-info-bg)',
                   border: `1px solid ${FUCHSIA_BORDER}`,
-                  borderRadius: 14, padding: 20, marginBottom: 20,
+                  borderRadius: 6, padding: 20, marginBottom: 20,
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                     <Zap size={15} color={FUCHSIA} />
-                    <span style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>AI-Powered Insights</span>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--fq-text)' }}>AI-Powered Insights</span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {testResults.ai_insights.recommendations?.map((rec, idx) => (
                       <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                        <CheckCircle size={14} color="#34d399" style={{ marginTop: 2, flexShrink: 0 }} />
-                        <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', margin: 0, lineHeight: 1.5 }}>{rec}</p>
+                        <CheckCircle size={14} color="var(--fq-pass)" style={{ marginTop: 2, flexShrink: 0 }} />
+                        <p style={{ fontSize: 13, color: 'var(--fq-text)', margin: 0, lineHeight: 1.5 }}>{rec}</p>
                       </div>
                     ))}
                   </div>
@@ -1277,7 +1277,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
               <div style={{ display: 'flex', gap: 12 }}>
                 <button
                   onClick={() => downloadReport('json')}
-                  style={{ ...btnSecondary, flex: 1, border: '1px solid rgba(96,165,250,0.35)', color: '#60a5fa' }}
+                  style={{ ...btnSecondary, flex: 1, border: '1px solid var(--fq-focus)', color: 'var(--fq-link)' }}
                   className="gql-btn-secondary"
                 >
                   <Download size={15} /> Download JSON
@@ -1291,7 +1291,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                 </button>
                 <button
                   onClick={() => setShowGitHub(true)}
-                  style={{ ...btnSecondary, flex: 1, border: '1px solid rgba(255,255,255,0.14)' }}
+                  style={{ ...btnSecondary, flex: 1, border: '1px solid var(--fq-line-strong)' }}
                   className="gql-btn-secondary"
                 >
                   <Github size={15} /> Save to GitHub
@@ -1313,13 +1313,13 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
 
             {/* Detailed results */}
             <div style={card}>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#fff', marginBottom: 16 }}>Detailed Test Results</div>
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--fq-text)', marginBottom: 16 }}>Detailed Test Results</div>
 
               {/* Terminal header dots */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 14 }}>
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#ff5f57' }} />
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#febc2e' }} />
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#28c840' }} />
+                <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--fq-fail)' }} />
+                <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--fq-warn)' }} />
+                <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--fq-pass)' }} />
               </div>
 
               <div style={{ maxHeight: 420, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1328,32 +1328,32 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
                     key={idx}
                     style={{
                       padding: '12px 16px',
-                      borderRadius: 10,
-                      borderLeft: `3px solid ${result.status === 'PASS' ? '#34d399' : '#f87171'}`,
+                      borderRadius: 6,
+                      borderLeft: `3px solid ${result.status === 'PASS' ? 'var(--fq-pass)' : 'var(--fq-fail-line)'}`,
                       background: result.status === 'PASS'
-                        ? 'rgba(52,211,153,0.05)'
-                        : 'rgba(248,113,113,0.05)',
-                      border: `1px solid ${result.status === 'PASS' ? 'rgba(52,211,153,0.15)' : 'rgba(248,113,113,0.15)'}`,
+                        ? 'var(--fq-pass-bg)'
+                        : 'var(--fq-fail-bg)',
+                      border: `1px solid ${result.status === 'PASS' ? 'var(--fq-pass)' : 'var(--fq-fail-line)'}`,
                       borderLeftWidth: 3,
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: result.error || result.n_plus_one_warning ? 8 : 0 }}>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>{result.test_name}</span>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fq-text)' }}>{result.test_name}</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', fontFamily: 'monospace' }}>{result.response_time}ms</span>
+                        <span style={{ fontSize: 12, color: 'var(--fq-muted)', fontFamily: 'var(--font-fq-mono)' }}>{result.response_time}ms</span>
                         {result.status === 'PASS'
-                          ? <CheckCircle size={16} color="#34d399" />
-                          : <XCircle size={16} color="#f87171" />
+                          ? <CheckCircle size={16} color="var(--fq-pass)" />
+                          : <XCircle size={16} color="var(--fq-fail)" />
                         }
                       </div>
                     </div>
                     {result.error && (
-                      <p style={{ fontSize: 12, color: '#fca5a5', margin: '4px 0 0' }}>{result.error}</p>
+                      <p style={{ fontSize: 12, color: 'var(--fq-fail)', margin: '4px 0 0' }}>{result.error}</p>
                     )}
                     {result.n_plus_one_warning && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
-                        <AlertCircle size={13} color="#fbbf24" />
-                        <span style={{ fontSize: 12, color: '#fbbf24' }}>N+1 Query Detected</span>
+                        <AlertCircle size={13} color="var(--fq-warn)" />
+                        <span style={{ fontSize: 12, color: 'var(--fq-warn)' }}>N+1 Query Detected</span>
                       </div>
                     )}
                   </div>

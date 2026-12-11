@@ -30,12 +30,12 @@ export default function UrlScannerInput({
       
       {/* Dynamic Glass Panel Container */}
       <div 
-        className={`relative rounded-2xl border transition-all duration-300 ease-out backdrop-blur-xl ${
+        className={`relative rounded-md border transition-all duration-300 ease-out ${
           focusActive 
-            ? "bg-white/[0.03] border-cyan-500/30 shadow-[0_0_40px_rgba(6,182,212,0.15)]" 
+            ? "bg-fq-raised border-fq-focus" 
             : highlight
-              ? "bg-white/[0.04] border-white/70 shadow-[0_0_28px_rgba(255,255,255,0.22)]"
-              : "bg-white/[0.01] border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]"
+              ? "bg-fq-raised border-fq-line-strong"
+              : "bg-fq-raised border-fq-line"
         }`}
       >
         <form onSubmit={onSubmit}>
@@ -45,16 +45,16 @@ export default function UrlScannerInput({
             
             {/* Blended Globe Icon Container */}
             <div
-              className={`flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center border transition-all duration-300 ${
+              className={`flex-shrink-0 w-10 h-10 rounded flex items-center justify-center border transition-all duration-300 ${
                 focusActive
-                  ? "bg-cyan-500/10 border-cyan-400/20"
-                  : "bg-white/[0.03] border-white/[0.05]"
+                  ? "bg-fq-info-bg border-fq-focus"
+                  : "bg-fq-raised border-fq-line"
               }`}
             >
               <Globe
                 size={18}
                 className={`transition-colors duration-300 ${
-                  focusActive ? "text-cyan-400" : "text-slate-400"
+                  focusActive ? "text-fq-link" : "text-fq-muted"
                 }`}
               />
             </div>
@@ -69,7 +69,7 @@ export default function UrlScannerInput({
               onBlur={() => setFocusActive(false)}
               placeholder={placeholder}
               disabled={disabled}
-              className={`flex-1 bg-transparent text-white placeholder-slate-500 focus:outline-none font-medium selection:bg-cyan-500/30 ${lg ? "text-lg md:text-xl" : "text-base md:text-lg"}`}
+              className={`flex-1 bg-transparent text-fq-text placeholder:text-fq-disabled focus:outline-none font-medium selection:bg-fq-info-bg ${lg ? "text-[13px] md:text-[15px]" : "text-[13px] md:text-sm"}`}
             />
 
             {/* Clear Input Action */}
@@ -77,7 +77,7 @@ export default function UrlScannerInput({
               <button
                 type="button"
                 onClick={onClear}
-                className="text-slate-500 hover:text-slate-300 transition-colors flex-shrink-0 p-1 rounded-full hover:bg-white/5"
+                className="text-fq-muted hover:text-fq-soft transition-colors flex-shrink-0 p-1 rounded-full hover:bg-fq-raised"
               >
                 <XCircle size={16} />
               </button>
@@ -86,8 +86,8 @@ export default function UrlScannerInput({
 
           {/* Error Message Module */}
           {showError && error && (
-            <div className="mx-5 mb-4 flex items-start gap-2.5 p-3.5 rounded-xl text-sm text-red-400 border border-red-500/20 bg-red-500/10 backdrop-blur-md transition-all duration-200">
-              <XCircle size={15} className="flex-shrink-0 mt-0.5 text-red-400" />
+            <div className="mx-5 mb-4 flex items-start gap-2.5 p-3.5 rounded text-[13px] text-fq-fail border border-fq-fail-line bg-fq-fail-bg transition-all duration-200">
+              <XCircle size={15} className="flex-shrink-0 mt-0.5 text-fq-fail" />
               <span>{error}</span>
             </div>
           )}
@@ -98,21 +98,21 @@ export default function UrlScannerInput({
               type="submit"
               disabled={disabled || !hasValue}
               className={`
-                w-full flex items-center justify-center gap-2.5 ${lg ? "py-[2.2vh]" : "py-3.5"} rounded-xl 
-                font-bold text-[13px] uppercase tracking-[0.18em]
+                w-full flex items-center justify-center gap-2.5 ${lg ? "py-[2.2vh]" : "py-3.5"} rounded 
+                font-semibold text-[13px] uppercase tracking-[0.18em]
                 transition-all duration-300 group active:scale-[0.99]
                 disabled:cursor-not-allowed
                 ${
                   hasValue
-                    ? "bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500 text-white shadow-[0_4px_20px_rgba(6,182,212,0.25)] hover:brightness-110"
-                    : "bg-white/[0.04] text-slate-500 border border-white/[0.05] opacity-40"
+                    ? "bg-fq-app text-fq-text hover:brightness-110"
+                    : "bg-fq-raised text-fq-muted border border-fq-line opacity-40"
                 } 
                 ${buttonClassName}
               `.trim()}
             >
               <Zap
                 size={14}
-                className={`transition-all duration-200 ${hasValue ? "text-cyan-200 animate-pulse" : ""}`}
+                className={`transition-all duration-200 ${hasValue ? "text-fq-link animate-pulse" : ""}`}
               />
               
               <span>{buttonLabel}</span>

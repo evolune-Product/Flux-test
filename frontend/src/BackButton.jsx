@@ -12,22 +12,22 @@ export default function BackButton() {
     <button
       onClick={() => navigate('/')}
       onMouseEnter={e => {
-        e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
-        e.currentTarget.style.color = '#fff';
+        e.currentTarget.style.background = 'var(--fq-raised)';
+        e.currentTarget.style.color = 'var(--fq-text)';
       }}
       onMouseLeave={e => {
-        e.currentTarget.style.background = 'rgba(255,255,255,0.04)';
-        e.currentTarget.style.color = 'rgba(255,255,255,0.55)';
+        e.currentTarget.style.background = 'var(--fq-raised)';
+        e.currentTarget.style.color = 'var(--fq-soft)';
       }}
       style={{
         display: 'flex',
         alignItems: 'center',
         gap: 8,
         padding: '8px 18px',
-        background: 'rgba(255,255,255,0.04)',
-        border: '1px solid rgba(255,255,255,0.09)',
-        borderRadius: 10,
-        color: 'rgba(255,255,255,0.55)',
+        background: 'var(--fq-raised)',
+        border: '1px solid var(--fq-line)',
+        borderRadius: 6,
+        color: 'var(--fq-soft)',
         cursor: 'pointer',
         fontSize: 15,
         fontWeight: 500,

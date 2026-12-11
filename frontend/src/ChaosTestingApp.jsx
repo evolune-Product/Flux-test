@@ -466,65 +466,65 @@ const ChaosTestingApp = ({ onLogout }) => {
 
   // Get color for metrics
   const getResilienceColor = (score) => {
-    if (score >= 80) return '#34d399';
-    if (score >= 60) return '#fbbf24';
-    if (score >= 40) return '#f97316';
-    return '#f87171';
+    if (score >= 80) return 'var(--fq-pass)';
+    if (score >= 60) return 'var(--fq-warn)';
+    if (score >= 40) return 'var(--fq-warn)';
+    return 'var(--fq-fail)';
   };
 
   const getSuccessRateColor = (rate) => {
     const expectedSuccess = 100 - chaosRate;
-    if (rate >= expectedSuccess - 10) return '#34d399';
-    if (rate >= expectedSuccess - 30) return '#fbbf24';
-    return '#f87171';
+    if (rate >= expectedSuccess - 10) return 'var(--fq-pass)';
+    if (rate >= expectedSuccess - 30) return 'var(--fq-warn)';
+    return 'var(--fq-fail)';
   };
 
   // ─── Design tokens ───────────────────────────────────────────────
   const card = {
-    background: 'rgba(9,12,22,0.80)',
-    border: '1px solid rgba(255,255,255,0.07)',
-    borderRadius: 16,
-    backdropFilter: 'blur(20px)',
+    background: 'var(--fq-app)',
+    border: '1px solid var(--fq-line)',
+    borderRadius: 6,
+    backdropFilter: 'none',
   };
   const inputStyle = {
     width: '100%',
     padding: '10px 14px',
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.09)',
-    borderRadius: 10,
-    color: '#e2e8f0',
+    background: 'var(--fq-raised)',
+    border: '1px solid var(--fq-line)',
+    borderRadius: 6,
+    color: 'var(--fq-text)',
     fontSize: 14,
     outline: 'none',
-    fontFamily: 'inherit',
+    fontFamily: 'var(--font-fq)',
   };
   const labelStyle = {
     display: 'block',
     fontSize: 12,
     fontWeight: 600,
-    color: 'rgba(255,255,255,0.45)',
+    color: 'var(--fq-muted)',
     textTransform: 'uppercase',
     letterSpacing: '0.08em',
     marginBottom: 6,
   };
 
   const logColor = (type) => {
-    if (type === 'error')   return { color: '#f87171' };
-    if (type === 'warning') return { color: '#fb923c' };
-    if (type === 'success') return { color: '#34d399' };
-    return { color: 'rgba(255,255,255,0.55)' };
+    if (type === 'error')   return { color: 'var(--fq-fail)' };
+    if (type === 'warning') return { color: 'var(--fq-warn)' };
+    if (type === 'success') return { color: 'var(--fq-pass)' };
+    return { color: 'var(--fq-soft)' };
   };
 
   const chaosAccentColors = {
-    'timeout':        { bg: 'rgba(249,115,22,0.12)', border: 'rgba(249,115,22,0.35)', text: '#fb923c' },
-    'error-503':      { bg: 'rgba(239,68,68,0.12)',  border: 'rgba(239,68,68,0.35)',  text: '#f87171' },
-    'error-500':      { bg: 'rgba(239,68,68,0.12)',  border: 'rgba(239,68,68,0.35)',  text: '#f87171' },
-    'latency':        { bg: 'rgba(251,191,36,0.12)', border: 'rgba(251,191,36,0.35)', text: '#fbbf24' },
-    'network-failure':{ bg: 'rgba(167,139,250,0.12)',border: 'rgba(167,139,250,0.35)',text: '#a78bfa' },
-    'random-errors':  { bg: 'rgba(236,72,153,0.12)', border: 'rgba(236,72,153,0.35)', text: '#f472b6' },
+    'timeout':        { bg: 'var(--fq-warn-bg)', border: 'var(--fq-warn)', text: 'var(--fq-warn)' },
+    'error-503':      { bg: 'var(--fq-fail-bg)',  border: 'var(--fq-fail-line)',  text: 'var(--fq-fail)' },
+    'error-500':      { bg: 'var(--fq-fail-bg)',  border: 'var(--fq-fail-line)',  text: 'var(--fq-fail)' },
+    'latency':        { bg: 'var(--fq-warn-bg)', border: 'var(--fq-warn)', text: 'var(--fq-warn)' },
+    'network-failure':{ bg: 'var(--fq-info-bg)',border: 'var(--fq-line-strong)',text: 'var(--fq-shield)' },
+    'random-errors':  { bg: 'var(--fq-info-bg)', border: 'var(--fq-line-strong)', text: 'var(--fq-shield)' },
   };
 
-  const ORANGE = '#f97316';
-  const ORANGE_DIM = 'rgba(249,115,22,0.18)';
+  const ORANGE = 'var(--fq-warn)';
+  const ORANGE_DIM = 'var(--fq-warn-bg)';
 
   return (
     <ModuleLayout
@@ -533,7 +533,7 @@ const ChaosTestingApp = ({ onLogout }) => {
       user={user}
       onLogout={onLogout}
       style={{
-        color: '#e2e8f0',
+        color: 'var(--fq-text)',
         fontFamily: '"Inter", "SF Pro Display", system-ui, sans-serif',
         position: 'relative',
       }}
@@ -545,21 +545,21 @@ const ChaosTestingApp = ({ onLogout }) => {
         <div style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
             <span style={{
-              padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700,
+              padding: '3px 12px', borderRadius: 6, fontSize: 11, fontWeight: 700,
               background: ORANGE_DIM, color: ORANGE,
-              border: `1px solid rgba(249,115,22,0.30)`, letterSpacing: '0.06em',
+              border: `1px solid var(--fq-warn)`, letterSpacing: '0.06em',
               textTransform: 'uppercase',
             }}>Chaos Suite</span>
             <span style={{
-              padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 600,
-              background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.40)',
-              border: '1px solid rgba(255,255,255,0.07)', letterSpacing: '0.06em',
+              padding: '3px 12px', borderRadius: 6, fontSize: 11, fontWeight: 600,
+              background: 'var(--fq-raised)', color: 'var(--fq-muted)',
+              border: '1px solid var(--fq-line)', letterSpacing: '0.06em',
             }}>Failure Simulation</span>
           </div>
-          <h1 style={{ fontSize: 28, fontWeight: 800, color: '#fff', letterSpacing: '-0.02em', margin: 0, marginBottom: 8 }}>
+          <h1 style={{ fontSize: 28, fontWeight: 800, color: 'var(--fq-text)', letterSpacing: '-0.02em', margin: 0, marginBottom: 8 }}>
             Chaos Engineering &amp; Failure Simulation
           </h1>
-          <p style={{ color: 'rgba(255,255,255,0.40)', fontSize: 14, margin: 0 }}>
+          <p style={{ color: 'var(--fq-muted)', fontSize: 14, margin: 0 }}>
             Inject controlled failures to measure your API&apos;s resilience under chaos conditions.
           </p>
 
@@ -567,17 +567,17 @@ const ChaosTestingApp = ({ onLogout }) => {
           <div style={{ display: 'flex', gap: 12, marginTop: 20, flexWrap: 'wrap' }}>
             {[
               { label: 'Inject Rate', value: `${chaosRate}%`, color: ORANGE },
-              { label: 'Requests', value: totalRequests, color: '#a78bfa' },
-              { label: 'Concurrency', value: concurrency, color: '#60a5fa' },
+              { label: 'Requests', value: totalRequests, color: 'var(--fq-shield)' },
+              { label: 'Concurrency', value: concurrency, color: 'var(--fq-link)' },
               { label: 'Chaos Type', value: chaosConfigs[selectedChaos]?.name.split(' ')[0], color: chaosAccentColors[selectedChaos]?.text },
             ].map(s => (
               <div key={s.label} style={{
                 padding: '8px 18px',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.07)',
-                borderRadius: 10, fontSize: 13,
+                background: 'var(--fq-panel)',
+                border: '1px solid var(--fq-line)',
+                borderRadius: 6, fontSize: 13,
               }}>
-                <span style={{ color: 'rgba(255,255,255,0.40)' }}>{s.label}: </span>
+                <span style={{ color: 'var(--fq-muted)' }}>{s.label}: </span>
                 <span style={{ color: s.color, fontWeight: 700 }}>{s.value}</span>
               </div>
             ))}
@@ -597,26 +597,26 @@ const ChaosTestingApp = ({ onLogout }) => {
               }}>
                 <Activity size={14} color={ORANGE} />
               </div>
-              <span style={{ fontWeight: 700, fontSize: 15, color: '#fff' }}>Configuration</span>
+              <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--fq-text)' }}>Configuration</span>
             </div>
 
             {/* Tab bar */}
             <div style={{
               display: 'flex', gap: 4, marginBottom: 22,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.07)',
-              borderRadius: 10, padding: 4,
+              background: 'var(--fq-panel)',
+              border: '1px solid var(--fq-line)',
+              borderRadius: 6, padding: 4,
             }}>
               {[
-                { key: 'basic',   label: 'Basic',       accent: '#60a5fa' },
+                { key: 'basic',   label: 'Basic',       accent: 'var(--fq-link)' },
                 { key: 'chaos',   label: 'Chaos Type',  accent: ORANGE },
-                { key: 'request', label: 'Request',     accent: '#a78bfa' },
+                { key: 'request', label: 'Request',     accent: 'var(--fq-shield)' },
               ].map(t => (
                 <button key={t.key} onClick={() => setConfigTab(t.key)} style={{
                   flex: 1, padding: '7px 0', borderRadius: 7, fontSize: 13, fontWeight: 600,
                   border: 'none', cursor: 'pointer', transition: 'all 0.18s',
-                  background: configTab === t.key ? 'rgba(255,255,255,0.07)' : 'transparent',
-                  color: configTab === t.key ? t.accent : 'rgba(255,255,255,0.35)',
+                  background: configTab === t.key ? 'var(--fq-raised)' : 'transparent',
+                  color: configTab === t.key ? t.accent : 'var(--fq-muted)',
                 }}>
                   {t.label}
                 </button>
@@ -671,7 +671,7 @@ const ChaosTestingApp = ({ onLogout }) => {
                     min="0" max="100"
                     style={{ width: '100%', accentColor: ORANGE }}
                   />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(255,255,255,0.30)', marginTop: 4 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--fq-muted)', marginTop: 4 }}>
                     <span>0% — calm</span>
                     <span>50%</span>
                     <span>100% — full chaos</span>
@@ -697,25 +697,25 @@ const ChaosTestingApp = ({ onLogout }) => {
                       }}
                       style={{
                         width: '100%', padding: '12px 14px',
-                        borderRadius: 10, cursor: 'pointer', textAlign: 'left',
-                        background: isActive ? acc.bg : 'rgba(255,255,255,0.02)',
-                        border: `1px solid ${isActive ? acc.border : 'rgba(255,255,255,0.07)'}`,
+                        borderRadius: 6, cursor: 'pointer', textAlign: 'left',
+                        background: isActive ? acc.bg : 'var(--fq-panel)',
+                        border: `1px solid ${isActive ? acc.border : 'var(--fq-line)'}`,
                         transition: 'all 0.18s', display: 'flex', alignItems: 'flex-start', gap: 12,
                       }}
                     >
                       <div style={{
                         width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-                        background: isActive ? acc.bg : 'rgba(255,255,255,0.04)',
-                        border: `1px solid ${isActive ? acc.border : 'rgba(255,255,255,0.07)'}`,
+                        background: isActive ? acc.bg : 'var(--fq-raised)',
+                        border: `1px solid ${isActive ? acc.border : 'var(--fq-line)'}`,
                         display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 1,
                       }}>
-                        <Icon size={15} color={isActive ? acc.text : 'rgba(255,255,255,0.40)'} />
+                        <Icon size={15} color={isActive ? acc.text : 'var(--fq-muted)'} />
                       </div>
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: 13, color: isActive ? acc.text : '#e2e8f0' }}>
+                        <div style={{ fontWeight: 600, fontSize: 13, color: isActive ? acc.text : 'var(--fq-text)' }}>
                           {config.name}
                         </div>
-                        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>
+                        <div style={{ fontSize: 12, color: 'var(--fq-muted)', marginTop: 2 }}>
                           {config.description}
                         </div>
                       </div>
@@ -751,7 +751,7 @@ const ChaosTestingApp = ({ onLogout }) => {
                     style={{ ...inputStyle, cursor: 'pointer' }}
                   >
                     {['GET','POST','PUT','PATCH','DELETE'].map(m => (
-                      <option key={m} value={m} style={{ background: '#0a0e1a' }}>{m}</option>
+                      <option key={m} value={m} style={{ background: 'var(--fq-app)' }}>{m}</option>
                     ))}
                   </select>
                 </div>
@@ -789,14 +789,14 @@ const ChaosTestingApp = ({ onLogout }) => {
                 disabled={isRunning || !apiEndpoint}
                 style={{
                   width: '100%', padding: '13px 0',
-                  borderRadius: 10, fontWeight: 700, fontSize: 14,
+                  borderRadius: 6, fontWeight: 700, fontSize: 14,
                   border: 'none', cursor: isRunning || !apiEndpoint ? 'not-allowed' : 'pointer',
                   background: isRunning || !apiEndpoint
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'linear-gradient(135deg,#ea580c,#dc2626)',
-                  color: isRunning || !apiEndpoint ? 'rgba(255,255,255,0.30)' : '#fff',
+                    ? 'var(--fq-raised)'
+                    : 'var(--fq-action)',
+                  color: isRunning || !apiEndpoint ? 'var(--fq-muted)' : 'var(--fq-text)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  boxShadow: isRunning || !apiEndpoint ? 'none' : '0 0 24px rgba(234,88,12,0.40)',
+                  boxShadow: isRunning || !apiEndpoint ? 'none' : 'none',
                   transition: 'all 0.2s',
                 }}
               >
@@ -809,14 +809,14 @@ const ChaosTestingApp = ({ onLogout }) => {
 
               {isRunning && (
                 <div style={{ marginTop: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--fq-muted)', marginBottom: 6 }}>
                     <span>Injecting failures…</span>
                     <span>{progress.toFixed(0)}%</span>
                   </div>
-                  <div style={{ width: '100%', height: 4, borderRadius: 4, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                  <div style={{ width: '100%', height: 4, borderRadius: 4, background: 'var(--fq-raised)', overflow: 'hidden' }}>
                     <div style={{
                       height: '100%', borderRadius: 4,
-                      background: 'linear-gradient(90deg,#ea580c,#dc2626)',
+                      background: 'var(--fq-action)',
                       width: `${progress}%`, transition: 'width 0.3s ease',
                     }} />
                   </div>
@@ -831,19 +831,19 @@ const ChaosTestingApp = ({ onLogout }) => {
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               padding: '14px 22px',
-              borderBottom: '1px solid rgba(255,255,255,0.07)',
+              borderBottom: '1px solid var(--fq-line)',
             }}>
               <div style={{ display: 'flex', gap: 4 }}>
                 {[
                   { key: 'results', label: 'Results',       accent: ORANGE },
-                  { key: 'logs',    label: `Logs (${logs.length})`, accent: '#34d399' },
-                  { key: 'history', label: 'History',       accent: '#60a5fa' },
+                  { key: 'logs',    label: `Logs (${logs.length})`, accent: 'var(--fq-pass)' },
+                  { key: 'history', label: 'History',       accent: 'var(--fq-link)' },
                 ].map(t => (
                   <button key={t.key} onClick={() => setActiveTab(t.key)} style={{
                     padding: '6px 14px', borderRadius: 7, fontSize: 13, fontWeight: 600,
                     border: 'none', cursor: 'pointer', transition: 'all 0.18s',
-                    background: activeTab === t.key ? 'rgba(255,255,255,0.07)' : 'transparent',
-                    color: activeTab === t.key ? t.accent : 'rgba(255,255,255,0.35)',
+                    background: activeTab === t.key ? 'var(--fq-raised)' : 'transparent',
+                    color: activeTab === t.key ? t.accent : 'var(--fq-muted)',
                   }}>
                     {t.label}
                   </button>
@@ -855,9 +855,9 @@ const ChaosTestingApp = ({ onLogout }) => {
                   style={{
                     display: 'flex', alignItems: 'center', gap: 6,
                     padding: '6px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600,
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.10)',
-                    color: 'rgba(255,255,255,0.60)', cursor: 'pointer',
+                    background: 'var(--fq-raised)',
+                    border: '1px solid var(--fq-line-strong)',
+                    color: 'var(--fq-soft)', cursor: 'pointer',
                   }}
                 >
                   <Github size={13} /> Save
@@ -871,7 +871,7 @@ const ChaosTestingApp = ({ onLogout }) => {
               {activeTab === 'results' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                   {!results ? (
-                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 7vh, 60px) 0', color: 'rgba(255,255,255,0.25)' }}>
+                    <div style={{ textAlign: 'center', padding: 'clamp(24px, 7vh, 60px) 0', color: 'var(--fq-muted)' }}>
                       <AlertTriangle size={44} style={{ margin: '0 auto 12px', display: 'block', opacity: 0.25 }} />
                       <p style={{ margin: 0, fontSize: 14 }}>Run a chaos test to see resilience results</p>
                     </div>
@@ -884,13 +884,13 @@ const ChaosTestingApp = ({ onLogout }) => {
                             label: 'Resilience Score',
                             value: `${results.resilience.toFixed(1)}%`,
                             color: getResilienceColor(results.resilience),
-                            bg: 'rgba(52,211,153,0.06)',
+                            bg: 'var(--fq-pass-bg)',
                           },
                           {
                             label: 'Success Rate',
                             value: `${results.successRate.toFixed(1)}%`,
                             color: getSuccessRateColor(results.successRate),
-                            bg: 'rgba(96,165,250,0.06)',
+                            bg: 'var(--fq-info-bg)',
                           },
                           {
                             label: 'Chaos Injected',
@@ -903,37 +903,37 @@ const ChaosTestingApp = ({ onLogout }) => {
                             label: 'Total Failures',
                             value: `${results.failureCount}`,
                             sub: `${results.failureRate.toFixed(1)}% failure rate`,
-                            color: '#f87171',
-                            bg: 'rgba(248,113,113,0.06)',
+                            color: 'var(--fq-fail)',
+                            bg: 'var(--fq-fail-bg)',
                           },
                         ].map(c => (
                           <div key={c.label} style={{
-                            padding: '14px 16px', borderRadius: 10,
+                            padding: '14px 16px', borderRadius: 6,
                             background: c.bg,
-                            border: '1px solid rgba(255,255,255,0.06)',
+                            border: '1px solid var(--fq-line)',
                           }}>
-                            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
+                            <div style={{ fontSize: 11, color: 'var(--fq-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
                               {c.label}
                             </div>
                             <div style={{ fontSize: 22, fontWeight: 800, color: c.color, fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
                               {c.value}
                             </div>
-                            {c.sub && <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.30)', marginTop: 3 }}>{c.sub}</div>}
+                            {c.sub && <div style={{ fontSize: 11, color: 'var(--fq-muted)', marginTop: 3 }}>{c.sub}</div>}
                           </div>
                         ))}
                       </div>
 
                       {/* Chaos type info bar */}
                       <div style={{
-                        padding: '12px 16px', borderRadius: 10,
+                        padding: '12px 16px', borderRadius: 6,
                         background: ORANGE_DIM,
-                        border: `1px solid rgba(249,115,22,0.30)`,
+                        border: `1px solid var(--fq-warn)`,
                         display: 'flex', alignItems: 'center', gap: 10,
                       }}>
                         <AlertTriangle size={15} color={ORANGE} />
                         <div>
                           <span style={{ fontWeight: 700, color: ORANGE, fontSize: 13 }}>{results.chaosType}</span>
-                          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginLeft: 10 }}>
+                          <span style={{ fontSize: 12, color: 'var(--fq-muted)', marginLeft: 10 }}>
                             Target {results.chaosRate}% · Actual {results.actualChaosRate.toFixed(1)}%
                           </span>
                         </div>
@@ -941,18 +941,18 @@ const ChaosTestingApp = ({ onLogout }) => {
 
                       {/* Response time sections */}
                       <div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fq-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
                           Response Time Analysis
                         </div>
 
                         {/* Overall */}
                         <div style={{
-                          padding: '14px 16px', borderRadius: 10,
-                          background: 'rgba(96,165,250,0.07)',
-                          border: '1px solid rgba(96,165,250,0.20)',
+                          padding: '14px 16px', borderRadius: 6,
+                          background: 'var(--fq-info-bg)',
+                          border: '1px solid var(--fq-focus)',
                           marginBottom: 8,
                         }}>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: '#60a5fa', marginBottom: 8 }}>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fq-link)', marginBottom: 8 }}>
                             All Requests
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, fontFamily: '"JetBrains Mono","Fira Code",monospace', fontSize: 12 }}>
@@ -965,8 +965,8 @@ const ChaosTestingApp = ({ onLogout }) => {
                               ['P50', results.overall.p50.toFixed(1)+'ms'],
                             ].map(([k,v]) => (
                               <div key={k}>
-                                <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: 10 }}>{k}</div>
-                                <div style={{ color: '#e2e8f0', fontWeight: 700 }}>{v}</div>
+                                <div style={{ color: 'var(--fq-muted)', fontSize: 10 }}>{k}</div>
+                                <div style={{ color: 'var(--fq-text)', fontWeight: 700 }}>{v}</div>
                               </div>
                             ))}
                           </div>
@@ -975,12 +975,12 @@ const ChaosTestingApp = ({ onLogout }) => {
                         {/* Normal */}
                         {results.normalCount > 0 && (
                           <div style={{
-                            padding: '14px 16px', borderRadius: 10,
-                            background: 'rgba(52,211,153,0.07)',
-                            border: '1px solid rgba(52,211,153,0.20)',
+                            padding: '14px 16px', borderRadius: 6,
+                            background: 'var(--fq-pass-bg)',
+                            border: '1px solid var(--fq-pass)',
                             marginBottom: 8,
                           }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: '#34d399', marginBottom: 8 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fq-pass)', marginBottom: 8 }}>
                               Normal Requests ({results.normalCount})
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, fontFamily: '"JetBrains Mono","Fira Code",monospace', fontSize: 12 }}>
@@ -990,8 +990,8 @@ const ChaosTestingApp = ({ onLogout }) => {
                                 ['P99', results.normal.p99.toFixed(1)+'ms'],
                               ].map(([k,v]) => (
                                 <div key={k}>
-                                  <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: 10 }}>{k}</div>
-                                  <div style={{ color: '#e2e8f0', fontWeight: 700 }}>{v}</div>
+                                  <div style={{ color: 'var(--fq-muted)', fontSize: 10 }}>{k}</div>
+                                  <div style={{ color: 'var(--fq-text)', fontWeight: 700 }}>{v}</div>
                                 </div>
                               ))}
                             </div>
@@ -1001,9 +1001,9 @@ const ChaosTestingApp = ({ onLogout }) => {
                         {/* Chaos */}
                         {results.chaosInjectedCount > 0 && (
                           <div style={{
-                            padding: '14px 16px', borderRadius: 10,
+                            padding: '14px 16px', borderRadius: 6,
                             background: ORANGE_DIM,
-                            border: 'rgba(249,115,22,0.25) 1px solid',
+                            border: 'var(--fq-warn) 1px solid',
                           }}>
                             <div style={{ fontSize: 12, fontWeight: 700, color: ORANGE, marginBottom: 8 }}>
                               Chaos Requests ({results.chaosInjectedCount})
@@ -1015,8 +1015,8 @@ const ChaosTestingApp = ({ onLogout }) => {
                                 ['P99', results.chaos.p99.toFixed(1)+'ms'],
                               ].map(([k,v]) => (
                                 <div key={k}>
-                                  <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: 10 }}>{k}</div>
-                                  <div style={{ color: '#e2e8f0', fontWeight: 700 }}>{v}</div>
+                                  <div style={{ color: 'var(--fq-muted)', fontSize: 10 }}>{k}</div>
+                                  <div style={{ color: 'var(--fq-text)', fontWeight: 700 }}>{v}</div>
                                 </div>
                               ))}
                             </div>
@@ -1027,21 +1027,21 @@ const ChaosTestingApp = ({ onLogout }) => {
                       {/* Error Distribution */}
                       {Object.keys(results.errorTypes).length > 0 && (
                         <div>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fq-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
                             Error Distribution
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                             {Object.entries(results.errorTypes).map(([type, count]) => (
                               <div key={type} style={{
                                 padding: '10px 14px', borderRadius: 8,
-                                background: 'rgba(248,113,113,0.07)',
-                                border: '1px solid rgba(248,113,113,0.18)',
+                                background: 'var(--fq-fail-bg)',
+                                border: '1px solid var(--fq-fail-line)',
                                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                               }}>
-                                <span style={{ fontSize: 13, color: '#e2e8f0', textTransform: 'capitalize' }}>
+                                <span style={{ fontSize: 13, color: 'var(--fq-text)', textTransform: 'capitalize' }}>
                                   {type.replace('_', ' ')}
                                 </span>
-                                <span style={{ fontSize: 13, fontWeight: 700, color: '#f87171', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
+                                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--fq-fail)', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
                                   {count} ({((count / results.totalRequests) * 100).toFixed(1)}%)
                                 </span>
                               </div>
@@ -1060,13 +1060,13 @@ const ChaosTestingApp = ({ onLogout }) => {
                         ].map(m => (
                           <div key={m.label} style={{
                             padding: '12px 14px', borderRadius: 9,
-                            background: 'rgba(255,255,255,0.03)',
-                            border: '1px solid rgba(255,255,255,0.06)',
+                            background: 'var(--fq-panel)',
+                            border: '1px solid var(--fq-line)',
                           }}>
-                            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                            <div style={{ fontSize: 11, color: 'var(--fq-muted)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                               {m.label}
                             </div>
-                            <div style={{ fontSize: 16, fontWeight: 700, color: '#e2e8f0', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
+                            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--fq-text)', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
                               {m.value}
                             </div>
                           </div>
@@ -1080,34 +1080,34 @@ const ChaosTestingApp = ({ onLogout }) => {
               {/* ─ Logs Tab ─ */}
               {activeTab === 'logs' && (
                 <div style={{
-                  background: '#050810',
-                  border: '1px solid rgba(255,255,255,0.07)',
-                  borderRadius: 12, overflow: 'hidden',
+                  background: 'var(--fq-app)',
+                  border: '1px solid var(--fq-line)',
+                  borderRadius: 6, overflow: 'hidden',
                 }}>
                   {/* macOS title bar */}
                   <div style={{
                     padding: '9px 14px',
-                    background: 'rgba(255,255,255,0.03)',
-                    borderBottom: '1px solid rgba(255,255,255,0.06)',
+                    background: 'var(--fq-panel)',
+                    borderBottom: '1px solid var(--fq-line)',
                     display: 'flex', alignItems: 'center', gap: 7,
                   }}>
-                    {['#ff5f57','#febc2e','#28c840'].map(c => (
+                    {['var(--fq-fail)','var(--fq-warn)','var(--fq-pass)'].map(c => (
                       <div key={c} style={{ width: 10, height: 10, borderRadius: '50%', background: c, opacity: 0.85 }} />
                     ))}
-                    <span style={{ marginLeft: 8, fontSize: 11, color: 'rgba(255,255,255,0.25)', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
+                    <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--fq-muted)', fontFamily: '"JetBrains Mono","Fira Code",monospace' }}>
                       chaos.log — {logs.length} entries
                     </span>
                   </div>
                   <div style={{ padding: 14, maxHeight: 480, overflowY: 'auto', fontFamily: '"JetBrains Mono","Fira Code",monospace', fontSize: 12 }}>
                     {logs.length === 0 ? (
-                      <div style={{ textAlign: 'center', color: 'rgba(255,255,255,0.20)', padding: '40px 0' }}>
+                      <div style={{ textAlign: 'center', color: 'var(--fq-muted)', padding: '40px 0' }}>
                         No log entries yet
                       </div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                         {logs.map((log, i) => (
                           <div key={i} style={{ display: 'flex', gap: 10, lineHeight: 1.5 }}>
-                            <span style={{ color: 'rgba(255,255,255,0.22)', flexShrink: 0 }}>{log.timestamp}</span>
+                            <span style={{ color: 'var(--fq-muted)', flexShrink: 0 }}>{log.timestamp}</span>
                             <span style={logColor(log.type)}>{log.message}</span>
                           </div>
                         ))}
@@ -1120,9 +1120,9 @@ const ChaosTestingApp = ({ onLogout }) => {
               {/* ─ History Tab ─ */}
               {activeTab === 'history' && (
                 <div style={{
-                  background: 'rgba(255,255,255,0.02)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                  borderRadius: 10, padding: 16,
+                  background: 'var(--fq-panel)',
+                  border: '1px solid var(--fq-line)',
+                  borderRadius: 6, padding: 16,
                 }}>
                   <RecentRuns module="chaos" />
                 </div>

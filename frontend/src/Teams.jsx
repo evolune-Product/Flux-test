@@ -282,36 +282,36 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[90vh] overflow-hidden">
+    <div className="fixed inset-0 bg-fq-scrim flex items-center justify-center z-50 p-4">
+      <div className="bg-fq-panel rounded-md shadow-2xl max-w-5xl w-full max-h-[90vh] overflow-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-r from-green-600 to-blue-600 text-white p-6 flex items-center justify-between">
+        <div className="bg-fq-app text-fq-text p-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
+            <div className="w-12 h-12 bg-fq-selected rounded-full flex items-center justify-center">
               <Users size={24} />
             </div>
             <div>
-              <h2 className="text-2xl font-bold">Team Collaboration</h2>
-              <p className="text-sm text-blue-100">Manage teams and share test suites</p>
+              <h2 className="text-[13px] font-semibold">Team Collaboration</h2>
+              <p className="text-[13px] text-fq-link">Manage teams and share test suites</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/20 transition-all"
+            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-fq-selected transition-all"
           >
             <X size={24} />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="border-b border-gray-200">
+        <div className="border-b border-fq-line">
           <div className="flex">
             <button
               onClick={() => handleTabChange('teams')}
-              className={`flex-1 px-6 py-4 font-semibold transition-all ${
+              className={`flex-1 px-4 py-4 font-semibold transition-all ${
                 activeTab === 'teams'
-                  ? 'text-green-600 border-b-2 border-green-600 bg-green-50'
-                  : 'text-gray-600 hover:bg-gray-50'
+                  ? 'text-fq-pass border-b-2 border-fq-pass bg-fq-pass'
+                  : 'text-fq-muted hover:bg-fq-raised'
               }`}
             >
               <Users className="inline mr-2" size={18} />
@@ -319,10 +319,10 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
             </button>
             <button
               onClick={() => handleTabChange('suites')}
-              className={`flex-1 px-6 py-4 font-semibold transition-all ${
+              className={`flex-1 px-4 py-4 font-semibold transition-all ${
                 activeTab === 'suites'
-                  ? 'text-green-600 border-b-2 border-green-600 bg-green-50'
-                  : 'text-gray-600 hover:bg-gray-50'
+                  ? 'text-fq-pass border-b-2 border-fq-pass bg-fq-pass'
+                  : 'text-fq-muted hover:bg-fq-raised'
               }`}
             >
               <FolderOpen className="inline mr-2" size={18} />
@@ -331,10 +331,10 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
             {currentTestSuite && (
               <button
                 onClick={() => handleTabChange('save')}
-                className={`flex-1 px-6 py-4 font-semibold transition-all ${
+                className={`flex-1 px-4 py-4 font-semibold transition-all ${
                   activeTab === 'save'
-                    ? 'text-green-600 border-b-2 border-green-600 bg-green-50'
-                    : 'text-gray-600 hover:bg-gray-50'
+                    ? 'text-fq-pass border-b-2 border-fq-pass bg-fq-pass'
+                    : 'text-fq-muted hover:bg-fq-raised'
                 }`}
               >
                 <Save className="inline mr-2" size={18} />
@@ -345,21 +345,21 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-200px)]">
+        <div className="p-4 overflow-y-auto max-h-[calc(90vh-200px)]">
           {/* Message Display */}
           {message.text && (
-            <div className={`mb-6 p-4 rounded-lg flex items-start gap-3 ${
+            <div className={`mb-6 p-4 rounded flex items-start gap-3 ${
               message.type === 'success'
-                ? 'bg-green-50 border border-green-200'
-                : 'bg-red-50 border border-red-200'
+                ? 'bg-fq-pass border border-fq-pass'
+                : 'bg-fq-fail border border-fq-fail-line'
             }`}>
               {message.type === 'success' ? (
-                <CheckCircle className="text-green-500 flex-shrink-0 mt-0.5" size={20} />
+                <CheckCircle className="text-fq-pass flex-shrink-0 mt-0.5" size={20} />
               ) : (
-                <AlertCircle className="text-red-500 flex-shrink-0 mt-0.5" size={20} />
+                <AlertCircle className="text-fq-fail flex-shrink-0 mt-0.5" size={20} />
               )}
-              <p className={`text-sm ${
-                message.type === 'success' ? 'text-green-700' : 'text-red-700'
+              <p className={`text-[13px] ${
+                message.type === 'success' ? 'text-fq-pass' : 'text-fq-fail'
               }`}>
                 {message.text}
               </p>
@@ -370,20 +370,20 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
           {activeTab === 'teams' && (
             <div>
               {/* Create Team */}
-              <div className="bg-gradient-to-br from-green-50 to-blue-50 border-2 border-green-200 rounded-lg p-6 mb-6">
-                <h3 className="text-xl font-bold mb-4">Create New Team</h3>
+              <div className="bg-fq-app border-2 border-fq-pass rounded p-4 mb-6">
+                <h3 className="text-[15px] font-semibold mb-4">Create New Team</h3>
                 <div className="flex gap-4">
                   <input
                     type="text"
                     value={newTeamName}
                     onChange={(e) => setNewTeamName(e.target.value)}
                     placeholder="Enter team name"
-                    className="flex-1 px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none"
+                    className="flex-1 px-4 py-3 border-2 border-fq-line rounded focus:border-transparent outline-none"
                   />
                   <button
                     onClick={handleCreateTeam}
                     disabled={loading || !newTeamName.trim()}
-                    className="px-6 py-3 bg-gradient-to-r from-green-600 to-blue-600 text-white rounded-lg font-semibold hover:shadow-lg transition-all disabled:opacity-50 flex items-center gap-2"
+                    className="px-4 py-3 bg-fq-app text-fq-text rounded font-semibold hover:shadow-lg transition-all disabled:opacity-50 flex items-center gap-2"
                   >
                     <Plus size={20} />
                     Create Team
@@ -392,13 +392,13 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
               </div>
 
               {/* Teams List */}
-              <h3 className="text-xl font-bold mb-4">Your Teams ({teams.length})</h3>
+              <h3 className="text-[15px] font-semibold mb-4">Your Teams ({teams.length})</h3>
               {teams.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {teams.map((team) => (
                     <div
                       key={team.team_id}
-                      className="bg-white border-2 border-gray-200 rounded-lg p-4 hover:shadow-lg transition-all cursor-pointer"
+                      className="bg-fq-panel border-2 border-fq-line rounded p-4 hover:shadow-lg transition-all cursor-pointer"
                       onClick={() => {
                         setSelectedTeam(team);
                         loadTeamMembers(team.team_id);
@@ -406,49 +406,49 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
                     >
                       <div className="flex items-start justify-between mb-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-blue-500 rounded-lg flex items-center justify-center text-white font-bold text-xl">
+                          <div className="w-12 h-12 bg-fq-app rounded flex items-center justify-center text-fq-text font-semibold text-[15px]">
                             {team.team_name.charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <h4 className="font-bold text-lg">{team.team_name}</h4>
-                            <p className="text-sm text-gray-600">{team.member_count} members</p>
+                            <h4 className="font-semibold text-[13px]">{team.team_name}</h4>
+                            <p className="text-[13px] text-fq-muted">{team.member_count} members</p>
                           </div>
                         </div>
                         {team.role === 'owner' ? (
-                          <Crown className="text-yellow-500" size={20} />
+                          <Crown className="text-fq-warn" size={20} />
                         ) : team.role === 'admin' ? (
-                          <Shield className="text-blue-500" size={20} />
+                          <Shield className="text-fq-link" size={20} />
                         ) : null}
                       </div>
-                      <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center justify-between text-[13px]">
                         <span className={`px-3 py-1 rounded-full font-semibold ${
-                          team.role === 'owner' ? 'bg-yellow-100 text-yellow-700' :
-                          team.role === 'admin' ? 'bg-blue-100 text-blue-700' :
-                          'bg-gray-100 text-gray-700'
+                          team.role === 'owner' ? 'bg-fq-warn text-fq-warn' :
+                          team.role === 'admin' ? 'bg-fq-action text-fq-link' :
+                          'bg-fq-raised text-fq-text'
                         }`}>
                           {team.role.toUpperCase()}
                         </span>
-                        <span className="text-gray-500">Click to manage</span>
+                        <span className="text-fq-muted">Click to manage</span>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-                  <Users className="mx-auto text-gray-400 mb-4" size={48} />
-                  <p className="text-gray-600 font-medium">No teams yet</p>
-                  <p className="text-sm text-gray-500">Create your first team to collaborate</p>
+                <div className="text-center py-12 bg-fq-raised rounded border-2 border-dashed border-fq-line-strong">
+                  <Users className="mx-auto text-fq-muted mb-4" size={48} />
+                  <p className="text-fq-muted font-medium">No teams yet</p>
+                  <p className="text-[13px] text-fq-muted">Create your first team to collaborate</p>
                 </div>
               )}
 
               {/* Team Members Modal */}
               {selectedTeam && (
-                <div className="mt-6 bg-gray-50 border-2 border-gray-300 rounded-lg p-6">
+                <div className="mt-6 bg-fq-raised border-2 border-fq-line-strong rounded p-4">
                   <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-xl font-bold">{selectedTeam.team_name} - Members</h3>
+                    <h3 className="text-[15px] font-semibold">{selectedTeam.team_name} - Members</h3>
                     <button
                       onClick={() => setSelectedTeam(null)}
-                      className="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300"
+                      className="px-4 py-2 bg-fq-selected rounded hover:bg-fq-selected"
                     >
                       Close
                     </button>
@@ -456,7 +456,7 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
 
                   {/* Invite Member */}
                   {(selectedTeam.role === 'owner' || selectedTeam.role === 'admin') && (
-                    <div className="bg-white border-2 border-blue-200 rounded-lg p-4 mb-4">
+                    <div className="bg-fq-panel border-2 border-fq-focus rounded p-4 mb-4">
                       <h4 className="font-semibold mb-3">Invite New Member</h4>
                       <div className="flex gap-2">
                         <input
@@ -464,12 +464,12 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
                           value={inviteEmail}
                           onChange={(e) => setInviteEmail(e.target.value)}
                           placeholder="Enter email address"
-                          className="flex-1 px-3 py-2 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                          className="flex-1 px-3 py-2 border-2 border-fq-line rounded outline-none"
                         />
                         <select
                           value={inviteRole}
                           onChange={(e) => setInviteRole(e.target.value)}
-                          className="px-3 py-2 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                          className="px-3 py-2 border-2 border-fq-line rounded outline-none"
                         >
                           <option value="member">Member</option>
                           <option value="admin">Admin</option>
@@ -477,7 +477,7 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
                         <button
                           onClick={handleInviteMember}
                           disabled={loading || !inviteEmail.trim()}
-                          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2"
+                          className="px-4 py-2 bg-fq-action text-fq-on-action rounded hover:bg-fq-action-hover disabled:opacity-50 flex items-center gap-2"
                         >
                           <UserPlus size={18} />
                           Invite
@@ -491,22 +491,22 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
                     {teamMembers.map((member) => (
                       <div
                         key={member.user_id}
-                        className="bg-white border border-gray-200 rounded-lg p-3 flex items-center justify-between"
+                        className="bg-fq-panel border border-fq-line rounded p-3 flex items-center justify-between"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 bg-purple-500 rounded-full flex items-center justify-center text-white font-bold">
+                          <div className="w-10 h-10 bg-fq-action rounded-full flex items-center justify-center text-fq-on-action font-semibold">
                             {member.username.charAt(0).toUpperCase()}
                           </div>
                           <div>
                             <div className="font-semibold">{member.full_name || member.username}</div>
-                            <div className="text-sm text-gray-600">{member.email}</div>
+                            <div className="text-[13px] text-fq-muted">{member.email}</div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                            member.role === 'owner' ? 'bg-yellow-100 text-yellow-700' :
-                            member.role === 'admin' ? 'bg-blue-100 text-blue-700' :
-                            'bg-gray-100 text-gray-700'
+                            member.role === 'owner' ? 'bg-fq-warn text-fq-warn' :
+                            member.role === 'admin' ? 'bg-fq-action text-fq-link' :
+                            'bg-fq-raised text-fq-text'
                           }`}>
                             {member.role.toUpperCase()}
                           </span>
@@ -515,7 +515,7 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
                            member.user_id !== user.user_id && (
                             <button
                               onClick={() => handleRemoveMember(member.user_id)}
-                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                              className="p-2 text-fq-fail hover:bg-fq-fail rounded transition-all"
                             >
                               <Trash2 size={16} />
                             </button>
@@ -532,34 +532,34 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
           {/* Test Suites Tab */}
           {activeTab === 'suites' && (
             <div>
-              <h3 className="text-xl font-bold mb-4">Saved Test Suites ({testSuites.length})</h3>
+              <h3 className="text-[15px] font-semibold mb-4">Saved Test Suites ({testSuites.length})</h3>
               {testSuites.length > 0 ? (
                 <div className="space-y-4">
                   {testSuites.map((suite) => (
                     <div
                       key={suite.suite_id}
-                      className="bg-white border-2 border-gray-200 rounded-lg p-4 hover:shadow-lg transition-all"
+                      className="bg-fq-panel border-2 border-fq-line rounded p-4 hover:shadow-lg transition-all"
                     >
                       <div className="flex items-start justify-between mb-3">
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-2">
-                            <h4 className="font-bold text-lg">{suite.suite_name}</h4>
+                            <h4 className="font-semibold text-[13px]">{suite.suite_name}</h4>
                             {suite.is_shared && (
-                              <Share2 className="text-green-500" size={16} />
+                              <Share2 className="text-fq-pass" size={16} />
                             )}
                           </div>
                           {suite.description && (
-                            <p className="text-sm text-gray-600 mb-2">{suite.description}</p>
+                            <p className="text-[13px] text-fq-muted mb-2">{suite.description}</p>
                           )}
-                          <div className="flex flex-wrap gap-2 text-sm">
-                            <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded">
+                          <div className="flex flex-wrap gap-2 text-[13px]">
+                            <span className="px-2 py-1 bg-fq-action text-fq-link rounded">
                               {suite.test_count} tests
                             </span>
-                            <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded">
+                            <span className="px-2 py-1 bg-fq-raised text-fq-text rounded">
                               By {suite.created_by}
                             </span>
                             {suite.team_name && (
-                              <span className="px-2 py-1 bg-green-100 text-green-700 rounded">
+                              <span className="px-2 py-1 bg-fq-pass text-fq-pass rounded">
                                 Team: {suite.team_name}
                               </span>
                             )}
@@ -568,7 +568,7 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
                         <div className="flex gap-2">
                           <button
                             onClick={() => handleLoadSuite(suite.suite_id)}
-                            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all flex items-center gap-2"
+                            className="px-4 py-2 bg-fq-action text-fq-on-action rounded hover:bg-fq-action-hover transition-all flex items-center gap-2"
                           >
                             <Download size={16} />
                             Load
@@ -576,24 +576,24 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
                           {suite.is_owner && (
                             <button
                               onClick={() => handleDeleteSuite(suite.suite_id)}
-                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                              className="p-2 text-fq-fail hover:bg-fq-fail rounded transition-all"
                             >
                               <Trash2 size={16} />
                             </button>
                           )}
                         </div>
                       </div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-fq-muted">
                         Updated: {new Date(suite.updated_at).toLocaleString()}
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-                  <FolderOpen className="mx-auto text-gray-400 mb-4" size={48} />
-                  <p className="text-gray-600 font-medium">No saved test suites</p>
-                  <p className="text-sm text-gray-500">Save your current tests to reuse them later</p>
+                <div className="text-center py-12 bg-fq-raised rounded border-2 border-dashed border-fq-line-strong">
+                  <FolderOpen className="mx-auto text-fq-muted mb-4" size={48} />
+                  <p className="text-fq-muted font-medium">No saved test suites</p>
+                  <p className="text-[13px] text-fq-muted">Save your current tests to reuse them later</p>
                 </div>
               )}
             </div>
@@ -602,37 +602,37 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
           {/* Save Current Tab */}
           {activeTab === 'save' && currentTestSuite && (
             <div>
-              <h3 className="text-xl font-bold mb-4">Save Current Test Suite</h3>
-              <div className="bg-gradient-to-br from-blue-50 to-purple-50 border-2 border-blue-200 rounded-lg p-6">
+              <h3 className="text-[15px] font-semibold mb-4">Save Current Test Suite</h3>
+              <div className="bg-fq-app border-2 border-fq-focus rounded p-4">
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium mb-2">Suite Name *</label>
+                    <label className="block text-[13px] font-medium mb-2">Suite Name *</label>
                     <input
                       type="text"
                       value={saveSuiteData.suite_name}
                       onChange={(e) => setSaveSuiteData({...saveSuiteData, suite_name: e.target.value})}
                       placeholder="Enter a name for this test suite"
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      className="w-full px-4 py-3 border-2 border-fq-line rounded focus:border-transparent outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium mb-2">Description</label>
+                    <label className="block text-[13px] font-medium mb-2">Description</label>
                     <textarea
                       value={saveSuiteData.description}
                       onChange={(e) => setSaveSuiteData({...saveSuiteData, description: e.target.value})}
                       placeholder="Optional description"
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      className="w-full px-4 py-3 border-2 border-fq-line rounded focus:border-transparent outline-none"
                       rows={3}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium mb-2">Share with Team (Optional)</label>
+                    <label className="block text-[13px] font-medium mb-2">Share with Team (Optional)</label>
                     <select
                       value={saveSuiteData.team_id}
                       onChange={(e) => setSaveSuiteData({...saveSuiteData, team_id: e.target.value})}
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                      className="w-full px-4 py-3 border-2 border-fq-line rounded outline-none"
                     >
                       <option value="">Private (Only you)</option>
                       {teams.map((team) => (
@@ -648,16 +648,16 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
                       type="checkbox"
                       checked={saveSuiteData.is_shared}
                       onChange={(e) => setSaveSuiteData({...saveSuiteData, is_shared: e.target.checked})}
-                      className="w-4 h-4 text-blue-600 rounded"
+                      className="w-4 h-4 text-fq-link rounded"
                     />
-                    <label className="text-sm">
+                    <label className="text-[13px]">
                       Allow team members to edit this test suite
                     </label>
                   </div>
 
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <h4 className="font-semibold text-sm mb-2">Test Suite Summary:</h4>
-                    <ul className="text-sm space-y-1">
+                  <div className="bg-fq-action border border-fq-focus rounded p-4">
+                    <h4 className="font-semibold text-[13px] mb-2">Test Suite Summary:</h4>
+                    <ul className="text-[13px] space-y-1">
                       <li>• API: {currentTestSuite.api_url}</li>
                       <li>• Total Tests: {currentTestSuite.test_cases?.length || 0}</li>
                       <li>• Auth Type: {currentTestSuite.auth_config?.type || 'none'}</li>
@@ -667,7 +667,7 @@ function Teams({ user, onClose, currentTestSuite, onLoadSuite }) {
                   <button
                     onClick={handleSaveTestSuite}
                     disabled={loading || !saveSuiteData.suite_name.trim()}
-                    className="w-full py-3 bg-gradient-to-r from-green-600 to-blue-600 text-white rounded-lg font-semibold hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="w-full py-3 bg-fq-app text-fq-text rounded font-semibold hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {loading ? (
                       <>

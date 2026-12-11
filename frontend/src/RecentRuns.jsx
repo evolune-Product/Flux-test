@@ -80,7 +80,7 @@ export default function RecentRuns({ module }) {
 
   if (loading) {
     return (
-      <div className="py-8 text-center text-slate-500 text-sm animate-pulse">
+      <div className="py-4 text-center text-fq-muted text-[13px] animate-pulse">
         Loading history...
       </div>
     );
@@ -88,12 +88,12 @@ export default function RecentRuns({ module }) {
 
   if (error) {
     return (
-      <div className="py-8 text-center">
-        <p className="text-slate-500 text-sm mb-1">Could not load history</p>
-        <p className="text-red-400/70 text-xs font-mono mb-3 px-4 break-all">{error}</p>
+      <div className="py-4 text-center">
+        <p className="text-fq-muted text-[13px] mb-1">Could not load history</p>
+        <p className="text-fq-fail text-xs font-mono mb-3 px-4 break-all">{error}</p>
         <button
           onClick={fetchRuns}
-          className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 mx-auto"
+          className="text-xs text-fq-link hover:text-fq-link flex items-center gap-1 mx-auto"
         >
           <RefreshCw size={12} /> Retry
         </button>
@@ -104,9 +104,9 @@ export default function RecentRuns({ module }) {
   if (runs.length === 0) {
     return (
       <div className="py-10 text-center">
-        <Clock size={32} className="mx-auto text-slate-700 mb-3" />
-        <p className="text-slate-500 text-sm">No previous runs yet</p>
-        <p className="text-slate-600 text-xs mt-1">Run a test above to see history here</p>
+        <Clock size={32} className="mx-auto text-fq-muted mb-3" />
+        <p className="text-fq-muted text-[13px]">No previous runs yet</p>
+        <p className="text-fq-muted text-xs mt-1">Run a test above to see history here</p>
       </div>
     );
   }
@@ -114,10 +114,10 @@ export default function RecentRuns({ module }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between mb-3">
-        <span className="text-xs text-slate-500 uppercase tracking-wider">Recent Runs</span>
+        <span className="text-xs text-fq-muted uppercase tracking-wider">Recent Runs</span>
         <button
           onClick={fetchRuns}
-          className="text-xs text-slate-500 hover:text-slate-300 flex items-center gap-1 transition-colors"
+          className="text-xs text-fq-muted hover:text-fq-soft flex items-center gap-1 transition-colors"
         >
           <RefreshCw size={11} /> Refresh
         </button>
@@ -133,29 +133,29 @@ export default function RecentRuns({ module }) {
         return (
           <div
             key={run.session_id}
-            className="flex items-center gap-3 bg-slate-800/50 border border-slate-700/40 rounded-xl px-4 py-3 hover:border-slate-600/60 transition-colors"
+            className="flex items-center gap-3 bg-fq-raised border border-fq-line rounded px-4 py-3 hover:border-fq-line-strong transition-colors"
           >
             {/* Status dot */}
             {run.overall_status === 'PASS' ? (
-              <CheckCircle size={16} className="text-green-400 flex-shrink-0" />
+              <CheckCircle size={16} className="text-fq-pass flex-shrink-0" />
             ) : (
-              <XCircle size={16} className="text-red-400 flex-shrink-0" />
+              <XCircle size={16} className="text-fq-fail flex-shrink-0" />
             )}
 
             {/* URL + stats */}
             <div className="flex-1 min-w-0">
-              <p className="text-xs text-slate-200 font-mono truncate">{run.api_url}</p>
+              <p className="text-xs text-fq-soft font-mono truncate">{run.api_url}</p>
               <div className="flex items-center gap-3 mt-1">
-                <span className="text-xs text-slate-500">
-                  <span className="text-green-400">{run.passed}P</span>
+                <span className="text-xs text-fq-muted">
+                  <span className="text-fq-pass">{run.passed}P</span>
                   {' / '}
-                  <span className={run.failed > 0 ? 'text-red-400' : 'text-slate-500'}>{run.failed}F</span>
+                  <span className={run.failed > 0 ? 'text-fq-fail' : 'text-fq-muted'}>{run.failed}F</span>
                   {' · '}
-                  <span className={passRate === 100 ? 'text-green-400' : passRate >= 50 ? 'text-yellow-400' : 'text-red-400'}>
+                  <span className={passRate === 100 ? 'text-fq-pass' : passRate >= 50 ? 'text-fq-warn' : 'text-fq-fail'}>
                     {passRate}%
                   </span>
                 </span>
-                <span className="text-xs text-slate-600">{relativeTime(run.executed_at)}</span>
+                <span className="text-xs text-fq-muted">{relativeTime(run.executed_at)}</span>
               </div>
             </div>
 
@@ -164,10 +164,10 @@ export default function RecentRuns({ module }) {
               onClick={() => handleShare(run)}
               disabled={isSharing}
               title={isCopied ? 'Link copied!' : 'Copy share link'}
-              className={`flex-shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+              className={`flex-shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium transition-all ${
                 isCopied
-                  ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                  : 'bg-slate-700/50 text-slate-400 hover:text-white hover:bg-slate-700 border border-slate-600/30'
+                  ? 'bg-fq-pass-bg text-fq-pass border border-fq-pass'
+                  : 'bg-fq-selected text-fq-muted hover:text-fq-text hover:bg-fq-selected border border-fq-line-strong'
               }`}
             >
               <Share2 size={11} />
