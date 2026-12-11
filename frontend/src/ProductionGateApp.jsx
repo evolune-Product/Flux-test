@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 import { API_BASE_URL } from './lib/api.js';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 import AreaTabs from './components/AreaTabs.jsx';
 import { RELEASE_AREA_TABS } from './lib/areas.js';
 import { saveTestRun } from './testHistoryUtils.js';
@@ -125,7 +125,7 @@ const Select = ({ label, children, ...props }) => (
 );
 
 // ─── Main Component ───────────────────────────────────────────────────────────
-export default function ProductionGateApp({ user, onLogout }) {
+export default function ProductionGateApp() {
   const [activeTab, setActiveTab]       = useState('run');   // 'run' | 'history'
   const [phase, setPhase]               = useState('config'); // 'config' | 'running' | 'report'
 
@@ -161,10 +161,12 @@ export default function ProductionGateApp({ user, onLogout }) {
   // ── Effects ────────────────────────────────────────────────────────────────
   useEffect(() => {
     fetchProfiles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount; fetchProfiles is re-created every render
   }, []);
 
   useEffect(() => {
     if (activeTab === 'history') fetchHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the tab changes; fetchHistory is re-created every render
   }, [activeTab]);
 
   useEffect(() => {
@@ -181,7 +183,7 @@ export default function ProductionGateApp({ user, onLogout }) {
     try {
       const r = await fetch(`${API_BASE_URL}/prod-gate/profiles`, { headers: authHeaders() });
       if (r.ok) setSavedProfiles(await r.json());
-    } catch (_) {}
+    } catch { /* saved profiles are optional: keep the current list */ }
   }
 
   async function fetchHistory() {
@@ -189,7 +191,7 @@ export default function ProductionGateApp({ user, onLogout }) {
     try {
       const r = await fetch(`${API_BASE_URL}/prod-gate/sessions`, { headers: authHeaders() });
       if (r.ok) setHistory(await r.json());
-    } catch (_) {}
+    } catch { /* history could not be loaded: keep the current list */ }
     setHistLoading(false);
   }
 
@@ -337,7 +339,7 @@ export default function ProductionGateApp({ user, onLogout }) {
           resultJson: results,
         }),
       });
-    } catch (_) {}
+    } catch { /* saving the session is best-effort: the report is already on screen */ }
 
     // Also list the run in Test History, next to every other module's runs.
     const suiteRows = selectedSuites.map((id) => ({
@@ -1077,12 +1079,11 @@ export default function ProductionGateApp({ user, onLogout }) {
 
   // ─── Main Layout ────────────────────────────────────────────────────────────
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="Release"
       subtitle={`Production Gate · ${profile.baseUrl || 'no environment configured'}`}
-      headerControls={<AreaTabs tabs={RELEASE_AREA_TABS} />}
-      user={user}
-      onLogout={onLogout}
+      actions={<AreaTabs tabs={RELEASE_AREA_TABS} />}
     >
       {/* Page hero */}
       <div className="max-w-7xl mx-auto px-4 pt-5 pb-4">
@@ -1160,6 +1161,6 @@ export default function ProductionGateApp({ user, onLogout }) {
           </p>
         </div>
       </div>
-    </ModuleLayout>
+    </Page>
   );
 }

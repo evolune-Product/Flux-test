@@ -10,16 +10,16 @@ import {
 import { apiFetch } from "./lib/api.js";
 import Page from "./shell/Page.jsx";
 import { useShellSidebar } from "./shell/ShellContext";
-import { Badge } from "./ui";
+import { Badge, Tabs } from "./ui";
 import ShieldFullReportPanel from "./components/ShieldFullReportPanel.jsx";
 
 /*
  * ShieldApp — Flasqo Shield (M1 shell + M2 engine)
  * ────────────────────────────────────────────────────────────────────────────
- * This is the entry experience and guided workflow for the API security tester.
- * M2 wires the first real scan: the Run step POSTs to /shield/scan (OWASP API8,
- * security misconfiguration) and the Report step renders proof-backed findings.
- * Deeper authorization / business-logic engines land in later milestones.
+ * The API security tester. Four setup pages (target, ownership, test accounts,
+ * scope and consent), then one page per OWASP API Top 10 check holding that
+ * check's run button, what it still needs, its settings and its findings, and
+ * a full report across every check run. The shell sidebar is the navigator.
  *
  * Security posture of THIS shell (M1):
  *  - Route is already auth-gated by AppWrapper (only logged-in users mount it).
@@ -32,9 +32,9 @@ import ShieldFullReportPanel from "./components/ShieldFullReportPanel.jsx";
  *  - Target URLs are validated to http(s) only and SSRF-risky hosts are flagged
  *    in the UI, so a scan can never be aimed at internal infrastructure by
  *    accident. (The server will re-enforce this; client checks are convenience.)
- *  - The scan is gated behind explicit ownership verification + consent. The UI
- *    cannot advance to "Run" until both are satisfied. The server will be the
- *    real gate; this mirrors it so the UX is honest.
+ *  - Every scan is gated behind ownership verification and consent. A check's
+ *    run button stays disabled until what it needs is in place, and the page
+ *    lists what is missing. The server is the real gate; this mirrors it.
  */
 
 // ── Security helpers ─────────────────────────────────────────────────────────
@@ -136,10 +136,14 @@ const SHIELD_COVERAGE = [
   { code: "API10", name: "Unsafe third-party consumption", note: "Redirect-follow and reflection" },
 ];
 
-/** The ten checks with what each has found so far. Lives in the shell sidebar. */
-function CoverageList({ status, target, verified }) {
+/** Shield's navigator, in the shell sidebar: the setup pages, the ten checks with what each found, and the full report. */
+function CoverageList({ status, target, verified, view, onOpen, setupDone, hasReport }) {
+  const row = (active) =>
+    `flex w-full items-start gap-2 rounded px-1.5 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fq-focus ${
+      active ? "bg-fq-selected" : "hover:bg-fq-raised"}`;
+  const heading = "px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-fq-muted";
   return (
-    <div className="flex h-full flex-col font-fq text-[13px] text-fq-text">
+    <nav aria-label="Shield" className="flex h-full flex-col font-fq text-[13px] text-fq-text">
       <div className="border-b border-fq-line px-3 py-2.5">
         <div className="text-[11px] font-semibold uppercase tracking-wide text-fq-muted">Target</div>
         <div className="mt-1 truncate font-fq-mono text-xs" title={target || undefined}>{target || "Not set"}</div>
@@ -148,78 +152,76 @@ function CoverageList({ status, target, verified }) {
           {verified ? "Ownership verified" : "Ownership not verified"}
         </div>
       </div>
-      <div className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">OWASP API Top 10</div>
-      <ul className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2" data-testid="shield-coverage">
-        {SHIELD_COVERAGE.map((item) => {
-          const st = status[item.code];
-          return (
-            <li key={item.code} className="flex items-start gap-2 rounded px-1.5 py-1.5" title={item.note}>
-              <span className="mt-px w-10 flex-shrink-0 font-fq-mono text-[11px] text-fq-shield">{item.code}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs leading-snug">{item.name}</span>
-                <span className={`block text-[11px] leading-snug ${!st ? "text-fq-muted" : st.findings ? "text-fq-fail" : "text-fq-pass"}`}>
-                  {!st ? "Not run" : st.findings ? `${st.findings} finding${st.findings === 1 ? "" : "s"}` : "No findings"}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={heading}>Setup</div>
+        <ul className="px-1.5" data-testid="shield-setup">
+          {STEPS.map((step) => (
+            <li key={step.id}>
+              <button type="button" aria-current={view === step.id ? "page" : undefined} onClick={() => onOpen(step.id)} className={row(view === step.id)}>
+                <span className="mt-0.5 flex w-4 flex-shrink-0 justify-center">
+                  {setupDone[step.id]
+                    ? <CheckCircle2 size={13} className="text-fq-pass" aria-label="Done" />
+                    : <step.icon size={13} className="text-fq-muted" aria-hidden="true" />}
                 </span>
-              </span>
+                <span className="min-w-0 flex-1 text-xs leading-snug">{step.label}</span>
+              </button>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+        <div className={heading}>OWASP API Top 10</div>
+        <ul className="px-1.5 pb-2" data-testid="shield-coverage">
+          {SHIELD_COVERAGE.map((item) => {
+            const st = status[item.code];
+            return (
+              <li key={item.code}>
+                <button type="button" title={item.note} aria-current={view === item.code ? "page" : undefined} onClick={() => onOpen(item.code)} className={row(view === item.code)}>
+                  <span className="mt-px w-10 flex-shrink-0 font-fq-mono text-[11px] text-fq-shield">{item.code}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs leading-snug">{item.name}</span>
+                    <span className={`block text-[11px] leading-snug ${!st ? "text-fq-muted" : st.findings ? "text-fq-fail" : "text-fq-pass"}`}>
+                      {!st ? "Not run" : st.findings ? `${st.findings} finding${st.findings === 1 ? "" : "s"}` : "No findings"}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <ul className="border-t border-fq-line px-1.5 py-1.5">
+          <li>
+            <button type="button" aria-current={view === "report" ? "page" : undefined} onClick={() => onOpen("report")} className={row(view === "report")}>
+              <span className="mt-0.5 flex w-4 flex-shrink-0 justify-center"><FileText size={13} className="text-fq-muted" aria-hidden="true" /></span>
+              <span className="min-w-0 flex-1 text-xs leading-snug">
+                Full report
+                <span className="block text-[11px] text-fq-muted">{hasReport ? "Export or share" : "Nothing run yet"}</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </div>
       <p className="border-t border-fq-line px-3 py-2 text-[11px] leading-relaxed text-fq-muted">
         Every finding is backed by proof. No response bodies or credentials are stored.
       </p>
-    </div>
+    </nav>
   );
 }
 
-// ── Workflow steps ───────────────────────────────────────────────────────────
+// ── Setup pages ───────────────────────────────────────────────────────────
 
 const STEPS = [
   { id: "target", label: "Target", icon: Globe },
   { id: "ownership", label: "Ownership", icon: ShieldCheck },
   { id: "accounts", label: "Test accounts", icon: Users },
   { id: "scope", label: "Scope & consent", icon: Lock },
-  { id: "run", label: "Run", icon: PlayCircle },
-  { id: "report", label: "Report", icon: FileText },
 ];
-
-function StepRail({ steps, currentIndex, furthestIndex, onJump }) {
-  return (
-    <nav aria-label="Scan steps" className="flex flex-wrap items-center border-b border-fq-line">
-      {steps.map((s, i) => {
-        const Icon = s.icon;
-        const done = i < furthestIndex;
-        const active = i === currentIndex;
-        const reachable = i <= furthestIndex;
-        return (
-          <button
-            key={s.id}
-            type="button"
-            disabled={!reachable}
-            aria-current={active ? "step" : undefined}
-            onClick={() => reachable && onJump(i)}
-            className={`-mb-px flex h-9 items-center gap-1.5 border-b-2 px-3 text-[13px] transition-colors disabled:cursor-not-allowed ${
-              active ? "border-fq-action font-semibold text-fq-text"
-              : reachable ? "border-transparent text-fq-soft hover:text-fq-text"
-              : "border-transparent text-fq-disabled"
-            }`}
-          >
-            {done ? <CheckCircle2 size={13} className="text-fq-pass" /> : <Icon size={13} />}
-            <span className="text-fq-muted">{i + 1}</span>
-            <span className="hidden sm:inline">{s.label}</span>
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
 
 // ── Main component ───────────────────────────────────────────────────────────
 
 export default function ShieldApp({ user }) {
   const sidebarElement = useShellSidebar();
-  const [stepIndex, setStepIndex] = useState(0);
-  const [furthest, setFurthest] = useState(0);
+  // Which page is open: a setup page (STEPS), a check ("API1"…"API10") or "report".
+  const [view, setView] = useState("target");
+  const [scanTab, setScanTab] = useState("config");   // findings | config, within a check
 
   // Target
   const [target, setTarget] = useState("");
@@ -319,7 +321,7 @@ export default function ShieldApp({ user }) {
   const [vaultName, setVaultName] = useState("");
   const [vaultRunningId, setVaultRunningId] = useState(null);
 
-  const current = STEPS[stepIndex];
+  const current = { id: view };
 
   const runScan = useCallback(async () => {
     setScanning(true);
@@ -339,8 +341,7 @@ export default function ShieldApp({ user }) {
         );
       }
       setResult(data);
-      setStepIndex(STEPS.length - 1); // jump to report
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The scan could not be completed.");
     } finally {
@@ -393,8 +394,7 @@ export default function ShieldApp({ user }) {
         );
       }
       setBolaResult(data);
-      setStepIndex(STEPS.length - 1);
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The authorization scan could not be completed.");
     } finally {
@@ -463,8 +463,7 @@ export default function ShieldApp({ user }) {
         );
       }
       setMoneyResult(data);
-      setStepIndex(STEPS.length - 1);
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The money-flow scan could not be completed.");
     } finally {
@@ -538,8 +537,7 @@ export default function ShieldApp({ user }) {
       });
       if (data) {
         setAmountResult(data);
-        setStepIndex(STEPS.length - 1);
-        setFurthest(STEPS.length - 1);
+        setScanTab("findings");
       }
     } catch (e) {
       setScanError(e.message || "The amount scan could not be completed.");
@@ -570,8 +568,7 @@ export default function ShieldApp({ user }) {
       });
       if (data) {
         setIdemResult(data);
-        setStepIndex(STEPS.length - 1);
-        setFurthest(STEPS.length - 1);
+        setScanTab("findings");
       }
     } catch (e) {
       setScanError(e.message || "The idempotency scan could not be completed.");
@@ -631,8 +628,7 @@ export default function ShieldApp({ user }) {
         throw new Error((data && data.detail) || `Mass-assignment scan failed (HTTP ${res.status}).`);
       }
       setMassResult(data);
-      setStepIndex(STEPS.length - 1);
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The mass-assignment scan could not be completed.");
     } finally {
@@ -677,8 +673,7 @@ export default function ShieldApp({ user }) {
         throw new Error((data && data.detail) || `Authentication scan failed (HTTP ${res.status}).`);
       }
       setAuthResult(data);
-      setStepIndex(STEPS.length - 1);
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The authentication scan could not be completed.");
     } finally {
@@ -731,8 +726,7 @@ export default function ShieldApp({ user }) {
         throw new Error((data && data.detail) || `Resource-consumption scan failed (HTTP ${res.status}).`);
       }
       setResourceResult(data);
-      setStepIndex(STEPS.length - 1);
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The resource-consumption scan could not be completed.");
     } finally {
@@ -797,8 +791,7 @@ export default function ShieldApp({ user }) {
         throw new Error((data && data.detail) || `BFLA scan failed (HTTP ${res.status}).`);
       }
       setBflaResult(data);
-      setStepIndex(STEPS.length - 1);
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The BFLA scan could not be completed.");
     } finally {
@@ -861,8 +854,7 @@ export default function ShieldApp({ user }) {
         throw new Error((data && data.detail) || `SSRF scan failed (HTTP ${res.status}).`);
       }
       setSsrfResult(data);
-      setStepIndex(STEPS.length - 1);
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The SSRF scan could not be completed.");
     } finally {
@@ -912,8 +904,7 @@ export default function ShieldApp({ user }) {
         throw new Error((data && data.detail) || `Inventory scan failed (HTTP ${res.status}).`);
       }
       setInventoryResult(data);
-      setStepIndex(STEPS.length - 1);
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The inventory scan could not be completed.");
     } finally {
@@ -977,8 +968,7 @@ export default function ShieldApp({ user }) {
         throw new Error((data && data.detail) || `Unsafe-consumption scan failed (HTTP ${res.status}).`);
       }
       setConsumeResult(data);
-      setStepIndex(STEPS.length - 1);
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The unsafe-consumption scan could not be completed.");
     } finally {
@@ -1071,8 +1061,7 @@ export default function ShieldApp({ user }) {
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error((data && data.detail) || `Saved scan failed (HTTP ${res.status}).`);
       setBolaResult(data);
-      setStepIndex(STEPS.length - 1);
-      setFurthest(STEPS.length - 1);
+      setScanTab("findings");
     } catch (e) {
       setScanError(e.message || "The saved scan could not be run.");
     } finally {
@@ -1080,9 +1069,9 @@ export default function ShieldApp({ user }) {
     }
   }, []);
 
-  // Load saved scans when the Run step opens.
+  // Load saved scans when the page that lists them (API1) opens.
   useEffect(() => {
-    if (current.id === "run") loadVault();
+    if (current.id === "API1") loadVault();
   }, [current.id, loadVault]);
 
   // Ownership verification (M3a) — a changed target invalidates any prior proof.
@@ -1139,15 +1128,6 @@ export default function ShieldApp({ user }) {
       loadChallenge();
     }
   }, [current.id, targetInfo.ok, challenge, loadChallenge]);
-
-  const goTo = useCallback((i) => {
-    setStepIndex(i);
-    setFurthest((f) => Math.max(f, i));
-  }, []);
-
-  const advance = useCallback(() => {
-    goTo(Math.min(stepIndex + 1, STEPS.length - 1));
-  }, [goTo, stepIndex]);
 
   // Per-step gate: may the user proceed?
   const canAdvance = useMemo(() => {
@@ -1288,6 +1268,989 @@ export default function ShieldApp({ user }) {
     API8: tally(result), API9: tally(inventoryResult), API10: tally(consumeResult),
   };
 
+  // ── One page per check ────────────────────────────────────────────────────
+  // Each entry holds that check's run buttons, settings and findings. The
+  // buttons carry the same enabling conditions as before; the server enforces
+  // every gate again whatever the page shows.
+  const credCount = accounts.filter((a) => a.secret.trim()).length;
+  const need = {
+    target: { label: "Target", ok: targetInfo.ok, go: "target" },
+    owner: { label: "Ownership verified", ok: ownershipConfirmed, go: "ownership" },
+    one: { label: "A test account", ok: credCount >= 1, go: "accounts" },
+    two: { label: "Two test accounts", ok: credCount >= 2, go: "accounts" },
+    consent: { label: "Consent", ok: consent, go: "scope" },
+    staging: { label: "Not production", ok: environment !== "production", go: "scope" },
+    destructive: { label: "Destructive tests allowed", ok: allowDestructive, go: "scope" },
+  };
+  const here = (label, ok) => ({ label, ok, go: "config" });
+  const rescan = () => setScanTab("config");
+  const scanViews = {
+    API1: {
+      safety: "Read tests are safe anywhere; write tests need destructive tests on a non-production target",
+      needs: [need.target, need.owner, need.two, need.consent],
+      results: [bolaResult],
+      runs: (<>
+              <button
+                type="button"
+                onClick={runBolaScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 2
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : accounts.filter((a) => a.secret.trim()).length < 2 ? "Add at least two accounts with credentials"
+                  : !consent ? "Consent required (Scope & consent step)"
+                  : "Run the multi-identity authorization (BOLA/IDOR) scan"
+                }
+              >
+                {scanning && scanKind === "bola" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Users size={14} /> Run authorization scan (BOLA)
+                  </>
+                )}
+              </button>
+      </>),
+      config: (<>
+        {allowDestructive && environment !== "production" ? (
+          <div className="mb-4">
+                <label className="mb-1 block text-xs font-medium text-fq-muted">
+                  Create bodies for write tests (JSON, keyed by collection path)
+                </label>
+                <textarea
+                  value={mutationBodiesText}
+                  onChange={(e) => setMutationBodiesText(e.target.value)}
+                  rows={4}
+                  spellCheck={false}
+                  placeholder={'{\n  "/api/orders": { "item": "test", "amount": 1 },\n  "/accounts/{accountId}/cards": { "pan": "4111111111111111" }\n}'}
+                  className="bg-fq-app border border-fq-line-strong w-full rounded px-2.5 py-2 font-fq-mono text-xs text-fq-text"
+                />
+                <p className="mt-1 text-[11px] text-fq-muted">
+                  Needed to run write/delete BOLA: the sample body used to create
+                  the throwaway object. Without it, only read-side tests run. For a
+                  nested resource, key the body by its templated collection path
+                  (e.g. <span className="font-fq-mono">/accounts/{"{accountId}"}/cards</span>).
+                </p>
+          </div>
+        ) : (
+          <p className="mb-4 text-xs leading-relaxed text-fq-muted">
+            Read-side tests need no settings. To add write and delete tests, allow destructive tests under
+            Scope &amp; consent on a non-production target.
+          </p>
+        )}
+      </>),
+      extra: (
+          <VaultPanel
+            entries={vaultEntries}
+            loading={vaultLoading}
+            error={vaultError}
+            name={vaultName}
+            setName={setVaultName}
+            onSave={saveVault}
+            canSave={vaultName.trim() !== "" && targetInfo.ok && accounts.filter((a) => a.secret.trim()).length >= 2}
+            onRun={runVaultScan}
+            onDelete={deleteVaultEntry}
+            runningId={vaultRunningId}
+          />
+      ),
+      findings: bolaResult && <BolaReport result={bolaResult} onRescan={rescan} />,
+    },
+    API2: {
+      safety: "Read-only; safe in any environment",
+      needs: [need.target, need.owner, need.one, need.consent, here("A protected endpoint", authEps.some((e) => e.path.trim()))],
+      results: [authResult],
+      runs: (<>
+              <button
+                type="button"
+                onClick={runAuthScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  authEps.filter((e) => e.path.trim()).length < 1
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : accounts.filter((a) => a.secret.trim()).length < 1 ? "Add an account credential (Accounts step)"
+                  : authEps.filter((e) => e.path.trim()).length < 1 ? "Add a protected endpoint (Scope & consent)"
+                  : "Run the broken-authentication (API2) scan"
+                }
+              >
+                {scanning && scanKind === "auth" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Lock size={14} /> Run authentication scan
+                  </>
+                )}
+              </button>
+      </>),
+      config: (<>
+            <div
+              className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <Lock size={14} className="text-fq-pass" />
+                <div>
+                  <div className="text-[12px] font-semibold text-fq-soft">Broken authentication (API2)</div>
+                  <div className="text-[11px] text-fq-muted">
+                    Read-only. For each protected endpoint, establishes an authenticated
+                    baseline, then checks whether the server accepts no credential, an
+                    invalid token, or (for JWTs) an alg:none / stripped / tampered signature.
+                    Uses the first account's credentials.
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-3">
+                {authEps.map((ep, i) => (
+                  <AuthEpRow
+                    key={i}
+                    ep={ep}
+                    index={i}
+                    onChange={(patch) => updateAuthEp(i, patch)}
+                    onRemove={() => removeAuthEp(i)}
+                    canRemove={authEps.length > 1}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={addAuthEp}
+                className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
+              >
+                <Plus size={13} /> Add protected endpoint
+              </button>
+            </div>
+      </>),
+      findings: authResult && <AuthReport result={authResult} onRescan={rescan} />,
+    },
+    API3: {
+      safety: "Creates throwaway objects; needs destructive tests on a non-production target",
+      needs: [need.target, need.owner, need.one, need.consent, need.staging, need.destructive,
+        here("A collection to test", massOps.some((o) => o.collectionPath.trim()))],
+      results: [massResult],
+      runs: (<>
+              <button
+                type="button"
+                onClick={runMassAssignScan}
+                disabled={
+                  scanning || !consent || !allowDestructive || environment === "production" ||
+                  !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  massOps.filter((o) => o.collectionPath.trim()).length < 1
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title={
+                  environment === "production" ? "Mass-assignment tests are not allowed on production"
+                  : !allowDestructive ? "Enable destructive tests in Scope & consent (this creates objects)"
+                  : !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : massOps.filter((o) => o.collectionPath.trim()).length < 1 ? "Add a create endpoint (Scope & consent)"
+                  : "Run the mass-assignment (API3) scan"
+                }
+              >
+                {scanning && scanKind === "mass" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <KeyRound size={14} /> Run mass-assignment scan
+                  </>
+                )}
+              </button>
+      </>),
+      config: allowDestructive && environment !== "production" ? (<>
+                <div className="bg-fq-app border border-fq-line mt-4 rounded p-3">
+                  <div className="mb-2">
+                    <div className="text-[12px] font-semibold text-fq-soft">Mass assignment (API3)</div>
+                    <div className="text-[11px] text-fq-muted">
+                      Creates a throwaway object with sensitive fields injected
+                      (isAdmin, role, balance…) and checks whether the server bound
+                      them. Each object is deleted after.
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {massOps.map((op, i) => (
+                      <MassAssignOpRow
+                        key={i}
+                        op={op}
+                        index={i}
+                        onChange={(patch) => updateMassOp(i, patch)}
+                        onRemove={() => removeMassOp(i)}
+                        canRemove={massOps.length > 1}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={addMassOp}
+                    className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
+                  >
+                    <Plus size={13} /> Add create endpoint
+                  </button>
+                </div>
+      </>) : (
+        <p className="text-xs leading-relaxed text-fq-muted">
+          This scan creates throwaway objects, so its settings appear once destructive tests are allowed under
+          Scope &amp; consent on a non-production target.
+        </p>
+      ),
+      findings: massResult && <MassAssignReport result={massResult} onRescan={rescan} />,
+    },
+    API4: {
+      safety: "Bursts traffic; not allowed on production",
+      needs: [need.target, need.owner, need.one, need.consent, need.staging,
+        here("An endpoint or collection", rateOps.some((o) => o.path.trim()) || pageOps.some((o) => o.collectionPath.trim()))],
+      results: [resourceResult],
+      runs: (<>
+              <button
+                type="button"
+                onClick={runResourceScan}
+                disabled={
+                  scanning || !consent || environment === "production" ||
+                  !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  (rateOps.filter((o) => o.path.trim()).length < 1 &&
+                   pageOps.filter((o) => o.collectionPath.trim()).length < 1)
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title={
+                  environment === "production" ? "Resource-consumption tests are not allowed on production"
+                  : !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : accounts.filter((a) => a.secret.trim()).length < 1 ? "Add an account credential (Accounts step)"
+                  : (rateOps.filter((o) => o.path.trim()).length < 1 && pageOps.filter((o) => o.collectionPath.trim()).length < 1)
+                    ? "Add a rate-limit endpoint or pagination collection (Scope & consent)"
+                  : "Run the resource-consumption (API4) scan"
+                }
+              >
+                {scanning && scanKind === "resource" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Gauge size={14} /> Run resource-consumption scan
+                  </>
+                )}
+              </button>
+      </>),
+      config: (<>
+            {environment !== "production" && (
+              <div
+                className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
+              >
+                <div className="mb-2 flex items-center gap-2">
+                  <Gauge size={14} className="text-fq-warn" />
+                  <div>
+                    <div className="text-[12px] font-semibold text-fq-soft">Resource consumption (API4)</div>
+                    <div className="text-[11px] text-fq-muted">
+                      Staging only. Fires a small, capped burst to check for missing rate
+                      limiting, and requests a huge page size to check for a missing
+                      pagination cap. Read-only; disabled on production.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
+                  Rate-limit endpoints
+                </div>
+                <div className="space-y-3">
+                  {rateOps.map((op, i) => (
+                    <RateOpRow
+                      key={i}
+                      op={op}
+                      index={i}
+                      onChange={(patch) => updateRateOp(i, patch)}
+                      onRemove={() => removeRateOp(i)}
+                      canRemove={rateOps.length > 1}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={addRateOp}
+                  className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
+                >
+                  <Plus size={13} /> Add rate-limit endpoint
+                </button>
+
+                <div className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
+                  Pagination collections
+                </div>
+                <div className="space-y-3">
+                  {pageOps.map((op, i) => (
+                    <PageOpRow
+                      key={i}
+                      op={op}
+                      index={i}
+                      onChange={(patch) => updatePageOp(i, patch)}
+                      onRemove={() => removePageOp(i)}
+                      canRemove={pageOps.length > 1}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={addPageOp}
+                  className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
+                >
+                  <Plus size={13} /> Add pagination collection
+                </button>
+              </div>
+            )}
+        {environment === "production" && (<p className="text-xs leading-relaxed text-fq-muted">Not available on production targets. Switch the environment under Scope &amp; consent to configure it.</p>)}
+      </>),
+      findings: resourceResult && <ResourceReport result={resourceResult} onRescan={rescan} />,
+    },
+    API5: {
+      safety: "Read operations are safe anywhere; write operations need destructive tests",
+      needs: [need.target, need.owner, need.consent, here("A privileged operation", bflaOps.some((o) => o.path.trim())),
+        here("A lesser identity", bflaIncludeUnauth || accounts.some((a) => a.secret.trim() && (a.label || a.role) !== bflaAdminLabel))],
+      results: [bflaResult],
+      runs: (<>
+              <button
+                type="button"
+                onClick={runBflaScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  bflaOps.filter((o) => o.path.trim()).length < 1 ||
+                  (accounts.filter((a) => a.secret.trim() && (a.label || a.role) !== bflaAdminLabel).length < 1 &&
+                   !bflaIncludeUnauth)
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : bflaOps.filter((o) => o.path.trim()).length < 1 ? "Add a privileged operation (Scope & consent)"
+                  : (accounts.filter((a) => a.secret.trim() && (a.label || a.role) !== bflaAdminLabel).length < 1 && !bflaIncludeUnauth)
+                    ? "Add a lesser identity or enable the unauthenticated probe"
+                  : "Run the function-level authorization (API5) scan"
+                }
+              >
+                {scanning && scanKind === "bfla" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <UserCog size={14} /> Run function-level authz scan
+                  </>
+                )}
+              </button>
+      </>),
+      config: (<>
+            <div
+              className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <UserCog size={14} className="text-fq-soft" />
+                <div>
+                  <div className="text-[12px] font-semibold text-fq-soft">Function-level authz (API5)</div>
+                  <div className="text-[11px] text-fq-muted">
+                    Checks whether a lesser identity (and, optionally, an anonymous caller)
+                    can invoke admin-only functions. Pick which account is the admin
+                    baseline; every other account with a secret is treated as a lesser
+                    identity. GET/HEAD ops are read-only; write methods run only with
+                    destructive tests enabled on a non-production target.
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] text-fq-muted">Admin baseline account (optional)</span>
+                  <select
+                    value={bflaAdminLabel}
+                    onChange={(e) => setBflaAdminLabel(e.target.value)}
+                    className="bg-fq-app border border-fq-line-strong w-full h-8 rounded px-2 text-[13px] text-fq-text"
+                  >
+                    <option value="">None</option>
+                    {accounts.filter((a) => a.secret.trim()).map((a, i) => (
+                      <option key={i} value={a.label || a.role}>{a.label || a.role}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-end gap-2 pb-2 text-[13px] text-fq-soft">
+                  <input
+                    type="checkbox"
+                    checked={bflaIncludeUnauth}
+                    onChange={(e) => setBflaIncludeUnauth(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--fq-action)]"
+                  />
+                  <span>Also probe unauthenticated</span>
+                </label>
+              </div>
+
+              <div className="space-y-3">
+                {bflaOps.map((op, i) => (
+                  <BflaOpRow
+                    key={i}
+                    op={op}
+                    index={i}
+                    allowDestructive={allowDestructive && environment !== "production"}
+                    onChange={(patch) => updateBflaOp(i, patch)}
+                    onRemove={() => removeBflaOp(i)}
+                    canRemove={bflaOps.length > 1}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={addBflaOp}
+                className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
+              >
+                <Plus size={13} /> Add privileged operation
+              </button>
+            </div>
+      </>),
+      findings: bflaResult && <BflaReport result={bflaResult} onRescan={rescan} />,
+    },
+    API6: {
+      safety: "Sends concurrent and repeated payments; not allowed on production",
+      needs: [need.target, need.owner, need.one, need.consent, need.staging, here("Money-flow tests enabled", moneyFlowConsent),
+        here("An operation", operations.some((o) => o.path.trim()) || amountOps.some((o) => o.path.trim()) || idemOps.some((o) => o.path.trim()))],
+      results: [moneyResult, amountResult, idemResult],
+      runs: (<>
+              <button
+                type="button"
+                onClick={runRaceScan}
+                disabled={
+                  scanning || !consent || !moneyFlowConsent || environment === "production" ||
+                  !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  operations.filter((o) => o.path.trim()).length < 1
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title={
+                  environment === "production" ? "Money-flow tests are not allowed on production"
+                  : !moneyFlowConsent ? "Enable money-flow tests in Scope & consent"
+                  : !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : operations.filter((o) => o.path.trim()).length < 1 ? "Add at least one operation (Scope & consent)"
+                  : !consent ? "Consent required (Scope & consent step)"
+                  : "Run the money-flow race / double-spend scan"
+                }
+              >
+                {scanning && scanKind === "race" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Zap size={14} /> Run money-flow scan (race)
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={runAmountScan}
+                disabled={
+                  scanning || !consent || !moneyFlowConsent || environment === "production" ||
+                  !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  amountOps.filter((o) => o.path.trim()).length < 1
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title="Run the negative / malformed amount validation scan"
+              >
+                {scanning && scanKind === "amount" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Coins size={14} /> Run amount scan
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={runIdempotencyScan}
+                disabled={
+                  scanning || !consent || !moneyFlowConsent || environment === "production" ||
+                  !targetInfo.ok || !ownershipConfirmed ||
+                  accounts.filter((a) => a.secret.trim()).length < 1 ||
+                  idemOps.filter((o) => o.path.trim()).length < 1
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title="Run the idempotency-key replay (double-charge) scan"
+              >
+                {scanning && scanKind === "idempotency" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <FileText size={14} /> Run idempotency scan
+                  </>
+                )}
+              </button>
+      </>),
+      config: (<>
+            <div
+              className={`mb-4 rounded p-3 border ${moneyFlowConsent ? "border-fq-warn bg-fq-warn-bg" : "border-fq-line"} ${environment === "production" ? "opacity-50" : ""}`}
+            >
+              <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
+                <input
+                  type="checkbox"
+                  checked={moneyFlowConsent}
+                  disabled={environment === "production"}
+                  onChange={(e) => setMoneyFlowConsent(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
+                />
+                <span className="text-fq-soft">
+                  Enable money-flow tests (race / double-spend).
+                  <span className="block text-[11px] text-fq-muted">
+                    Fires an operation many times at once to see if a
+                    check-then-act flow (withdraw, redeem, transfer) can run more
+                    times than allowed. These execute REAL, irreversible
+                    transactions — staging only, never production.
+                  </span>
+                </span>
+              </label>
+
+              {moneyFlowConsent && environment !== "production" && (
+                <div className="mt-4 space-y-5">
+                  <MoneyFlowGroup
+                    title="Race / double-spend"
+                    hint="Fired concurrently; flags when more succeed than allowed."
+                    onAdd={addOperation}
+                    addLabel="Add operation"
+                  >
+                    {operations.map((op, i) => (
+                      <OperationRow
+                        key={i}
+                        op={op}
+                        index={i}
+                        onChange={(patch) => updateOperation(i, patch)}
+                        onRemove={() => removeOperation(i)}
+                        canRemove={operations.length > 1}
+                      />
+                    ))}
+                  </MoneyFlowGroup>
+
+                  <MoneyFlowGroup
+                    title="Amount validation"
+                    hint="Sends a valid body, then tampers the amount (negative, zero, huge, string, over-precise)."
+                    onAdd={addAmountOp}
+                    addLabel="Add amount check"
+                  >
+                    {amountOps.map((op, i) => (
+                      <AmountOpRow
+                        key={i}
+                        op={op}
+                        index={i}
+                        onChange={(patch) => updateAmountOp(i, patch)}
+                        onRemove={() => removeAmountOp(i)}
+                        canRemove={amountOps.length > 1}
+                      />
+                    ))}
+                  </MoneyFlowGroup>
+
+                  <MoneyFlowGroup
+                    title="Idempotency / replay"
+                    hint="Replays the same request to see if a payment double-charges."
+                    onAdd={addIdemOp}
+                    addLabel="Add replay check"
+                  >
+                    {idemOps.map((op, i) => (
+                      <IdempotencyOpRow
+                        key={i}
+                        op={op}
+                        index={i}
+                        onChange={(patch) => updateIdemOp(i, patch)}
+                        onRemove={() => removeIdemOp(i)}
+                        canRemove={idemOps.length > 1}
+                      />
+                    ))}
+                  </MoneyFlowGroup>
+                </div>
+              )}
+              {environment === "production" && (
+                <p className="mt-2 text-[11px] text-fq-muted">
+                  Money-flow tests are disabled on production targets.
+                </p>
+              )}
+            </div>
+      </>),
+      findings: (moneyResult || amountResult || idemResult) && (
+        <div className="space-y-6">
+          {moneyResult && <MoneyReport result={moneyResult} onRescan={rescan} />}
+          {amountResult && <AmountReport result={amountResult} onRescan={rescan} />}
+          {idemResult && <IdempotencyReport result={idemResult} onRescan={rescan} />}
+        </div>
+      ),
+    },
+    API7: {
+      safety: "Makes the target send outbound requests; not allowed on production",
+      needs: [need.target, need.owner, need.consent, need.staging, here("SSRF tests enabled", ssrfConsent),
+        here("An operation", ssrfOps.some((o) => o.path.trim()))],
+      results: [ssrfResult],
+      runs: (<>
+              <button
+                type="button"
+                onClick={runSsrfScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  !ssrfConsent || environment === "production" ||
+                  ssrfOps.filter((o) => o.path.trim()).length < 1
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : environment === "production" ? "SSRF tests are staging-only"
+                  : !ssrfConsent ? "Enable SSRF tests (Scope & consent)"
+                  : ssrfOps.filter((o) => o.path.trim()).length < 1 ? "Add a URL-accepting operation (Scope & consent)"
+                  : "Run the server-side request forgery (API7) scan"
+                }
+              >
+                {scanning && scanKind === "ssrf" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Radio size={14} /> Run SSRF scan
+                  </>
+                )}
+              </button>
+      </>),
+      config: (<>
+            {environment !== "production" && (
+              <div
+                className={`mb-4 rounded p-3 border ${ssrfConsent ? "border-fq-warn bg-fq-warn-bg" : "border-fq-line"}`}
+              >
+                <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
+                  <input
+                    type="checkbox"
+                    checked={ssrfConsent}
+                    onChange={(e) => setSsrfConsent(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
+                  />
+                  <span className="text-fq-soft">
+                    Enable SSRF tests (server-side request forgery).
+                    <span className="block text-[11px] text-fq-muted">
+                      Injects a one-time, Flasqo-controlled callback URL into a
+                      URL-accepting feature (webhook, import-from-URL, avatar
+                      fetcher). A callback we receive proves the server made an
+                      outbound request to an attacker-chosen address. These make the
+                      target emit REAL outbound requests — staging only, never production.
+                    </span>
+                  </span>
+                </label>
+
+                {ssrfConsent && (
+                  <div className="mt-3">
+                    <div className="mb-1 flex items-center gap-2">
+                      <Radio size={14} className="text-fq-soft" />
+                      <div className="text-[12px] font-semibold text-fq-soft">URL-accepting operations (API7)</div>
+                    </div>
+                    <label className="mb-3 flex items-center gap-2 text-xs text-fq-muted">
+                      <input
+                        type="checkbox"
+                        checked={ssrfIncludeInband}
+                        onChange={(e) => setSsrfIncludeInband(e.target.checked)}
+                        className="h-4 w-4 accent-[var(--fq-action)]"
+                      />
+                      <span>Also try the in-band internal-metadata differential (when no callback fires)</span>
+                    </label>
+                    <div className="space-y-3">
+                      {ssrfOps.map((op, i) => (
+                        <SsrfOpRow
+                          key={i}
+                          op={op}
+                          index={i}
+                          onChange={(patch) => updateSsrfOp(i, patch)}
+                          onRemove={() => removeSsrfOp(i)}
+                          canRemove={ssrfOps.length > 1}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={addSsrfOp}
+                      className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
+                    >
+                      <Plus size={13} /> Add URL-accepting operation
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+        {environment === "production" && (<p className="text-xs leading-relaxed text-fq-muted">Not available on production targets. Switch the environment under Scope &amp; consent to configure it.</p>)}
+      </>),
+      findings: ssrfResult && <SsrfReport result={ssrfResult} onRescan={rescan} />,
+    },
+    API8: {
+      safety: "Read-only; safe in any environment",
+      needs: [need.target, need.consent],
+      results: [result],
+      runs: (<>
+            <button
+              type="button"
+              onClick={runScan}
+              disabled={scanning || !consent || !targetInfo.ok}
+              className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-transparent bg-fq-action font-semibold text-fq-on-action hover:bg-fq-action-hover"
+              title={!consent ? "Consent required (Scope & consent step)" : "Run configuration scan"}
+            >
+              {scanning && scanKind === "config" ? (
+                <>
+                  <span
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-fq-on-action/40 border-t-fq-on-action"
+                    aria-hidden="true"
+                  />
+                  Scanning…
+                </>
+              ) : (
+                <>
+                  <PlayCircle size={14} /> Run configuration scan
+                </>
+              )}
+            </button>
+      </>),
+      config: (
+        <p className="text-xs leading-relaxed text-fq-muted">
+          No settings. This scan reads response headers, CORS behaviour, server banners and common debug paths.
+        </p>
+      ),
+      findings: result && <ScanReport result={result} onRescan={rescan} />,
+    },
+    API9: {
+      safety: "Read-only; safe in any environment",
+      needs: [need.target, need.owner, need.consent,
+        here("A version or endpoint inventory", invVersions.some((v) => v.pathTemplate.trim() && v.current.trim())
+          || invEndpoints.some((e) => e.documented.trim() || e.candidates.trim()))],
+      results: [inventoryResult],
+      runs: (<>
+              <button
+                type="button"
+                onClick={runInventoryScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  (invVersions.filter((v) => v.pathTemplate.trim() && v.current.trim()).length < 1 &&
+                   invEndpoints.filter((e) => e.documented.trim() || e.candidates.trim()).length < 1)
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : (invVersions.filter((v) => v.pathTemplate.trim() && v.current.trim()).length < 1 &&
+                     invEndpoints.filter((e) => e.documented.trim() || e.candidates.trim()).length < 1)
+                    ? "Add a version or endpoint inventory (Scope & consent)"
+                  : "Run the improper-inventory-management (API9) scan"
+                }
+              >
+                {scanning && scanKind === "inventory" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Boxes size={14} /> Run inventory scan
+                  </>
+                )}
+              </button>
+      </>),
+      config: (<>
+            <div
+              className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <Boxes size={14} className="text-fq-soft" />
+                <div>
+                  <div className="text-[12px] font-semibold text-fq-soft">API inventory (API9)</div>
+                  <div className="text-[11px] text-fq-muted">
+                    Read-only. Finds deprecated or undocumented API versions still
+                    reachable, and endpoints that answer but appear in no spec
+                    (shadow/zombie routes). A control probe suppresses servers that
+                    answer every path.
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
+                API versions
+              </div>
+              <div className="space-y-3">
+                {invVersions.map((v, i) => (
+                  <InvVersionRow
+                    key={i}
+                    row={v}
+                    index={i}
+                    onChange={(patch) => updateInvVersion(i, patch)}
+                    onRemove={() => removeInvVersion(i)}
+                    canRemove={invVersions.length > 1}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={addInvVersion}
+                className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
+              >
+                <Plus size={13} /> Add version inventory
+              </button>
+
+              <div className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
+                Documented vs. reachable endpoints
+              </div>
+              <div className="space-y-3">
+                {invEndpoints.map((e, i) => (
+                  <InvEndpointRow
+                    key={i}
+                    row={e}
+                    index={i}
+                    onChange={(patch) => updateInvEndpoint(i, patch)}
+                    onRemove={() => removeInvEndpoint(i)}
+                    canRemove={invEndpoints.length > 1}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={addInvEndpoint}
+                className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
+              >
+                <Plus size={13} /> Add endpoint inventory
+              </button>
+            </div>
+      </>),
+      findings: inventoryResult && <InventoryReport result={inventoryResult} onRescan={rescan} />,
+    },
+    API10: {
+      safety: "Makes the target call an upstream Flasqo hosts; not allowed on production",
+      needs: [need.target, need.owner, need.consent, need.staging, here("Third-party tests enabled", consumeConsent),
+        here("An operation", consumeOps.some((o) => o.path.trim()))],
+      results: [consumeResult],
+      runs: (<>
+              <button
+                type="button"
+                onClick={runConsumeScan}
+                disabled={
+                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
+                  !consumeConsent || environment === "production" ||
+                  consumeOps.filter((o) => o.path.trim()).length < 1
+                }
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
+                title={
+                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
+                  : environment === "production" ? "Unsafe-consumption tests are staging-only"
+                  : !consumeConsent ? "Enable third-party consumption tests (Scope & consent)"
+                  : consumeOps.filter((o) => o.path.trim()).length < 1 ? "Add a URL-ingesting operation (Scope & consent)"
+                  : "Run the unsafe-consumption-of-third-party-APIs (API10) scan"
+                }
+              >
+                {scanning && scanKind === "consume" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <Network size={14} /> Run third-party consumption scan
+                  </>
+                )}
+              </button>
+      </>),
+      config: (<>
+            {environment !== "production" && (
+              <div
+                className={`mb-4 rounded p-3 border ${consumeConsent ? "border-fq-warn bg-fq-warn-bg" : "border-fq-line"}`}
+              >
+                <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
+                  <input
+                    type="checkbox"
+                    checked={consumeConsent}
+                    onChange={(e) => setConsumeConsent(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
+                  />
+                  <span className="text-fq-soft">
+                    Enable third-party consumption tests (API10).
+                    <span className="block text-[11px] text-fq-muted">
+                      Flasqo plays a malicious upstream: for a feature that ingests
+                      data from a URL (import-from-URL, webhook result, avatar/preview
+                      fetcher), we serve a 302 and a canary and watch whether the
+                      target blindly follows the redirect or reflects the upstream
+                      body unvalidated. The target makes REAL outbound requests —
+                      staging only, never production.
+                    </span>
+                  </span>
+                </label>
+
+                {consumeConsent && (
+                  <div className="mt-3">
+                    <div className="mb-1 flex items-center gap-2">
+                      <Network size={14} className="text-fq-warn" />
+                      <div className="text-[12px] font-semibold text-fq-soft">URL-ingesting operations (API10)</div>
+                    </div>
+                    <div className="mb-3 flex flex-wrap gap-4 text-xs text-fq-muted">
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" checked={consumeRedirect}
+                          onChange={(e) => setConsumeRedirect(e.target.checked)}
+                          className="h-4 w-4 accent-[var(--fq-action)]" />
+                        <span>Blind redirect-following</span>
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" checked={consumeReflection}
+                          onChange={(e) => setConsumeReflection(e.target.checked)}
+                          className="h-4 w-4 accent-[var(--fq-action)]" />
+                        <span>Unvalidated reflection</span>
+                      </label>
+                    </div>
+                    <div className="space-y-3">
+                      {consumeOps.map((op, i) => (
+                        <SsrfOpRow
+                          key={i}
+                          op={op}
+                          index={i}
+                          onChange={(patch) => updateConsumeOp(i, patch)}
+                          onRemove={() => removeConsumeOp(i)}
+                          canRemove={consumeOps.length > 1}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={addConsumeOp}
+                      className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
+                    >
+                      <Plus size={13} /> Add URL-ingesting operation
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+        {environment === "production" && (<p className="text-xs leading-relaxed text-fq-muted">Not available on production targets. Switch the environment under Scope &amp; consent to configure it.</p>)}
+      </>),
+      findings: consumeResult && <ConsumeReport result={consumeResult} onRescan={rescan} />,
+    },
+  };
+  const activeScan = scanViews[view] ? { ...SHIELD_COVERAGE.find((c) => c.code === view), ...scanViews[view] } : null;
+  const anyResult = Object.values(scanViews).some((v) => v.results.some(Boolean));
+  const setupDone = {
+    target: targetInfo.ok, ownership: ownershipConfirmed, accounts: credCount >= 2, scope: consent,
+  };
+  const setupIndex = STEPS.findIndex((s) => s.id === view);
+  const openView = (id) => {
+    setView(id);
+    setScanError("");
+    if (scanViews[id]) setScanTab(scanViews[id].results.some(Boolean) ? "findings" : "config");
+  };
+
   return (
     <Page
       title="Shield"
@@ -1296,19 +2259,30 @@ export default function ShieldApp({ user }) {
       actions={<Badge tone="info">Preview</Badge>}
     >
       {sidebarElement && createPortal(
-        <CoverageList status={coverageStatus} target={targetInfo.ok ? target : ""} verified={ownershipConfirmed} />,
+        <CoverageList status={coverageStatus} target={targetInfo.ok ? target : ""} verified={ownershipConfirmed}
+          view={view} onOpen={openView} setupDone={setupDone} hasReport={anyResult} />,
         sidebarElement,
       )}
-        <div className="mb-4">
-          <StepRail
-            steps={STEPS}
-            currentIndex={stepIndex}
-            furthestIndex={furthest}
-            onJump={goTo}
-          />
+        {/* Shown in the page when the sidebar is hidden or the screen is narrow */}
+        <div className={`mb-4 ${sidebarElement ? "lg:hidden" : ""}`}>
+          <label htmlFor="shield-view" className="mb-1 block text-xs font-medium text-fq-muted">Section</label>
+          <select
+            id="shield-view"
+            value={view}
+            onChange={(e) => openView(e.target.value)}
+            className="h-8 w-full max-w-sm rounded border border-fq-line-strong bg-fq-app px-2 text-[13px] text-fq-text"
+          >
+            <optgroup label="Setup">
+              {STEPS.map((s) => <option key={s.id} value={s.id}>{s.label}{setupDone[s.id] ? " ✓" : ""}</option>)}
+            </optgroup>
+            <optgroup label="OWASP API Top 10">
+              {SHIELD_COVERAGE.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+            </optgroup>
+            <option value="report">Full report</option>
+          </select>
         </div>
 
-        {/* Step body */}
+        {/* Setup */}
         {current.id === "target" && (
           <SectionCard>
             <h2 className="mb-1 text-sm font-semibold text-fq-text">Target API</h2>
@@ -1572,509 +2546,6 @@ export default function ShieldApp({ user }) {
               </span>
             </label>
 
-            {allowDestructive && environment !== "production" && (
-              <div className="mb-4">
-                <label className="mb-1 block text-xs font-medium text-fq-muted">
-                  Create bodies for write tests (JSON, keyed by collection path)
-                </label>
-                <textarea
-                  value={mutationBodiesText}
-                  onChange={(e) => setMutationBodiesText(e.target.value)}
-                  rows={4}
-                  spellCheck={false}
-                  placeholder={'{\n  "/api/orders": { "item": "test", "amount": 1 },\n  "/accounts/{accountId}/cards": { "pan": "4111111111111111" }\n}'}
-                  className="bg-fq-app border border-fq-line-strong w-full rounded px-2.5 py-2 font-fq-mono text-xs text-fq-text"
-                />
-                <p className="mt-1 text-[11px] text-fq-muted">
-                  Needed to run write/delete BOLA: the sample body used to create
-                  the throwaway object. Without it, only read-side tests run. For a
-                  nested resource, key the body by its templated collection path
-                  (e.g. <span className="font-fq-mono">/accounts/{"{accountId}"}/cards</span>).
-                </p>
-
-                {/* Mass assignment (API3) — M7. Destructive (creates throwaway objects). */}
-                <div className="bg-fq-app border border-fq-line mt-4 rounded p-3">
-                  <div className="mb-2">
-                    <div className="text-[12px] font-semibold text-fq-soft">Mass assignment (API3)</div>
-                    <div className="text-[11px] text-fq-muted">
-                      Creates a throwaway object with sensitive fields injected
-                      (isAdmin, role, balance…) and checks whether the server bound
-                      them. Each object is deleted after.
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    {massOps.map((op, i) => (
-                      <MassAssignOpRow
-                        key={i}
-                        op={op}
-                        index={i}
-                        onChange={(patch) => updateMassOp(i, patch)}
-                        onRemove={() => removeMassOp(i)}
-                        canRemove={massOps.length > 1}
-                      />
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addMassOp}
-                    className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
-                  >
-                    <Plus size={13} /> Add create endpoint
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Broken authentication (API2) — M8. Read-only; safe in any environment. */}
-            <div
-              className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
-            >
-              <div className="mb-2 flex items-center gap-2">
-                <Lock size={14} className="text-fq-pass" />
-                <div>
-                  <div className="text-[12px] font-semibold text-fq-soft">Broken authentication (API2)</div>
-                  <div className="text-[11px] text-fq-muted">
-                    Read-only. For each protected endpoint, establishes an authenticated
-                    baseline, then checks whether the server accepts no credential, an
-                    invalid token, or (for JWTs) an alg:none / stripped / tampered signature.
-                    Uses the first account's credentials.
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-3">
-                {authEps.map((ep, i) => (
-                  <AuthEpRow
-                    key={i}
-                    ep={ep}
-                    index={i}
-                    onChange={(patch) => updateAuthEp(i, patch)}
-                    onRemove={() => removeAuthEp(i)}
-                    canRemove={authEps.length > 1}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={addAuthEp}
-                className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
-              >
-                <Plus size={13} /> Add protected endpoint
-              </button>
-            </div>
-
-            {/* Broken function level authorization (API5) — M10. Read-only safe; write ops gated. */}
-            <div
-              className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
-            >
-              <div className="mb-2 flex items-center gap-2">
-                <UserCog size={14} className="text-fq-soft" />
-                <div>
-                  <div className="text-[12px] font-semibold text-fq-soft">Function-level authz (API5)</div>
-                  <div className="text-[11px] text-fq-muted">
-                    Checks whether a lesser identity (and, optionally, an anonymous caller)
-                    can invoke admin-only functions. Pick which account is the admin
-                    baseline; every other account with a secret is treated as a lesser
-                    identity. GET/HEAD ops are read-only; write methods run only with
-                    destructive tests enabled on a non-production target.
-                  </div>
-                </div>
-              </div>
-
-              <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1 block text-[11px] text-fq-muted">Admin baseline account (optional)</span>
-                  <select
-                    value={bflaAdminLabel}
-                    onChange={(e) => setBflaAdminLabel(e.target.value)}
-                    className="bg-fq-app border border-fq-line-strong w-full h-8 rounded px-2 text-[13px] text-fq-text"
-                  >
-                    <option value="">None</option>
-                    {accounts.filter((a) => a.secret.trim()).map((a, i) => (
-                      <option key={i} value={a.label || a.role}>{a.label || a.role}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-end gap-2 pb-2 text-[13px] text-fq-soft">
-                  <input
-                    type="checkbox"
-                    checked={bflaIncludeUnauth}
-                    onChange={(e) => setBflaIncludeUnauth(e.target.checked)}
-                    className="h-4 w-4 accent-[var(--fq-action)]"
-                  />
-                  <span>Also probe unauthenticated</span>
-                </label>
-              </div>
-
-              <div className="space-y-3">
-                {bflaOps.map((op, i) => (
-                  <BflaOpRow
-                    key={i}
-                    op={op}
-                    index={i}
-                    allowDestructive={allowDestructive && environment !== "production"}
-                    onChange={(patch) => updateBflaOp(i, patch)}
-                    onRemove={() => removeBflaOp(i)}
-                    canRemove={bflaOps.length > 1}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={addBflaOp}
-                className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
-              >
-                <Plus size={13} /> Add privileged operation
-              </button>
-            </div>
-
-            {/* Improper inventory management (API9) — M12. Read-only; safe in any environment. */}
-            <div
-              className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
-            >
-              <div className="mb-2 flex items-center gap-2">
-                <Boxes size={14} className="text-fq-soft" />
-                <div>
-                  <div className="text-[12px] font-semibold text-fq-soft">API inventory (API9)</div>
-                  <div className="text-[11px] text-fq-muted">
-                    Read-only. Finds deprecated or undocumented API versions still
-                    reachable, and endpoints that answer but appear in no spec
-                    (shadow/zombie routes). A control probe suppresses servers that
-                    answer every path.
-                  </div>
-                </div>
-              </div>
-
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
-                API versions
-              </div>
-              <div className="space-y-3">
-                {invVersions.map((v, i) => (
-                  <InvVersionRow
-                    key={i}
-                    row={v}
-                    index={i}
-                    onChange={(patch) => updateInvVersion(i, patch)}
-                    onRemove={() => removeInvVersion(i)}
-                    canRemove={invVersions.length > 1}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={addInvVersion}
-                className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
-              >
-                <Plus size={13} /> Add version inventory
-              </button>
-
-              <div className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
-                Documented vs. reachable endpoints
-              </div>
-              <div className="space-y-3">
-                {invEndpoints.map((e, i) => (
-                  <InvEndpointRow
-                    key={i}
-                    row={e}
-                    index={i}
-                    onChange={(patch) => updateInvEndpoint(i, patch)}
-                    onRemove={() => removeInvEndpoint(i)}
-                    canRemove={invEndpoints.length > 1}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={addInvEndpoint}
-                className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
-              >
-                <Plus size={13} /> Add endpoint inventory
-              </button>
-            </div>
-
-            {/* Unrestricted resource consumption (API4) — M9. Staging only (bursts traffic). */}
-            {environment !== "production" && (
-              <div
-                className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
-              >
-                <div className="mb-2 flex items-center gap-2">
-                  <Gauge size={14} className="text-fq-warn" />
-                  <div>
-                    <div className="text-[12px] font-semibold text-fq-soft">Resource consumption (API4)</div>
-                    <div className="text-[11px] text-fq-muted">
-                      Staging only. Fires a small, capped burst to check for missing rate
-                      limiting, and requests a huge page size to check for a missing
-                      pagination cap. Read-only; disabled on production.
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
-                  Rate-limit endpoints
-                </div>
-                <div className="space-y-3">
-                  {rateOps.map((op, i) => (
-                    <RateOpRow
-                      key={i}
-                      op={op}
-                      index={i}
-                      onChange={(patch) => updateRateOp(i, patch)}
-                      onRemove={() => removeRateOp(i)}
-                      canRemove={rateOps.length > 1}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={addRateOp}
-                  className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
-                >
-                  <Plus size={13} /> Add rate-limit endpoint
-                </button>
-
-                <div className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
-                  Pagination collections
-                </div>
-                <div className="space-y-3">
-                  {pageOps.map((op, i) => (
-                    <PageOpRow
-                      key={i}
-                      op={op}
-                      index={i}
-                      onChange={(patch) => updatePageOp(i, patch)}
-                      onRemove={() => removePageOp(i)}
-                      canRemove={pageOps.length > 1}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={addPageOp}
-                  className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
-                >
-                  <Plus size={13} /> Add pagination collection
-                </button>
-              </div>
-            )}
-
-            {/* Server-side request forgery (API7) — M11. Staging only; distinct consent. */}
-            {environment !== "production" && (
-              <div
-                className={`mb-4 rounded p-3 border ${ssrfConsent ? "border-fq-warn bg-fq-warn-bg" : "border-fq-line"}`}
-              >
-                <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
-                  <input
-                    type="checkbox"
-                    checked={ssrfConsent}
-                    onChange={(e) => setSsrfConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
-                  />
-                  <span className="text-fq-soft">
-                    Enable SSRF tests (server-side request forgery).
-                    <span className="block text-[11px] text-fq-muted">
-                      Injects a one-time, Flasqo-controlled callback URL into a
-                      URL-accepting feature (webhook, import-from-URL, avatar
-                      fetcher). A callback we receive proves the server made an
-                      outbound request to an attacker-chosen address. These make the
-                      target emit REAL outbound requests — staging only, never production.
-                    </span>
-                  </span>
-                </label>
-
-                {ssrfConsent && (
-                  <div className="mt-3">
-                    <div className="mb-1 flex items-center gap-2">
-                      <Radio size={14} className="text-fq-soft" />
-                      <div className="text-[12px] font-semibold text-fq-soft">URL-accepting operations (API7)</div>
-                    </div>
-                    <label className="mb-3 flex items-center gap-2 text-xs text-fq-muted">
-                      <input
-                        type="checkbox"
-                        checked={ssrfIncludeInband}
-                        onChange={(e) => setSsrfIncludeInband(e.target.checked)}
-                        className="h-4 w-4 accent-[var(--fq-action)]"
-                      />
-                      <span>Also try the in-band internal-metadata differential (when no callback fires)</span>
-                    </label>
-                    <div className="space-y-3">
-                      {ssrfOps.map((op, i) => (
-                        <SsrfOpRow
-                          key={i}
-                          op={op}
-                          index={i}
-                          onChange={(patch) => updateSsrfOp(i, patch)}
-                          onRemove={() => removeSsrfOp(i)}
-                          canRemove={ssrfOps.length > 1}
-                        />
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={addSsrfOp}
-                      className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
-                    >
-                      <Plus size={13} /> Add URL-accepting operation
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Unsafe consumption of third-party APIs (API10) — M13. Staging only; distinct consent. */}
-            {environment !== "production" && (
-              <div
-                className={`mb-4 rounded p-3 border ${consumeConsent ? "border-fq-warn bg-fq-warn-bg" : "border-fq-line"}`}
-              >
-                <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
-                  <input
-                    type="checkbox"
-                    checked={consumeConsent}
-                    onChange={(e) => setConsumeConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
-                  />
-                  <span className="text-fq-soft">
-                    Enable third-party consumption tests (API10).
-                    <span className="block text-[11px] text-fq-muted">
-                      Flasqo plays a malicious upstream: for a feature that ingests
-                      data from a URL (import-from-URL, webhook result, avatar/preview
-                      fetcher), we serve a 302 and a canary and watch whether the
-                      target blindly follows the redirect or reflects the upstream
-                      body unvalidated. The target makes REAL outbound requests —
-                      staging only, never production.
-                    </span>
-                  </span>
-                </label>
-
-                {consumeConsent && (
-                  <div className="mt-3">
-                    <div className="mb-1 flex items-center gap-2">
-                      <Network size={14} className="text-fq-warn" />
-                      <div className="text-[12px] font-semibold text-fq-soft">URL-ingesting operations (API10)</div>
-                    </div>
-                    <div className="mb-3 flex flex-wrap gap-4 text-xs text-fq-muted">
-                      <label className="flex items-center gap-2">
-                        <input type="checkbox" checked={consumeRedirect}
-                          onChange={(e) => setConsumeRedirect(e.target.checked)}
-                          className="h-4 w-4 accent-[var(--fq-action)]" />
-                        <span>Blind redirect-following</span>
-                      </label>
-                      <label className="flex items-center gap-2">
-                        <input type="checkbox" checked={consumeReflection}
-                          onChange={(e) => setConsumeReflection(e.target.checked)}
-                          className="h-4 w-4 accent-[var(--fq-action)]" />
-                        <span>Unvalidated reflection</span>
-                      </label>
-                    </div>
-                    <div className="space-y-3">
-                      {consumeOps.map((op, i) => (
-                        <SsrfOpRow
-                          key={i}
-                          op={op}
-                          index={i}
-                          onChange={(patch) => updateConsumeOp(i, patch)}
-                          onRemove={() => removeConsumeOp(i)}
-                          canRemove={consumeOps.length > 1}
-                        />
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={addConsumeOp}
-                      className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
-                    >
-                      <Plus size={13} /> Add URL-ingesting operation
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Money-flow (race / double-spend) — M4a. Staging only; a distinct consent. */}
-            <div
-              className={`mb-4 rounded p-3 border ${moneyFlowConsent ? "border-fq-warn bg-fq-warn-bg" : "border-fq-line"} ${environment === "production" ? "opacity-50" : ""}`}
-            >
-              <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
-                <input
-                  type="checkbox"
-                  checked={moneyFlowConsent}
-                  disabled={environment === "production"}
-                  onChange={(e) => setMoneyFlowConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
-                />
-                <span className="text-fq-soft">
-                  Enable money-flow tests (race / double-spend).
-                  <span className="block text-[11px] text-fq-muted">
-                    Fires an operation many times at once to see if a
-                    check-then-act flow (withdraw, redeem, transfer) can run more
-                    times than allowed. These execute REAL, irreversible
-                    transactions — staging only, never production.
-                  </span>
-                </span>
-              </label>
-
-              {moneyFlowConsent && environment !== "production" && (
-                <div className="mt-4 space-y-5">
-                  <MoneyFlowGroup
-                    title="Race / double-spend"
-                    hint="Fired concurrently; flags when more succeed than allowed."
-                    onAdd={addOperation}
-                    addLabel="Add operation"
-                  >
-                    {operations.map((op, i) => (
-                      <OperationRow
-                        key={i}
-                        op={op}
-                        index={i}
-                        onChange={(patch) => updateOperation(i, patch)}
-                        onRemove={() => removeOperation(i)}
-                        canRemove={operations.length > 1}
-                      />
-                    ))}
-                  </MoneyFlowGroup>
-
-                  <MoneyFlowGroup
-                    title="Amount validation"
-                    hint="Sends a valid body, then tampers the amount (negative, zero, huge, string, over-precise)."
-                    onAdd={addAmountOp}
-                    addLabel="Add amount check"
-                  >
-                    {amountOps.map((op, i) => (
-                      <AmountOpRow
-                        key={i}
-                        op={op}
-                        index={i}
-                        onChange={(patch) => updateAmountOp(i, patch)}
-                        onRemove={() => removeAmountOp(i)}
-                        canRemove={amountOps.length > 1}
-                      />
-                    ))}
-                  </MoneyFlowGroup>
-
-                  <MoneyFlowGroup
-                    title="Idempotency / replay"
-                    hint="Replays the same request to see if a payment double-charges."
-                    onAdd={addIdemOp}
-                    addLabel="Add replay check"
-                  >
-                    {idemOps.map((op, i) => (
-                      <IdempotencyOpRow
-                        key={i}
-                        op={op}
-                        index={i}
-                        onChange={(patch) => updateIdemOp(i, patch)}
-                        onRemove={() => removeIdemOp(i)}
-                        canRemove={idemOps.length > 1}
-                      />
-                    ))}
-                  </MoneyFlowGroup>
-                </div>
-              )}
-              {environment === "production" && (
-                <p className="mt-2 text-[11px] text-fq-muted">
-                  Money-flow tests are disabled on production targets.
-                </p>
-              )}
-            </div>
-
             <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-fq-soft">
               <input
                 type="checkbox"
@@ -2088,419 +2559,103 @@ export default function ShieldApp({ user }) {
                 so.
               </span>
             </label>
+            <p className="mt-4 text-xs leading-relaxed text-fq-muted">
+              Settings for each check, and the extra consent some of them need, are on that check&apos;s own page.
+            </p>
           </SectionCard>
         )}
 
-        {current.id === "run" && (
-          <div className="space-y-4">
-          <SectionCard>
-            <h2 className="text-sm font-semibold text-fq-text">Ready to scan</h2>
-            <p className="mb-4 mt-1 max-w-2xl text-xs leading-relaxed text-fq-muted">
-              Each scan runs on its own. A scan is unavailable until its requirements from the earlier
-              steps are met; hover it to see what is missing.
-            </p>
-            <div className="mb-4 max-w-md space-y-1.5 text-xs text-fq-muted">
-              <SummaryRow label="Target" value={target} />
-              <SummaryRow label="Environment" value={environment} />
-              <SummaryRow label="Accounts" value={`${accounts.length} roles`} />
-              <SummaryRow
-                label="Destructive tests"
-                value={allowDestructive ? "enabled" : "disabled"}
-              />
-              <SummaryRow
-                label="Money-flow"
-                value={
-                  moneyFlowConsent
-                    ? `${
-                        operations.filter((o) => o.path.trim()).length +
-                        amountOps.filter((o) => o.path.trim()).length +
-                        idemOps.filter((o) => o.path.trim()).length
-                      } operation(s)`
-                    : "disabled"
-                }
-              />
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="shield-run-buttons">
+        {setupIndex >= 0 && (
+          <div className="mt-4 flex items-center justify-between">
             <button
               type="button"
-              onClick={runScan}
-              disabled={scanning || !consent || !targetInfo.ok}
-              className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-transparent bg-fq-action font-semibold text-fq-on-action hover:bg-fq-action-hover"
-              title={!consent ? "Consent required (Scope & consent step)" : "Run configuration scan"}
+              onClick={() => openView(STEPS[Math.max(setupIndex - 1, 0)].id)}
+              disabled={setupIndex === 0}
+              className="h-8 rounded border border-fq-line-strong px-3 text-[13px] text-fq-text hover:bg-fq-raised disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {scanning && scanKind === "config" ? (
-                <>
-                  <span
-                    className="h-4 w-4 animate-spin rounded-full border-2 border-fq-on-action/40 border-t-fq-on-action"
-                    aria-hidden="true"
-                  />
-                  Scanning…
-                </>
-              ) : (
-                <>
-                  <PlayCircle size={14} /> Run configuration scan
-                </>
-              )}
+              Back
             </button>
-            <div className="contents">
-              <button
-                type="button"
-                onClick={runBolaScan}
-                disabled={
-                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
-                  accounts.filter((a) => a.secret.trim()).length < 2
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title={
-                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
-                  : accounts.filter((a) => a.secret.trim()).length < 2 ? "Add at least two accounts with credentials"
-                  : !consent ? "Consent required (Scope & consent step)"
-                  : "Run the multi-identity authorization (BOLA/IDOR) scan"
-                }
-              >
-                {scanning && scanKind === "bola" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <Users size={14} /> Run authorization scan (BOLA)
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="contents">
-              <button
-                type="button"
-                onClick={runRaceScan}
-                disabled={
-                  scanning || !consent || !moneyFlowConsent || environment === "production" ||
-                  !targetInfo.ok || !ownershipConfirmed ||
-                  accounts.filter((a) => a.secret.trim()).length < 1 ||
-                  operations.filter((o) => o.path.trim()).length < 1
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title={
-                  environment === "production" ? "Money-flow tests are not allowed on production"
-                  : !moneyFlowConsent ? "Enable money-flow tests in Scope & consent"
-                  : !ownershipConfirmed ? "Verify ownership first (Ownership step)"
-                  : operations.filter((o) => o.path.trim()).length < 1 ? "Add at least one operation (Scope & consent)"
-                  : !consent ? "Consent required (Scope & consent step)"
-                  : "Run the money-flow race / double-spend scan"
-                }
-              >
-                {scanning && scanKind === "race" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <Zap size={14} /> Run money-flow scan (race)
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="contents">
-              <button
-                type="button"
-                onClick={runAmountScan}
-                disabled={
-                  scanning || !consent || !moneyFlowConsent || environment === "production" ||
-                  !targetInfo.ok || !ownershipConfirmed ||
-                  accounts.filter((a) => a.secret.trim()).length < 1 ||
-                  amountOps.filter((o) => o.path.trim()).length < 1
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title="Run the negative / malformed amount validation scan"
-              >
-                {scanning && scanKind === "amount" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <Coins size={14} /> Run amount scan
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={runIdempotencyScan}
-                disabled={
-                  scanning || !consent || !moneyFlowConsent || environment === "production" ||
-                  !targetInfo.ok || !ownershipConfirmed ||
-                  accounts.filter((a) => a.secret.trim()).length < 1 ||
-                  idemOps.filter((o) => o.path.trim()).length < 1
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title="Run the idempotency-key replay (double-charge) scan"
-              >
-                {scanning && scanKind === "idempotency" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <FileText size={14} /> Run idempotency scan
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="contents">
-              <button
-                type="button"
-                onClick={runMassAssignScan}
-                disabled={
-                  scanning || !consent || !allowDestructive || environment === "production" ||
-                  !targetInfo.ok || !ownershipConfirmed ||
-                  accounts.filter((a) => a.secret.trim()).length < 1 ||
-                  massOps.filter((o) => o.collectionPath.trim()).length < 1
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title={
-                  environment === "production" ? "Mass-assignment tests are not allowed on production"
-                  : !allowDestructive ? "Enable destructive tests in Scope & consent (this creates objects)"
-                  : !ownershipConfirmed ? "Verify ownership first (Ownership step)"
-                  : massOps.filter((o) => o.collectionPath.trim()).length < 1 ? "Add a create endpoint (Scope & consent)"
-                  : "Run the mass-assignment (API3) scan"
-                }
-              >
-                {scanning && scanKind === "mass" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <KeyRound size={14} /> Run mass-assignment scan
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="contents">
-              <button
-                type="button"
-                onClick={runAuthScan}
-                disabled={
-                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
-                  accounts.filter((a) => a.secret.trim()).length < 1 ||
-                  authEps.filter((e) => e.path.trim()).length < 1
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title={
-                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
-                  : accounts.filter((a) => a.secret.trim()).length < 1 ? "Add an account credential (Accounts step)"
-                  : authEps.filter((e) => e.path.trim()).length < 1 ? "Add a protected endpoint (Scope & consent)"
-                  : "Run the broken-authentication (API2) scan"
-                }
-              >
-                {scanning && scanKind === "auth" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <Lock size={14} /> Run authentication scan
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="contents">
-              <button
-                type="button"
-                onClick={runResourceScan}
-                disabled={
-                  scanning || !consent || environment === "production" ||
-                  !targetInfo.ok || !ownershipConfirmed ||
-                  accounts.filter((a) => a.secret.trim()).length < 1 ||
-                  (rateOps.filter((o) => o.path.trim()).length < 1 &&
-                   pageOps.filter((o) => o.collectionPath.trim()).length < 1)
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title={
-                  environment === "production" ? "Resource-consumption tests are not allowed on production"
-                  : !ownershipConfirmed ? "Verify ownership first (Ownership step)"
-                  : accounts.filter((a) => a.secret.trim()).length < 1 ? "Add an account credential (Accounts step)"
-                  : (rateOps.filter((o) => o.path.trim()).length < 1 && pageOps.filter((o) => o.collectionPath.trim()).length < 1)
-                    ? "Add a rate-limit endpoint or pagination collection (Scope & consent)"
-                  : "Run the resource-consumption (API4) scan"
-                }
-              >
-                {scanning && scanKind === "resource" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <Gauge size={14} /> Run resource-consumption scan
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="contents">
-              <button
-                type="button"
-                onClick={runBflaScan}
-                disabled={
-                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
-                  bflaOps.filter((o) => o.path.trim()).length < 1 ||
-                  (accounts.filter((a) => a.secret.trim() && (a.label || a.role) !== bflaAdminLabel).length < 1 &&
-                   !bflaIncludeUnauth)
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title={
-                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
-                  : bflaOps.filter((o) => o.path.trim()).length < 1 ? "Add a privileged operation (Scope & consent)"
-                  : (accounts.filter((a) => a.secret.trim() && (a.label || a.role) !== bflaAdminLabel).length < 1 && !bflaIncludeUnauth)
-                    ? "Add a lesser identity or enable the unauthenticated probe"
-                  : "Run the function-level authorization (API5) scan"
-                }
-              >
-                {scanning && scanKind === "bfla" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <UserCog size={14} /> Run function-level authz scan
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="contents">
-              <button
-                type="button"
-                onClick={runSsrfScan}
-                disabled={
-                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
-                  !ssrfConsent || environment === "production" ||
-                  ssrfOps.filter((o) => o.path.trim()).length < 1
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title={
-                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
-                  : environment === "production" ? "SSRF tests are staging-only"
-                  : !ssrfConsent ? "Enable SSRF tests (Scope & consent)"
-                  : ssrfOps.filter((o) => o.path.trim()).length < 1 ? "Add a URL-accepting operation (Scope & consent)"
-                  : "Run the server-side request forgery (API7) scan"
-                }
-              >
-                {scanning && scanKind === "ssrf" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <Radio size={14} /> Run SSRF scan
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="contents">
-              <button
-                type="button"
-                onClick={runInventoryScan}
-                disabled={
-                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
-                  (invVersions.filter((v) => v.pathTemplate.trim() && v.current.trim()).length < 1 &&
-                   invEndpoints.filter((e) => e.documented.trim() || e.candidates.trim()).length < 1)
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title={
-                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
-                  : (invVersions.filter((v) => v.pathTemplate.trim() && v.current.trim()).length < 1 &&
-                     invEndpoints.filter((e) => e.documented.trim() || e.candidates.trim()).length < 1)
-                    ? "Add a version or endpoint inventory (Scope & consent)"
-                  : "Run the improper-inventory-management (API9) scan"
-                }
-              >
-                {scanning && scanKind === "inventory" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <Boxes size={14} /> Run inventory scan
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="contents">
-              <button
-                type="button"
-                onClick={runConsumeScan}
-                disabled={
-                  scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
-                  !consumeConsent || environment === "production" ||
-                  consumeOps.filter((o) => o.path.trim()).length < 1
-                }
-                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
-                title={
-                  !ownershipConfirmed ? "Verify ownership first (Ownership step)"
-                  : environment === "production" ? "Unsafe-consumption tests are staging-only"
-                  : !consumeConsent ? "Enable third-party consumption tests (Scope & consent)"
-                  : consumeOps.filter((o) => o.path.trim()).length < 1 ? "Add a URL-ingesting operation (Scope & consent)"
-                  : "Run the unsafe-consumption-of-third-party-APIs (API10) scan"
-                }
-              >
-                {scanning && scanKind === "consume" ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <Network size={14} /> Run third-party consumption scan
-                  </>
-                )}
-              </button>
-            </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => openView(setupIndex < STEPS.length - 1 ? STEPS[setupIndex + 1].id : "API1")}
+              disabled={!canAdvance}
+              className="inline-flex h-8 items-center gap-1.5 rounded bg-fq-action px-3 text-[13px] font-medium text-fq-on-action hover:bg-fq-action-hover disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {setupIndex < STEPS.length - 1 ? "Continue" : "Go to the checks"} <ArrowRight size={15} />
+            </button>
+          </div>
+        )}
+
+        {/* One check */}
+        {activeScan && (
+          <div className="space-y-4" data-testid="shield-scan-view">
+            <SectionCard>
+              <div className="font-fq-mono text-[11px] text-fq-shield">Shield / {activeScan.code}</div>
+              <h2 className="text-sm font-semibold text-fq-text">{activeScan.name}</h2>
+              <p className="mt-0.5 text-xs text-fq-muted">{activeScan.note}. {activeScan.safety}.</p>
+              <ul aria-label="What this scan needs" className="mt-3 flex flex-wrap gap-1.5" data-testid="shield-needs">
+                {activeScan.needs.map((item) => (
+                  <li key={item.label}>
+                    <button
+                      type="button"
+                      onClick={() => (item.go === "config" ? setScanTab("config") : openView(item.go))}
+                      title={item.ok ? "Done" : item.go === "config" ? "Set this under Configuration" : "Open the setup page for this"}
+                      className={`inline-flex h-6 items-center gap-1 rounded-[3px] border px-2 text-xs transition-colors ${item.ok ? "border-fq-line text-fq-soft" : "border-fq-warn bg-fq-warn-bg text-fq-warn"}`}
+                    >
+                      {item.ok ? <CheckCircle2 size={12} className="text-fq-pass" /> : <Lock size={12} />}
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="shield-run-buttons">
+                {activeScan.runs}
+              </div>
             {scanError && (
               <div role="alert" className="bg-fq-fail-bg border border-fq-fail-line mt-4 flex max-w-2xl items-start gap-2 rounded p-3 text-xs text-fq-fail">
                 <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
                 <span>{scanError}</span>
               </div>
             )}
-          </SectionCard>
-          <VaultPanel
-            entries={vaultEntries}
-            loading={vaultLoading}
-            error={vaultError}
-            name={vaultName}
-            setName={setVaultName}
-            onSave={saveVault}
-            canSave={vaultName.trim() !== "" && targetInfo.ok && accounts.filter((a) => a.secret.trim()).length >= 2}
-            onRun={runVaultScan}
-            onDelete={deleteVaultEntry}
-            runningId={vaultRunningId}
-          />
+            </SectionCard>
+            <Tabs
+              label="Scan sections"
+              value={scanTab}
+              onChange={setScanTab}
+              tabs={[
+                { id: "findings", label: "Findings", count: activeScan.results.some(Boolean) ? activeScan.results.filter(Boolean).reduce((n, r) => n + (r.findings?.length || 0), 0) : undefined },
+                { id: "config", label: "Configuration" },
+              ]}
+            />
+            {scanTab === "findings" ? (
+              activeScan.findings || (
+                <SectionCard className="text-center">
+                  <FileSearch size={26} className="mx-auto mb-2 text-fq-muted" />
+                  <p className="mx-auto max-w-md text-[13px] text-fq-muted">
+                    Not run yet. Findings appear here after the scan, each with its proof.
+                  </p>
+                </SectionCard>
+              )
+            ) : (
+              <>
+                <SectionCard>{activeScan.config}</SectionCard>
+                {activeScan.extra}
+              </>
+            )}
           </div>
         )}
 
-        {current.id === "report" && (
-          !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult && !resourceResult && !bflaResult && !ssrfResult && !inventoryResult && !consumeResult ? (
+        {/* Everything found so far, as one report */}
+        {view === "report" && (
+          !anyResult ? (
             <SectionCard className="text-center">
               <FileSearch size={30} className="mx-auto mb-3 text-fq-muted" />
-              <h2 className="mb-1 text-sm font-semibold text-fq-text">Findings & report</h2>
+              <h2 className="mb-1 text-sm font-semibold text-fq-text">Full report</h2>
               <p className="mx-auto max-w-md text-[13px] text-fq-muted">
-                No scan yet. Run a scan from the Run step and the findings — each
-                with the exact request that proves it, a severity and fix guidance
-                — will appear here.
+                Run at least one check. The report combines every check you have run into one document you can export or share.
               </p>
             </SectionCard>
           ) : (
-            <div className="space-y-6">
-              {/* One consolidated, shareable report built from the scans below */}
               <ShieldFullReportPanel
                 scans={[
                   { label: "API1 BOLA / IDOR", result: bolaResult },
@@ -2517,77 +2672,9 @@ export default function ShieldApp({ user }) {
                   { label: "API10 Unsafe consumption", result: consumeResult },
                 ]}
               />
-              {moneyResult && (
-                <MoneyReport result={moneyResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {amountResult && (
-                <AmountReport result={amountResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {idemResult && (
-                <IdempotencyReport result={idemResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {massResult && (
-                <MassAssignReport result={massResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {authResult && (
-                <AuthReport result={authResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {resourceResult && (
-                <ResourceReport result={resourceResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {bflaResult && (
-                <BflaReport result={bflaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {ssrfResult && (
-                <SsrfReport result={ssrfResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {inventoryResult && (
-                <InventoryReport result={inventoryResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {consumeResult && (
-                <ConsumeReport result={consumeResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {bolaResult && (
-                <BolaReport result={bolaResult} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-              {result && (
-                <ScanReport result={result} onRescan={() => goTo(STEPS.findIndex((s) => s.id === "run"))} />
-              )}
-            </div>
           )
         )}
-
-        {/* Footer nav */}
-        <div className="mt-4 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => goTo(Math.max(stepIndex - 1, 0))}
-            disabled={stepIndex === 0}
-            className="h-8 rounded border border-fq-line-strong px-3 text-[13px] text-fq-text hover:bg-fq-raised disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Back
-          </button>
-          {stepIndex < STEPS.length - 1 && (
-            <button
-              type="button"
-              onClick={advance}
-              disabled={!canAdvance}
-              className="inline-flex h-8 items-center gap-2 rounded bg-fq-action px-3 text-[13px] font-semibold text-fq-on-action hover:bg-fq-action-hover disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Continue <ArrowRight size={15} />
-            </button>
-          )}
-        </div>
     </Page>
-  );
-}
-
-function SummaryRow({ label, value }) {
-  return (
-    <div className="flex items-center justify-between gap-4 border-b border-fq-line py-1">
-      <span className="text-fq-muted">{label}</span>
-      <span className="truncate text-fq-soft">{value || "—"}</span>
-    </div>
   );
 }
 

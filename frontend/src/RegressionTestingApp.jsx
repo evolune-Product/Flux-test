@@ -22,13 +22,13 @@ import {
 import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import { apiFetch, API_BASE_URL } from './lib/api.js';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 import AreaTabs from './components/AreaTabs.jsx';
 import { CHANGES_AREA_TABS } from './lib/areas.js';
 import { redactHeadersText } from './lib/apiProfiles.js';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
 
-const RegressionTestingApp = ({ user, onLogout }) => {
+const RegressionTestingApp = ({ user }) => {
 
   // State management
   const [baselines, setBaselines] = useState([]);
@@ -79,7 +79,8 @@ const RegressionTestingApp = ({ user, onLogout }) => {
         expected_response_time_ms: ''
       });
       setNlTestInput('');
-    } catch (error) {
+    } catch {
+      // generation failed: leave the form as it is
     } finally {
       setNlGenerating(false);
     }
@@ -120,6 +121,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
   // Fetch baselines on component mount
   useEffect(() => {
     fetchBaselines();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount; fetchBaselines is re-created every render
   }, []);
 
   // Fetch baselines
@@ -154,7 +156,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
       if (baselineForm.request_body) {
         try {
           requestBody = JSON.parse(baselineForm.request_body);
-        } catch (e) {
+        } catch {
           addLog('Invalid JSON in request body', 'error');
           setIsCreatingBaseline(false);
           return;
@@ -164,7 +166,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
       if (baselineForm.custom_headers) {
         try {
           customHeaders = JSON.parse(baselineForm.custom_headers);
-        } catch (e) {
+        } catch {
           addLog('Invalid JSON in custom headers', 'error');
           setIsCreatingBaseline(false);
           return;
@@ -222,7 +224,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
         try {
           const error = await response.json();
           errorDetail = error.detail || JSON.stringify(error);
-        } catch (e) {
+        } catch {
           errorDetail = await response.text();
         }
         addLog(`Failed to create baseline (${response.status}): ${errorDetail}`, 'error');
@@ -380,12 +382,11 @@ const RegressionTestingApp = ({ user, onLogout }) => {
   };
 
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="Changes"
       subtitle="Baselines · compare with a saved response"
-      headerControls={<AreaTabs tabs={CHANGES_AREA_TABS} />}
-      user={user}
-      onLogout={onLogout}
+      actions={<AreaTabs tabs={CHANGES_AREA_TABS} />}
       style={{
         color: 'var(--fq-text)',
         fontFamily: '"Inter","SF Pro Display",system-ui,sans-serif',
@@ -1170,7 +1171,7 @@ const RegressionTestingApp = ({ user, onLogout }) => {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </ModuleLayout>
+    </Page>
   );
 };
 

@@ -6,10 +6,10 @@ import {
 import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 import { redactHeadersText } from './lib/apiProfiles.js';
 
-const PerformanceTestingApp = ({ onLogout }) => {
+const PerformanceTestingApp = () => {
   const [apiEndpoint, setApiEndpoint] = useState('');
   const [testType, setTestType] = useState('response-time');
   const [httpMethod, setHttpMethod] = useState('GET');
@@ -109,8 +109,6 @@ const PerformanceTestingApp = ({ onLogout }) => {
     setLogs(prev => [...prev, { timestamp, message, type }]);
   };
 
-  const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-
   const makeRequest = async (url, cancelSignal) => {
     const startTime = performance.now();
     let responseSize = 0;
@@ -129,7 +127,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
         try {
           const parsedHeaders = JSON.parse(customHeaders);
           headers = { ...headers, ...parsedHeaders };
-        } catch (e) { /* ignore */ }
+        } catch { /* ignore */ }
       }
 
       const options = { method: httpMethod, mode: 'cors', headers, signal: perRequestController.signal };
@@ -137,7 +135,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
       if (['POST', 'PUT', 'PATCH'].includes(httpMethod) && requestBody) {
         try {
           options.body = JSON.stringify(JSON.parse(requestBody));
-        } catch (e) {
+        } catch {
           options.body = requestBody;
         }
       }
@@ -335,11 +333,10 @@ const PerformanceTestingApp = ({ onLogout }) => {
   };
 
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="Load"
       subtitle="Performance · load, stress and endurance"
-      user={user}
-      onLogout={onLogout}
       style={{
         color: 'var(--fq-text)',
         fontFamily: '"Inter","SF Pro Display",system-ui,sans-serif',
@@ -579,7 +576,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
                   onClick={cancelTest}
                   style={{
                     padding: '13px 18px', borderRadius: 6, fontWeight: 700, fontSize: 14,
-                    border: 'none', cursor: 'pointer',
+                    cursor: 'pointer',
                     background: 'var(--fq-fail-bg)',
                     border: '1px solid var(--fq-fail-line)',
                     color: 'var(--fq-fail)',
@@ -863,7 +860,7 @@ const PerformanceTestingApp = ({ onLogout }) => {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </ModuleLayout>
+    </Page>
   );
 };
 

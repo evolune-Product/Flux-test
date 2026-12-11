@@ -26,12 +26,13 @@ import {
 import { saveTestRun } from './testHistoryUtils.js';
 
 import { API_BASE_URL } from './lib/api.js';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 
 // Strip large base64 screenshots before storing in history to avoid DB bloat
 function stripScreenshots(data) {
   if (!data) return data;
-  const { baseline_screenshot_b64, current_screenshot_b64, diff_screenshot_b64, screenshot_b64, ...rest } = data;
+  const rest = { ...data };
+  for (const key of ['baseline_screenshot_b64', 'current_screenshot_b64', 'diff_screenshot_b64', 'screenshot_b64']) delete rest[key];
   return rest;
 }
 
@@ -154,7 +155,7 @@ function VisualChangeCard({ change }) {
 }
 
 // ─── Results panel ─────────────────────────────────────────────────────────────
-function ResultsPanel({ mode, results, onSendToSmoke, navigate }) {
+function ResultsPanel({ mode, results, onSendToSmoke }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -348,7 +349,7 @@ function ResultsPanel({ mode, results, onSendToSmoke, navigate }) {
 }
 
 // ─── Main Component ─────────────────────────────────────────────────────────────
-function VibeTestingApp({ user, onLogout }) {
+function VibeTestingApp() {
   const navigate = useNavigate();
 
   // Mode
@@ -380,7 +381,7 @@ function VibeTestingApp({ user, onLogout }) {
   const [visualLabel, setVisualLabel]               = useState('');
   const [visualViewport, setVisualViewport]         = useState('desktop');
   const [visualFullPage, setVisualFullPage]         = useState(true);
-  const [visualFile, setVisualFile]                 = useState(null);
+  const [, setVisualFile]                 = useState(null);
   const [visualBaselines, setVisualBaselines]       = useState([]);
   const [selectedBaselineId, setSelectedBaselineId] = useState('');
   const visualFileRef = useRef(null);
@@ -574,7 +575,7 @@ function VibeTestingApp({ user, onLogout }) {
     try {
       const res = await fetch(`${API_BASE_URL}/vibe/visual/baselines`, { headers: authHeader() });
       if (res.ok) { const d = await res.json(); setVisualBaselines(d.sessions || []); }
-    } catch (_) {}
+    } catch { /* baselines could not be loaded: keep the current list */ }
   };
 
   const runVisualCapture = async () => {
@@ -681,9 +682,9 @@ function VibeTestingApp({ user, onLogout }) {
     } catch (e) { setError(e.message); setStatus('error'); }
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (activeMode === 'visual' && visualSubMode === 'compare') loadVisualBaselines();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the mode or sub-mode changes; loadVisualBaselines is re-created every render
   }, [activeMode, visualSubMode]);
 
   // ── Send to Smoke ──
@@ -738,11 +739,10 @@ function VibeTestingApp({ user, onLogout }) {
   ];
 
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="Vibe Testing"
       subtitle="AI-powered exploratory testing"
-      user={user}
-      onLogout={onLogout}
       className="flex flex-col"
     >
       {/* ── Mode Tabs ── */}
@@ -1105,7 +1105,7 @@ function VibeTestingApp({ user, onLogout }) {
       <div className="text-center py-2 text-[11px] text-fq-muted">
         Vibe Testing • Flasqo by EvoluneEdgeTech
       </div>
-    </ModuleLayout>
+    </Page>
   );
 }
 

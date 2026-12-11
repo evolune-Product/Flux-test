@@ -10,6 +10,72 @@
 // the tab label (lib/areas.js).
 
 export const MODULE_DOCS = {
+  "workbench": {
+    "title": "Requests: the workbench",
+    "area": "Requests",
+    "tab": "Workbench",
+    "shortTitle": "Workbench",
+    "route": "/workbench",
+    "summary": "The workbench is where you build one API request by hand, send it and read what comes back. Requests can be saved into collections, reuse variables from an environment, and carry checks that run every time you send.",
+    "whenToUse": "Use it to try an endpoint, debug a response, or keep a set of requests you send often. For a whole generated test suite, use API Testing instead.",
+    "before": [
+      "The URL of the endpoint, and its method (GET, POST and so on)",
+      "Any token, username and password, or API key the endpoint needs",
+      "An endpoint that is reachable from the public internet. Requests are sent from Flasqo's servers, not from your browser, so addresses on your own machine or private network are refused"
+    ],
+    "steps": [
+      {
+        "title": "Enter the request",
+        "detail": "Choose the method, type the URL and click \"Send\" (or press Ctrl+Enter). The tabs below hold the rest of the request: \"Params\", \"Authorization\", \"Headers\", \"Body\", \"Checks\" and \"Settings\"."
+      },
+      {
+        "title": "Add credentials and a body",
+        "detail": "Under \"Authorization\" choose a type (bearer token, basic auth or API key) and fill it in. Under \"Body\" choose \"JSON\", \"Raw\", \"URL-encoded\", \"Form data\" or \"GraphQL\". \"Format\" tidies a JSON body."
+      },
+      {
+        "title": "Read the response",
+        "detail": "The lower half shows the status, time and size, with tabs for \"Body\", \"Headers\", \"Cookies\" and \"Test results\"."
+      },
+      {
+        "title": "Add checks",
+        "detail": "Open \"Checks\" and click \"Add check\" to assert the status, a JSON value, a header, text in the body or the response time. Checks run on every send and report under \"Test results\"."
+      },
+      {
+        "title": "Let Flasqo draft the checks",
+        "detail": "After a successful send, click \"Suggest checks\" at the top, or \"Suggest from response\" in the \"Checks\" tab. Flasqo adds checks that already pass against that response. Review them, remove any you do not want, then save."
+      },
+      {
+        "title": "Save into a collection",
+        "detail": "Click \"Save\" (or press Ctrl+S), name the request and pick a collection or create one. Saved requests appear in the sidebar under \"Collections\"; everything you send appears under \"History\"."
+      },
+      {
+        "title": "Use an environment",
+        "detail": "Click the settings icon beside \"Environment\" to create a named set of variables, such as a base URL and a token. Pick the environment in the dropdown, then write {{name}} in the URL, headers, authorization or body."
+      },
+      {
+        "title": "Run a whole collection",
+        "detail": "In the sidebar, use the run button on a collection to send every request in it and see which passed. A request with no checks passes when it answers with a status below 400."
+      },
+      {
+        "title": "Import and export",
+        "detail": "\"Import\" in the sidebar takes a cURL command or a Postman collection file. The export button on a collection downloads it as a Postman collection. \"Code\" shows the current request as code you can copy."
+      }
+    ],
+    "results": [
+      "Status line: the status code, how long the response took and its size.",
+      "\"Body\": the response text, with JSON laid out for reading.",
+      "\"Headers\" and \"Cookies\": what the server sent back.",
+      "\"Test results\": one row per check with pass or fail and the actual value. The tab opens by itself when a check fails.",
+      "Collection run report: one row per request with its status, time and whether its checks passed."
+    ],
+    "tips": [
+      "Several requests can be open at once, each in its own tab. An amber dot marks a tab with unsaved changes.",
+      "Suggested checks are drafted from the last response: its status, timing, header names and field names with short values. Request headers and credentials are not sent to the AI. Fields that change on every call, such as ids and timestamps, are left out.",
+      "If no AI provider is available, suggestions fall back to a fixed set: status, a time limit, the content type header and a few stable JSON fields.",
+      "Saved requests, environment variables and history are stored encrypted and belong to your account only.",
+      "\"Generate a full test suite in API Testing\" in the \"Checks\" tab hands the URL, method and JSON body to API Testing, which writes positive, negative and edge-case tests."
+    ]
+  },
   "fullsend": {
     "title": "FullSend URL Scan",
     "area": "FullSend",
@@ -1186,6 +1252,12 @@ export const MODULE_DOCS = {
 
 // Sidebar groups: the hub's cards in hub order, each with its tabs in tab order.
 export const MODULE_DOC_GROUPS = [
+  {
+    "area": "Requests",
+    "ids": [
+      "workbench"
+    ]
+  },
   {
     "area": "FullSend",
     "ids": [

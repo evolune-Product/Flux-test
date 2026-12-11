@@ -53,7 +53,7 @@ export default function SharedFlowApp({ token }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isForking, setIsForking] = useState(false);
-  const [forkDone, setForkDone] = useState(false);
+  const [forkDone] = useState(false);
   const [forkError, setForkError] = useState(null);
 
   const isLoggedIn = !!localStorage.getItem('token');

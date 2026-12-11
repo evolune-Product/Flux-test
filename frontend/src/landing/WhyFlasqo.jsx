@@ -26,7 +26,7 @@ const DiscoveryPreview = () => (
       <div className="flex-1 min-w-0 truncate rounded-md border border-fq-line bg-fq-raised px-2.5 py-1.5 text-fq-soft">
         https://api.yourapp.com
       </div>
-      <div className="flex-shrink-0 rounded-md bg-fq-action px-3 py-1.5 font-sans text-[12px] font-semibold text-fq-on-action">
+      <div className="flex-shrink-0 rounded-md bg-fq-action px-3 py-1.5 text-[12px] font-semibold text-fq-on-action">
         Scan
       </div>
     </div>

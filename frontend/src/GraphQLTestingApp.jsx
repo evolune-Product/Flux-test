@@ -5,7 +5,7 @@ import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 import { apiFetch } from './lib/api.js';
 import { useToast } from './hooks/useToast.js';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
 import AreaTabs from './components/AreaTabs.jsx';
 import { TEST_AREA_TABS } from './lib/areas.js';
@@ -15,7 +15,7 @@ const FUCHSIA = 'var(--fq-link)';
 const FUCHSIA_DIM = 'var(--fq-info-bg)';
 const FUCHSIA_BORDER = 'var(--fq-focus)';
 
-const GraphQLTestingApp = ({ user, onLogout }) => {
+const GraphQLTestingApp = ({ user }) => {
   const [step, setStep] = useState(1);
   const [graphqlEndpoint, setGraphqlEndpoint] = useState('');
   const [authConfig, setAuthConfig] = useState({ type: 'none' });
@@ -311,7 +311,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
       a.click();
       window.URL.revokeObjectURL(url);
       showToast('Report downloaded!', 'success');
-    } catch (error) {
+    } catch {
       showToast('Failed to download report', 'error');
     }
   };
@@ -390,12 +390,11 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
   const testTypeBadgeColor = { query: 'var(--fq-link)', mutation: 'var(--fq-pass)', performance: 'var(--fq-shield)', custom: 'var(--fq-warn)' };
 
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="API Testing"
       subtitle="GraphQL · schema introspection · N+1 detection"
-      user={user}
-      onLogout={onLogout}
-      headerControls={
+      actions={
         <>
         {step > 1 && (
           <button
@@ -1372,7 +1371,7 @@ const GraphQLTestingApp = ({ user, onLogout }) => {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </ModuleLayout>
+    </Page>
   );
 };
 

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
-import { Code2, FlaskConical, Plus, Save, Send, Settings2, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { BookOpen, Code2, FlaskConical, Plus, Save, Send, Settings2, X } from 'lucide-react';
 import { Badge, Button, IconButton, MethodTag, Select, cx } from '../ui';
 import { useShellSidebar } from '../shell/ShellContext';
 import RequestEditor from './RequestEditor';
@@ -29,6 +29,7 @@ const newTab = (overrides = {}) => ({
   response: null,
   results: [],
   sending: false,
+  suggesting: false,
   requestTab: 'params',
   responseTab: 'body',
   ...overrides,
@@ -224,8 +225,45 @@ export default function WorkbenchApp() {
     } catch (e) { notify(`Could not switch environment: ${e.message}`, false); }
   };
 
+  // Draft checks from the response this request last returned. The server
+  // only offers checks that hold for that response, so they start out green.
+  const suggestChecks = async () => {
+    const tab = active;
+    if (tab.suggesting) return;
+    if (!tab.response?.ok) { notify('Send the request first. Checks are drafted from its response.', false); return; }
+    patchTab(tab.id, { suggesting: true });
+    try {
+      const { checks, source } = await api.post('/rb/suggest-checks', {
+        method: tab.def.method,
+        url: applyEnvironment(tab.def, activeEnv?.variables).url,
+        status: tab.response.status,
+        time_ms: tab.response.time_ms,
+        headers: tab.response.headers || [],
+        body: tab.response.is_text ? tab.response.body : null,
+        existing: tab.def.tests,
+      });
+      if (!checks.length) {
+        patchTab(tab.id, { suggesting: false, requestTab: 'tests' });
+        notify('Nothing new to add: the checks you have already cover this response.');
+        return;
+      }
+      patchTab(tab.id, (current) => {
+        const tests = [...current.def.tests, ...checks];
+        return {
+          suggesting: false, dirty: true, requestTab: 'tests',
+          def: { ...current.def, tests },
+          results: current.response?.ok ? evaluateAssertions(tests, current.response) : current.results,
+        };
+      });
+      notify(`Added ${checks.length} check${checks.length === 1 ? '' : 's'}${source === 'ai' ? ', chosen by AI' : ''}. Review them before saving.`);
+    } catch (e) {
+      patchTab(tab.id, { suggesting: false });
+      notify(`Could not draft checks: ${e.message.slice(0, 120)}`, false);
+    }
+  };
+
   // Hand the request to the AI test generator, which works from a URL, a
-  // method and a sample JSON body.
+  // method and a sample JSON body and writes a whole suite.
   const generateTests = () => {
     const resolved = applyEnvironment(active.def, activeEnv?.variables);
     if (!resolved.url.trim()) { notify('Enter a URL first.', false); return; }
@@ -285,7 +323,11 @@ export default function WorkbenchApp() {
         <div className="flex items-center gap-1.5">
           <Button size="sm" variant="outline" onClick={save}><Save size={13} aria-hidden="true" />Save</Button>
           <Button size="sm" variant="outline" onClick={() => setDialog('code')}><Code2 size={13} aria-hidden="true" />Code</Button>
-          <Button size="sm" variant="outline" onClick={generateTests}><FlaskConical size={13} aria-hidden="true" />Generate tests</Button>
+          <Button size="sm" variant="outline" onClick={suggestChecks} disabled={active.suggesting}><FlaskConical size={13} aria-hidden="true" />{active.suggesting ? 'Drafting…' : 'Suggest checks'}</Button>
+          <Link to="/help/workbench" aria-label="Workbench docs" title="How to use the workbench"
+            className="inline-flex h-[26px] w-[26px] items-center justify-center rounded text-fq-muted hover:bg-fq-raised hover:text-fq-text focus-visible:outline-2 focus-visible:outline-fq-focus">
+            <BookOpen size={14} aria-hidden="true" />
+          </Link>
         </div>
       </div>
 
@@ -305,7 +347,8 @@ export default function WorkbenchApp() {
 
       {/* Request above, response below */}
       <div className="flex min-h-0 flex-[45_1_0%] flex-col">
-        <RequestEditor def={active.def} tab={active.requestTab} onTab={(id) => patchTab(active.id, { requestTab: id })} onChange={patchDef} onAuth={patchAuth} onBody={patchBody} />
+        <RequestEditor def={active.def} tab={active.requestTab} onTab={(id) => patchTab(active.id, { requestTab: id })} onChange={patchDef} onAuth={patchAuth} onBody={patchBody}
+          onSuggestChecks={suggestChecks} suggesting={active.suggesting} canSuggest={Boolean(active.response?.ok)} onFullSuite={generateTests} />
       </div>
       <section aria-label="Response" className="flex min-h-0 flex-[55_1_0%] flex-col border-t border-fq-line bg-fq-panel">
         <ResponseViewer response={active.response} results={active.results} sending={active.sending} tab={active.responseTab} onTab={(id) => patchTab(active.id, { responseTab: id })} onCopy={copy} />

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { FlaskConical, Plus, Trash2 } from 'lucide-react';
 import { Button, Field, IconButton, Input, Select, Tabs, Textarea } from '../ui';
 import KeyValueTable from './KeyValueTable';
 import { CHECK_TYPES } from './requestModel';
@@ -95,7 +95,7 @@ function BodyPanel({ body, onChange }) {
   );
 }
 
-function ChecksPanel({ tests, onChange }) {
+function ChecksPanel({ tests, onChange, onSuggest, suggesting, canSuggest, onFullSuite }) {
   const update = (index, patch) => onChange(tests.map((test, i) => (i === index ? { ...test, ...patch } : test)));
   const add = () => onChange([...tests, { type: 'status_equals', target: '', value: '200', enabled: true }]);
   return (
@@ -117,7 +117,17 @@ function ChecksPanel({ tests, onChange }) {
           </div>
         );
       })}
-      <div><Button size="sm" variant="outline" onClick={add}><Plus size={13} aria-hidden="true" />Add check</Button></div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" onClick={add}><Plus size={13} aria-hidden="true" />Add check</Button>
+        <Button size="sm" variant="outline" onClick={onSuggest} disabled={suggesting || !canSuggest}
+          title={canSuggest ? 'Draft checks from the last response' : 'Send the request first'}>
+          <FlaskConical size={13} aria-hidden="true" />{suggesting ? 'Drafting…' : 'Suggest from response'}
+        </Button>
+        <button type="button" onClick={onFullSuite} className="text-xs text-fq-link hover:underline">Generate a full test suite in API Testing</button>
+      </div>
+      <p className="text-xs text-fq-muted">
+        Suggestions use the last response: its status, timing, header names and field names with short values. Request headers and credentials are not sent.
+      </p>
     </div>
   );
 }
@@ -140,7 +150,7 @@ function SettingsPanel({ def, onChange }) {
   );
 }
 
-export default function RequestEditor({ def, tab, onTab, onChange, onAuth, onBody }) {
+export default function RequestEditor({ def, tab, onTab, onChange, onAuth, onBody, onSuggestChecks, suggesting, canSuggest, onFullSuite }) {
   const tabs = [
     { id: 'params', label: 'Params', count: count(def.params) || undefined },
     { id: 'auth', label: def.auth.type === 'none' ? 'Authorization' : 'Authorization ●' },
@@ -157,7 +167,7 @@ export default function RequestEditor({ def, tab, onTab, onChange, onAuth, onBod
         {tab === 'auth' && <AuthPanel auth={def.auth} onChange={onAuth} />}
         {tab === 'headers' && <KeyValueTable label="Headers" keyLabel="Header" rows={def.headers} onChange={(rows) => onChange({ headers: rows })} />}
         {tab === 'body' && <BodyPanel body={def.body} onChange={onBody} />}
-        {tab === 'tests' && <ChecksPanel tests={def.tests} onChange={(tests) => onChange({ tests })} />}
+        {tab === 'tests' && <ChecksPanel tests={def.tests} onChange={(tests) => onChange({ tests })} onSuggest={onSuggestChecks} suggesting={suggesting} canSuggest={canSuggest} onFullSuite={onFullSuite} />}
         {tab === 'settings' && <SettingsPanel def={def} onChange={onChange} />}
       </div>
     </div>

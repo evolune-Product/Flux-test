@@ -148,7 +148,6 @@ export const FlasqoTrafficVisualizer = () => {
   };
 
   const assertions = getAssertions(currentReq);
-  const showingResult = phase === "result";
 
   return (
     <section className="relative z-10 max-w-7xl mx-auto px-4 py-4">
@@ -717,7 +716,7 @@ export const ComparisonMatrix = () => {
     }, 160);
   };
 
-  const { rows, label: groupLabel } = MATRIX_GROUPS[activeTab];
+  const { rows } = MATRIX_GROUPS[activeTab];
 
   return (
     <section
@@ -765,7 +764,7 @@ export const ComparisonMatrix = () => {
               bg: "var(--fq-info-bg)",
               border: "var(--fq-focus)",
             },
-          ].map((c, i) => (
+          ].map((c) => (
             <span
               key={c.label}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-mono font-semibold"
@@ -916,7 +915,7 @@ export const ComparisonMatrix = () => {
         <div
           style={{ opacity: fading ? 0 : 1, transition: "opacity 0.16s ease" }}
         >
-          {rows.map(({ label, vals }, ri) => (
+          {rows.map(({ label, vals }) => (
             <div
               key={label}
               className="grid border-b border-fq-line last:border-0 group hover:bg-fq-raised transition-colors"

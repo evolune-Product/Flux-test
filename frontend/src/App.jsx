@@ -5,14 +5,14 @@ import AIAnalysisPanel from './AIAnalysisPanel.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 import { apiFetch } from './lib/api.js';
-import { StatusBadge, getStatusColors } from './components/ui/StatusBadge.jsx';
-import ModuleLayout from './components/ModuleLayout';
+import { Badge } from './ui';
+import Page from './shell/Page.jsx';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
 import AreaTabs from './components/AreaTabs.jsx';
 import { TEST_AREA_TABS } from './lib/areas.js';
 
 // TestResultItem Component with AI Analysis Support
-const TestResultItem = ({ result, idx }) => {
+const TestResultItem = ({ result }) => {
   const [analyzing, setAnalyzing] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState(result.ai_analysis || null);
   const [showAnalysis, setShowAnalysis] = useState(false);
@@ -54,11 +54,15 @@ const TestResultItem = ({ result, idx }) => {
     }
   };
 
-  const { bg, border } = getStatusColors(result.status);
+  const upper = String(result.status || '').toUpperCase();
+  const tone = ['PASS', 'PASSED', 'SUCCESS'].includes(upper) ? 'pass'
+    : ['FAIL', 'FAILED', 'ERROR'].includes(upper) ? 'fail'
+    : ['SKIP', 'SKIPPED', 'WARNING'].includes(upper) ? 'warn' : 'neutral';
+  const frame = { pass: 'bg-fq-pass-bg border-fq-pass', fail: 'bg-fq-fail-bg border-fq-fail-line', warn: 'bg-fq-warn-bg border-fq-warn', neutral: 'bg-fq-selected border-fq-line-strong' }[tone];
   return (
-    <div className={`p-3 rounded border-l-2 ${bg} ${border}`}>
+    <div className={`p-3 rounded border-l-2 ${frame}`}>
       <div className="flex items-center gap-2">
-        <StatusBadge status={result.status} />
+        <Badge tone={tone}>{result.status}</Badge>
         <span className="text-[13px] text-fq-text font-medium">{result.test}</span>
       </div>
       <div className="text-xs text-fq-muted mt-1">{result.details}</div>
@@ -75,7 +79,7 @@ const TestResultItem = ({ result, idx }) => {
   );
 };
 
-function App({ user, onLogout }) {
+function App({ user }) {
   const [showGitHub, setShowGitHub] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   // The workbench's "Generate tests" arrives with the request it had open
@@ -134,7 +138,6 @@ function App({ user, onLogout }) {
   const [generatedTests, setGeneratedTests] = useState([]);
   const [previewFilter, setPreviewFilter] = useState('all');
   const [selectedTests, setSelectedTests] = useState([]);
-  const [editingPreviewTest, setEditingPreviewTest] = useState(null);
 
   const steps = [
     { num: 1, icon: '🎯', title: 'Configure API', desc: 'Set up endpoint' },
@@ -593,12 +596,10 @@ function App({ user, onLogout }) {
   };
 
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="API Testing"
-      user={user}
-      onLogout={onLogout}
-      compact
-      headerControls={
+      actions={
         <>
         {/* Step stepper */}
         <div className="hidden md:flex flex-1 items-center justify-center gap-1">
@@ -1641,7 +1642,7 @@ function App({ user, onLogout }) {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </ModuleLayout>
+    </Page>
   );
 }
 export default App;

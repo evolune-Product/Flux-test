@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, BookOpen, CheckCircle2, Lightbulb } from "lucide-react";
-import ModuleLayout from "./components/ModuleLayout.jsx";
+import Page from "./shell/Page.jsx";
 import { MODULE_DOCS, MODULE_DOC_GROUPS, MODULE_DOC_ALIASES } from "./docs/moduleDocs.js";
 
 /**
@@ -36,7 +36,7 @@ function BulletList({ items, icon, iconClass }) {
   );
 }
 
-export default function ModuleDocsApp({ user, onLogout }) {
+export default function ModuleDocsApp() {
   const { moduleId } = useParams();
   const navigate = useNavigate();
   const doc = MODULE_DOCS[moduleId];
@@ -52,7 +52,7 @@ export default function ModuleDocsApp({ user, onLogout }) {
   }
 
   return (
-    <ModuleLayout title="Docs" subtitle={doc.title} user={user} onLogout={onLogout}>
+    <Page bare title="Docs" subtitle={doc.title}>
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 lg:flex-row lg:gap-10 lg:py-10">
         {/* Module picker: a dropdown on small screens, a sidebar on large ones */}
         <div className="lg:hidden">
@@ -191,6 +191,6 @@ export default function ModuleDocsApp({ user, onLogout }) {
           )}
         </main>
       </div>
-    </ModuleLayout>
+    </Page>
   );
 }

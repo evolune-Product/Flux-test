@@ -90,6 +90,7 @@ export default function SharedDashboardApp({ token }) {
       setLoading(false);
       setRefreshing(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- adding data would re-create fetchDashboard after every fetch and re-run the initial-fetch effect in a loop
   }, [token]);
 
   // Initial fetch

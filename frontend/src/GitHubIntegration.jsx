@@ -156,7 +156,7 @@ function GitHubIntegration({ testResults, apiUrl, onClose }) {
         setGithubUsername('');
         setMessage({ type: 'success', text: 'GitHub disconnected successfully' });
       }
-    } catch (error) {
+    } catch {
       setMessage({ type: 'error', text: 'Failed to disconnect GitHub' });
     } finally {
       setLoading(false);

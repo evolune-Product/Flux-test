@@ -90,7 +90,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
           localStorage.setItem('user', JSON.stringify(userData));
           onLoginSuccess(userData);
         }
-      } catch (profileError) {
+      } catch {
         const userData = {
           user_id: data.user_id,
           username: data.username,

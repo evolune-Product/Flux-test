@@ -8,13 +8,13 @@ import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 import { apiFetch } from './lib/api.js';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
 import AreaTabs from './components/AreaTabs.jsx';
 import { SCAN_AREA_TABS } from './lib/areas.js';
 import { useLocation } from 'react-router-dom';
 
-const SmokeTestingApp = ({ user, onLogout }) => {
+const SmokeTestingApp = ({ user }) => {
 
   // ─── State (unchanged) ────────────────────────────────────────────────────
   const [endpoints, setEndpoints] = useState([
@@ -246,12 +246,11 @@ const SmokeTestingApp = ({ user, onLogout }) => {
 
   // ─── Render ────────────────────────────────────────────────────────────────
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="Scan"
-      headerControls={<AreaTabs tabs={SCAN_AREA_TABS} />}
+      actions={<AreaTabs tabs={SCAN_AREA_TABS} />}
       subtitle={validCount > 0 ? `${validCount} endpoint${validCount > 1 ? 's' : ''} configured` : 'no endpoints configured'}
-      user={user}
-      onLogout={onLogout}
     >
       {/* ── Page Content ── */}
       <div className="max-w-7xl mx-auto px-4 pt-5 pb-6">
@@ -709,7 +708,7 @@ const SmokeTestingApp = ({ user, onLogout }) => {
       <style>{`
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
       `}</style>
-    </ModuleLayout>
+    </Page>
   );
 };
 

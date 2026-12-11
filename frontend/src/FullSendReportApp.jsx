@@ -369,8 +369,8 @@ export default function FullSendReportApp({ token }) {
   const {
     target_url, scanned_at, elapsed_seconds, app_health_score,
     executive_summary, ai_issues = [], positive_findings = [], priority_actions = [],
-    pages_discovered, routes_tested, api_calls_found,
-    smoke = {}, functional = {}, visual = {}, security = {}, performance = {},
+    pages_discovered, api_calls_found,
+    smoke = {}, functional = {}, security = {}, performance = {},
     page_screenshots = [],
   } = report;
 

@@ -22,13 +22,13 @@ import {
 import GitHubIntegration from './GitHubIntegration.jsx';
 import { saveTestRun } from './testHistoryUtils.js';
 import { apiFetch } from './lib/api.js';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 import AreaTabs from './components/AreaTabs.jsx';
 import { CHANGES_AREA_TABS } from './lib/areas.js';
 import { redactHeadersText } from './lib/apiProfiles.js';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
 
-const ContractTestingApp = ({ user, onLogout }) => {
+const ContractTestingApp = ({ user }) => {
 
   // State
   const [contracts, setContracts] = useState([]);
@@ -89,6 +89,7 @@ const ContractTestingApp = ({ user, onLogout }) => {
     }
     // Fetch contracts from backend
     fetchContracts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount; fetchContracts is re-created every render
   }, []);
 
   // Save state to localStorage whenever important data changes
@@ -129,7 +130,7 @@ const ContractTestingApp = ({ user, onLogout }) => {
 
       try {
         responseBodySchema = JSON.parse(contractForm.response_body_schema);
-      } catch (e) {
+      } catch {
         addLog('Invalid JSON Schema format', 'error');
         setIsLoading(false);
         return;
@@ -304,7 +305,7 @@ const ContractTestingApp = ({ user, onLogout }) => {
       let responseBodySchema;
       try {
         responseBodySchema = JSON.parse(contractForm.response_body_schema);
-      } catch (e) {
+      } catch {
         addLog('Invalid JSON Schema format', 'error');
         setIsLoading(false);
         return;
@@ -360,7 +361,7 @@ const ContractTestingApp = ({ user, onLogout }) => {
       if (providerForm.custom_headers) {
         try {
           customHeaders = JSON.parse(providerForm.custom_headers);
-        } catch (e) {
+        } catch {
           addLog('Invalid headers JSON', 'error');
           setIsLoading(false);
           return;
@@ -475,12 +476,11 @@ const ContractTestingApp = ({ user, onLogout }) => {
   };
 
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="Changes"
       subtitle="Contracts · verify what consumers rely on"
-      headerControls={<AreaTabs tabs={CHANGES_AREA_TABS} />}
-      user={user}
-      onLogout={onLogout}
+      actions={<AreaTabs tabs={CHANGES_AREA_TABS} />}
       style={{
         color: 'var(--fq-text)',
         fontFamily: '"Inter","SF Pro Display",system-ui,sans-serif',
@@ -1333,7 +1333,7 @@ const ContractTestingApp = ({ user, onLogout }) => {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </ModuleLayout>
+    </Page>
   );
 };
 

@@ -16,7 +16,7 @@ import {
   Play,
 } from "lucide-react";
 import UrlScannerInput from "./components/UrlScannerInput";
-import ModuleLayout from "./components/ModuleLayout";
+import Page from "./shell/Page.jsx";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
@@ -313,10 +313,10 @@ function ScanVisual({ progress, phase }) {
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
-export default function FullSendApp({ user, onLogout }) {
+export default function FullSendApp({ user }) {
   const [url, setUrl] = useState("");
   const [scanning, setScanning] = useState(false);
-  const [scanId, setScanId] = useState(null);
+  const [, setScanId] = useState(null);
   const [reportToken, setReportToken] = useState(null);
   const [statusData, setStatusData] = useState(null);
   const [error, setError] = useState("");
@@ -424,11 +424,10 @@ export default function FullSendApp({ user, onLogout }) {
   };
 
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="FullSend"
       subtitle="Zero-config URL scan"
-      user={user}
-      onLogout={onLogout}
       className="text-fq-text"
     >
       {/* Subtle BETA corner tag — bottom-right, static, unobtrusive */}
@@ -995,6 +994,6 @@ export default function FullSendApp({ user, onLogout }) {
           from{opacity:0;transform:translateX(24px)} to{opacity:1;transform:translateX(0)}
         }
       `}</style>
-    </ModuleLayout>
+    </Page>
   );
 }

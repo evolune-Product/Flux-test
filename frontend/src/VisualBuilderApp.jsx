@@ -16,7 +16,7 @@ import { ArrowLeft, Play, Plus, Loader, Trash2, Save, FolderOpen, X, Check, Link
 import RequestNode from './components/nodes/RequestNode.jsx';
 import { apiFetch } from './lib/api.js';
 import { saveTestRun } from './testHistoryUtils.js';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
 import AreaTabs from './components/AreaTabs.jsx';
 import { FLOW_AREA_TABS } from './lib/areas.js';
@@ -30,7 +30,7 @@ function generateNodeId() {
 }
 
 // ── Inner component (needs useReactFlow) ──────────────────────────────────────
-function VisualBuilderInner({ user, onLogout }) {
+function VisualBuilderInner() {
   const { screenToFlowPosition } = useReactFlow();
 
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
@@ -479,13 +479,12 @@ function VisualBuilderInner({ user, onLogout }) {
     ['POST', 'PUT', 'PATCH'].includes(selectedNode.data.method);
 
   return (
-    <ModuleLayout
+    <Page
+      fill
       title="Flows"
       subtitle="Canvas · chain requests against one API"
-      user={user}
-      onLogout={onLogout}
-      headerControls={<AreaTabs tabs={FLOW_AREA_TABS} />}
-      className="flex flex-col h-screen text-fq-text overflow-hidden"
+      actions={<AreaTabs tabs={FLOW_AREA_TABS} />}
+      className="text-fq-text"
     >
       {/* ── TOOLBAR ── */}
       <div className="flex items-center gap-3 px-4 py-3 bg-fq-raised border-b border-fq-line shrink-0">
@@ -968,7 +967,7 @@ function VisualBuilderInner({ user, onLogout }) {
                   </div>
 
                   {/* Per-step results */}
-                  {(flowResults.results || []).map((r, i) => (
+                  {(flowResults.results || []).map((r) => (
                     <button
                       key={r.node_id}
                       onClick={() => highlightNode(r.node_id)}
@@ -1262,7 +1261,7 @@ function VisualBuilderInner({ user, onLogout }) {
         .react-flow__node { border-radius: 10px; }
         .react-flow__attribution { display: none !important; }
       `}</style>
-    </ModuleLayout>
+    </Page>
   );
 }
 

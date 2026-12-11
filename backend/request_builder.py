@@ -29,10 +29,13 @@ Provides:
   POST   /rb/import/postman              import a Postman Collection v2.x JSON
   POST   /rb/import/curl                 parse a cURL command into a request definition
   GET    /rb/collections/{cid}/export    export as Postman Collection v2.1 JSON
+  POST   /rb/suggest-checks              draft checks for a request from the response it just got
 """
 
 import base64
 import json
+import logging
+import math
 import os
 import re
 import shlex
@@ -49,7 +52,10 @@ from sqlalchemy import Boolean, Column, Float, Integer, String, Text
 from sqlalchemy.orm import Session
 
 from backend import Base, engine, get_db, limiter, FLASQO_LOCAL, LOCAL_USERNAME  # noqa: E402
+import ai
 import target_auth
+
+logger = logging.getLogger(__name__)
 
 request_builder_router = APIRouter()
 
@@ -902,3 +908,200 @@ async def import_curl(body: CurlImportBody):
         method=method, url=url, params=params, headers=headers, auth=auth_cfg, body=body_cfg
     )
     return {"definition": definition.model_dump()}
+
+
+# ──────────────────────────────────────────────────────────
+# Suggested checks
+# ──────────────────────────────────────────────────────────
+#
+# Drafts checks for a request from the response it just returned. Every check
+# offered is one that passes against that response: the AI only chooses which
+# facts are worth pinning, it never supplies the values. Without an AI
+# provider (or when the call fails) a fixed set of rules does the choosing.
+#
+# What leaves this server: the method, the URL without its query string, the
+# status, the content type, and the response's field paths with short scalar
+# values. Never request headers, credentials, or the whole body.
+
+CHECK_KINDS = {"status_equals", "body_contains", "json_path_equals", "time_below_ms", "header_exists"}
+MAX_SUGGESTED_CHECKS = 8
+MAX_SUGGEST_BODY_BYTES = 200_000
+_MAX_LEAVES = 40
+_MAX_LEAF_CHARS = 60
+# Field names whose values change from one call to the next.
+_VOLATILE_NAME = re.compile(
+    r"(^|_)(id|uuid|guid|token|secret|password|key|hash|signature|nonce|etag|cursor|session|otp"
+    r"|time|date|at|ts|timestamp|created|updated|modified|expires|expiry|ttl|duration|elapsed|latency"
+    r"|count|total|balance|amount|price|version|build|ip|trace|request|random|seed)(_|$)", re.IGNORECASE)
+_VOLATILE_VALUE = re.compile(
+    r"^(\d{4}-\d{2}-\d{2}([T ].*)?"                       # dates
+    r"|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"   # uuid
+    r"|[A-Za-z0-9_\-]{24,}"                                 # opaque ids, tokens
+    r"|eyJ[\w\-]+\.[\w\-]+\.[\w\-]*"                     # JWT
+    r"|\d{10,})$", re.IGNORECASE)                           # epoch seconds / millis
+
+
+class SuggestChecksBody(BaseModel):
+    method: str = "GET"
+    url: str = ""
+    status: int
+    time_ms: float = 0
+    headers: List[KV] = []
+    body: Optional[str] = None
+    existing: List[Assertion] = []
+
+
+def _js_string(value: Any) -> str:
+    """The text the workbench compares against: JavaScript's String(value)."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def _snake(name: str) -> str:
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).replace("-", "_")
+
+
+def _stable_leaves(parsed: Any) -> List[Dict[str, str]]:
+    """Scalar fields of a JSON body that look like fixed facts, as {path, value}."""
+    leaves: List[Dict[str, str]] = []
+
+    def walk(node: Any, path: str, depth: int) -> None:
+        if len(leaves) >= _MAX_LEAVES or depth > 4:
+            return
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z_][\w\-]*", key):
+                    continue
+                walk(child, f"{path}.{key}", depth + 1)
+        elif isinstance(node, list):
+            if node:                      # the first item stands for the list
+                walk(node[0], f"{path}[0]", depth + 1)
+        else:
+            name = path.rsplit(".", 1)[-1].split("[")[0]
+            if isinstance(node, float) and not node.is_integer():
+                return
+            text = _js_string(node)
+            if (not text or text != text.strip() or len(text) > _MAX_LEAF_CHARS
+                    or _VOLATILE_NAME.search(_snake(name)) or _VOLATILE_VALUE.match(text)):
+                return
+            leaves.append({"path": path, "value": text})
+
+    walk(parsed, "$", 0)
+    return leaves
+
+
+def _time_budget(time_ms: float) -> str:
+    """A round limit comfortably above what the response took."""
+    for limit in (200, 500, 1000, 2000, 5000, 10000, 30000, 60000):
+        if time_ms * 2 <= limit:
+            return str(limit)
+    return str(int(math.ceil(time_ms * 2 / 1000.0) * 1000))
+
+
+def _rule_checks(status: int, time_ms: float, content_type: str, leaves: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    checks = [{"type": "status_equals", "target": "", "value": str(status)}]
+    if time_ms > 0:
+        checks.append({"type": "time_below_ms", "target": "", "value": _time_budget(time_ms)})
+    if content_type:
+        checks.append({"type": "header_exists", "target": "Content-Type", "value": ""})
+    # Booleans and short words (status: "ok") are the likeliest contract facts.
+    ranked = sorted(leaves, key=lambda leaf: (leaf["value"] not in ("true", "false"), leaf["path"].count("."), len(leaf["value"])))
+    for leaf in ranked[:3]:
+        checks.append({"type": "json_path_equals", "target": leaf["path"], "value": leaf["value"]})
+    return checks
+
+
+_SUGGEST_SYSTEM = (
+    "You choose regression checks for one API response. Reply with JSON only: "
+    '{"checks": [{"type": ..., "target": ..., "value": ...}]}. Allowed types: '
+    '"status_equals" (value = the status), "time_below_ms" (value = a round millisecond limit above the time taken), '
+    '"header_exists" (target = a header name from the list), "json_path_equals" (target = a path from the fields list). '
+    "Pick at most 8. Prefer fields that state the contract (success flags, status words, types, names, roles, enums) "
+    "and skip anything that changes between calls or users. Use only paths and header names given to you."
+)
+
+
+def _ai_checks(method: str, url: str, status: int, time_ms: float, header_names: List[str],
+               content_type: str, leaves: List[Dict[str, str]]) -> Optional[List[Dict[str, Any]]]:
+    if not ai.has_provider():
+        return None
+    parts = urlparse(url)
+    facts = {
+        "request": f"{method.upper()} {parts.scheme}://{parts.netloc}{parts.path}",
+        "status": status, "time_ms": round(time_ms), "content_type": content_type,
+        "headers": header_names[:40], "fields": leaves,
+    }
+    try:
+        answer = ai.chat_json([
+            {"role": "system", "content": _SUGGEST_SYSTEM},
+            {"role": "user", "content": json.dumps(facts)},
+        ], tier="bulk", max_tokens=700)
+    except Exception as exc:
+        logger.warning("Check suggestion by AI failed: %s", type(exc).__name__)
+        return None
+    checks = answer.get("checks") if isinstance(answer, dict) else None
+    return checks if isinstance(checks, list) else None
+
+
+@request_builder_router.post("/suggest-checks")
+@limiter.limit("20/minute")
+async def suggest_checks(request: Request, body: SuggestChecksBody):
+    if body.body is not None and len(body.body.encode("utf-8", "ignore")) > MAX_SUGGEST_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="The response is too large to draft checks from.")
+
+    headers = {h.key.lower(): h for h in body.headers if h.key}
+    content_type = headers["content-type"].value.split(";")[0].strip() if "content-type" in headers else ""
+    leaves: List[Dict[str, str]] = []
+    if body.body:
+        try:
+            leaves = _stable_leaves(json.loads(body.body))
+        except ValueError:
+            leaves = []
+    by_path = {leaf["path"]: leaf["value"] for leaf in leaves}
+
+    proposed = _ai_checks(body.method, body.url, body.status, body.time_ms,
+                          [h.key for h in headers.values()], content_type, leaves)
+    source = "ai" if proposed else "rules"
+    if not proposed:
+        proposed = _rule_checks(body.status, body.time_ms, content_type, leaves)
+
+    # Whatever chose them, only checks that hold for this response are returned,
+    # and the values are the response's own, not the chooser's.
+    taken = {(t.type, t.target.lower()) for t in body.existing}
+    checks: List[Dict[str, Any]] = []
+    for item in proposed:
+        if not isinstance(item, dict) or item.get("type") not in CHECK_KINDS:
+            continue
+        kind, target = item["type"], str(item.get("target") or "")
+        if kind == "status_equals":
+            target, value = "", str(body.status)
+        elif kind == "time_below_ms":
+            try:
+                limit = float(item.get("value"))
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(limit) or limit <= body.time_ms or limit > 600_000:
+                continue
+            target, value = "", str(int(limit))
+        elif kind == "header_exists":
+            if target.lower() not in headers:
+                continue
+            target, value = headers[target.lower()].key, ""
+        elif kind == "json_path_equals":
+            if target not in by_path:
+                continue
+            value = by_path[target]
+        else:                               # body_contains: free text is not offered
+            continue
+        if (kind, target.lower()) in taken:
+            continue
+        taken.add((kind, target.lower()))
+        checks.append({"type": kind, "target": target, "value": value, "enabled": True})
+        if len(checks) >= MAX_SUGGESTED_CHECKS:
+            break
+    return {"checks": checks, "source": source}

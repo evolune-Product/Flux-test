@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Github, KeyRound, Link2, Loader2, Mail, Server, Trash2, User } from 'lucide-react';
+import { Github, KeyRound, Link2, Loader2, Mail, Palette, Server, Trash2, User } from 'lucide-react';
 import Page from './shell/Page';
-import { Button, Field, IconButton, Input, Notice, Panel, cx } from './ui';
+import { Button, Field, IconButton, Input, Notice, Panel, ThemeToggle, cx, useTheme } from './ui';
 import { apiFetch } from './lib/api.js';
 import { deleteApiProfile, listApiProfiles } from './lib/apiProfiles.js';
 import { resendVerification } from './lib/emailVerification.js';
@@ -17,6 +17,7 @@ const TABS = [
   { id: 'security', label: 'Password', Icon: KeyRound },
   { id: 'connections', label: 'Connections', Icon: Link2 },
   { id: 'apis', label: 'Saved APIs', Icon: Server },
+  { id: 'appearance', label: 'Appearance', Icon: Palette },
 ];
 
 async function readJson(res) {
@@ -301,6 +302,18 @@ function ApisTab() {
   );
 }
 
+function AppearanceTab() {
+  const [theme] = useTheme();
+  return (
+    <Panel title="Theme" description="How Flasqo looks in this browser. The choice is remembered here, not on your account." data-testid="settings-appearance">
+      <div className="flex flex-wrap items-center gap-3">
+        <ThemeToggle />
+        <span className="text-xs text-fq-muted">Using the {theme} theme.</span>
+      </div>
+    </Panel>
+  );
+}
+
 export default function SettingsApp({ onUserChange }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -337,12 +350,13 @@ export default function SettingsApp({ onUserChange }) {
             {github === 'false' && tab === 'connections' && (
               <p className="mb-4 text-[13px] text-fq-fail" role="alert">GitHub was not connected. Try again.</p>
             )}
-            {!me && !error && <p className="text-[13px] text-fq-muted">Loading…</p>}
+            {!me && !error && tab !== 'appearance' && <p className="text-[13px] text-fq-muted">Loading…</p>}
             {me && tab === 'profile' && <ProfileTab me={me} onSaved={saved} />}
             {me && tab === 'email' && <ChangeEmailCard me={me} />}
             {me && tab === 'security' && <SecurityTab me={me} />}
             {me && tab === 'connections' && <ConnectionsTab justConnected={github === 'true'} />}
             {me && tab === 'apis' && <ApisTab />}
+            {tab === 'appearance' && <AppearanceTab />}
             {me && tab === 'apis' && (
               <button type="button" onClick={() => navigate('/functional')} className="mt-3 text-xs font-medium text-fq-link hover:underline">
                 Go to API Testing to save one

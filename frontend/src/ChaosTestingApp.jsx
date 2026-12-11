@@ -23,10 +23,10 @@ import {
 import GitHubIntegration from './GitHubIntegration';
 import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 import { redactHeadersText } from './lib/apiProfiles.js';
 
-const ChaosTestingApp = ({ onLogout }) => {
+const ChaosTestingApp = () => {
 
   // Chaos configurations - different failure scenarios
   const chaosConfigs = {
@@ -175,12 +175,13 @@ const ChaosTestingApp = ({ onLogout }) => {
           chaos: { type: 'error', status: 500, message: 'Internal Server Error' }
         };
 
-      case 'latency':
+      case 'latency': {
         const delay = Math.floor(Math.random() * customTimeout) + 500;
         return {
           shouldFail: false,
           chaos: { type: 'latency', delay, message: `Added ${delay}ms latency` }
         };
+      }
 
       case 'network-failure':
         return {
@@ -188,10 +189,11 @@ const ChaosTestingApp = ({ onLogout }) => {
           chaos: { type: 'network', message: 'Network connection failed' }
         };
 
-      case 'random-errors':
+      case 'random-errors': {
         const errorTypes = ['timeout', 'error-503', 'error-500', 'network-failure'];
         const randomType = errorTypes[Math.floor(Math.random() * errorTypes.length)];
         return applyChaos(randomType, 100); // Always apply when selected for random
+      }
 
       default:
         return { shouldFail: false, chaos: null };
@@ -227,12 +229,6 @@ const ChaosTestingApp = ({ onLogout }) => {
       const responseTime = endTime - startTime;
 
       const text = await response.text();
-      let data;
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = text;
-      }
 
       const result = {
         success: response.ok,
@@ -447,7 +443,6 @@ const ChaosTestingApp = ({ onLogout }) => {
   const calculateResilience = (success, failure, chaosCount) => {
     if (chaosCount === 0) return 100;
 
-    const chaosSuccessRate = (success / (success + failure)) * 100;
     const expectedFailureRate = (chaosCount / (success + failure)) * 100;
     const actualFailureRate = (failure / (success + failure)) * 100;
 
@@ -527,11 +522,10 @@ const ChaosTestingApp = ({ onLogout }) => {
   const ORANGE_DIM = 'var(--fq-warn-bg)';
 
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="Chaos Testing"
       subtitle="Simulated failures · timeouts, errors and slow responses"
-      user={user}
-      onLogout={onLogout}
       style={{
         color: 'var(--fq-text)',
         fontFamily: '"Inter", "SF Pro Display", system-ui, sans-serif',
@@ -1175,7 +1169,7 @@ const ChaosTestingApp = ({ onLogout }) => {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </ModuleLayout>
+    </Page>
   );
 };
 

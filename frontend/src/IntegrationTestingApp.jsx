@@ -25,7 +25,7 @@ import {
 import GitHubIntegration from './GitHubIntegration.jsx';
 import { apiFetch } from './lib/api.js';
 import { saveTestRun } from './testHistoryUtils.js';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
 import AreaTabs from './components/AreaTabs.jsx';
 import { FLOW_AREA_TABS } from './lib/areas.js';
@@ -70,7 +70,7 @@ function ServiceBadge({ label, color }) {
   );
 }
 
-export default function IntegrationTestingApp({ user, onLogout }) {
+export default function IntegrationTestingApp({ user }) {
 
   // ── State
   const [services, setServices] = useState([]);
@@ -382,16 +382,6 @@ export default function IntegrationTestingApp({ user, onLogout }) {
     boxSizing: 'border-box',
   };
 
-  const smallLabel = {
-    fontSize: 12,
-    fontWeight: 600,
-    letterSpacing: '0.07em',
-    textTransform: 'uppercase',
-    color: 'var(--fq-muted)',
-    display: 'block',
-    marginBottom: 4,
-  };
-
   const btnRose = {
     background: 'var(--fq-action)',
     border: 'none', borderRadius: 6,
@@ -405,12 +395,11 @@ export default function IntegrationTestingApp({ user, onLogout }) {
   const methodColor = { GET: 'var(--fq-pass)', POST: 'var(--fq-link)', PUT: 'var(--fq-warn)', PATCH: 'var(--fq-shield)', DELETE: 'var(--fq-fail)' };
 
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="Flows"
       subtitle="Multi-service · scenarios that cross several APIs"
-      user={user}
-      onLogout={onLogout}
-      headerControls={<AreaTabs tabs={FLOW_AREA_TABS} />}
+      actions={<AreaTabs tabs={FLOW_AREA_TABS} />}
       style={{
         fontFamily: 'var(--font-fq)',
         color: 'var(--fq-text)',
@@ -1283,6 +1272,6 @@ export default function IntegrationTestingApp({ user, onLogout }) {
           onClose={() => setShowGitHub(false)}
         />
       )}
-    </ModuleLayout>
+    </Page>
   );
 }

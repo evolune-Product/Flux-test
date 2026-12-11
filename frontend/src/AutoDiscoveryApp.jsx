@@ -32,12 +32,12 @@ import { saveTestRun } from './testHistoryUtils.js';
 import RecentRuns from './RecentRuns.jsx';
 
 import { API_BASE_URL } from './lib/api.js';
-import ModuleLayout from './components/ModuleLayout';
+import Page from './shell/Page.jsx';
 import ApiProfileBar from './components/ApiProfileBar.jsx';
 import AreaTabs from './components/AreaTabs.jsx';
 import { SCAN_AREA_TABS } from './lib/areas.js';
 
-function AutoDiscoveryApp({ user, onLogout }) {
+function AutoDiscoveryApp() {
   const navigate = useNavigate();
 
   // State
@@ -125,6 +125,7 @@ function AutoDiscoveryApp({ user, onLogout }) {
       savedAt: new Date().toISOString()
     };
     localStorage.setItem('autoDiscoveryState', JSON.stringify(stateToSave));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deps kept as they were so the save timing is unchanged; a savedApi change alone does not trigger a save
   }, [targetUrl, discoveredEndpoints, securityScore, generatedTests, metadata, testResults, discoveryState, authType, authToken, apiKey, apiKeyHeader]);
 
   // Cleanup on unmount
@@ -249,7 +250,7 @@ function AutoDiscoveryApp({ user, onLogout }) {
               default:
                 break;
             }
-          } catch (e) {
+          } catch {
             // Ignore SSE parse errors
           }
         }
@@ -503,12 +504,11 @@ function AutoDiscoveryApp({ user, onLogout }) {
   };
 
   return (
-    <ModuleLayout
+    <Page
+      bare
       title="Scan"
       subtitle="Discover · find the endpoints of an API"
-      headerControls={<AreaTabs tabs={SCAN_AREA_TABS} />}
-      user={user}
-      onLogout={onLogout}
+      actions={<AreaTabs tabs={SCAN_AREA_TABS} />}
     >
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 py-5">
@@ -1193,7 +1193,7 @@ function AutoDiscoveryApp({ user, onLogout }) {
           <p className="mt-2">Professional API Testing Platform - Auto-Discovery Module</p>
         </div>
       </div>
-    </ModuleLayout>
+    </Page>
   );
 }
 
