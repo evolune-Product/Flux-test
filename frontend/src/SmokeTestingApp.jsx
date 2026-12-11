@@ -165,7 +165,7 @@ const SmokeTestingApp = ({ user }) => {
         criticalFailures, passRate, totalTime, avgResponseTime, maxResponseTime, tests: testResults, overallStatus,
         timestamp: new Date().toISOString() };
       setResults(finalResults);
-      saveTestRun({ module: 'smoke', apiUrl: endpoints[0]?.url || 'multiple endpoints',
+      saveTestRun({ module: 'smoke', apiUrl: endpoints.find((ep) => ep.url)?.url || 'multiple endpoints',
         totalTests: finalResults.totalTests, passed: finalResults.passed, failed: finalResults.failed,
         durationMs: Math.round(parseFloat(totalTime) * 1000), overallStatus: overallStatus === 'PASS' ? 'PASS' : 'FAIL' });
       if (overallStatus === 'PASS') addLog(`All smoke tests passed! (${totalTime}s)`, 'success');

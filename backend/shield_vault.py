@@ -28,6 +28,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from cryptography.fernet import Fernet, InvalidToken
+from fastapi.encoders import jsonable_encoder
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Column, DateTime, String, text
@@ -203,7 +204,7 @@ async def rerun_scan(entry_id: str, username: str = Depends(verify_token),
 
     s = e.settings or {}
     try:
-        return await run_bola_scan(
+        result = await run_bola_scan(
             origin, identities,
             max_resources=int(s.get("max_resources", 25)),
             max_ids=int(s.get("max_ids", 10)),
@@ -211,3 +212,15 @@ async def rerun_scan(entry_id: str, username: str = Depends(verify_token),
         )
     except Exception:
         raise HTTPException(status_code=502, detail="The scan could not be completed.")
+
+    # Record it like a scan started from the BOLA page, so it shows in the full
+    # report and in Test History. Bookkeeping never fails the scan.
+    data = jsonable_encoder(result)
+    try:
+        from shield_report import record_scan_run
+        run_id = record_scan_run(username, "bola", e.target, None, data)
+        if run_id:
+            data["run_id"] = run_id
+    except Exception as exc:
+        print(f"[shield-vault] could not record scan run: {type(exc).__name__}")
+    return data

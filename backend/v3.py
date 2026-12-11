@@ -169,6 +169,9 @@ class APITester:
             elif method == "DELETE":
                 response = requests.delete(url, headers=request_headers, params=params, 
                                           auth=auth, timeout=self.timeout)
+            elif method in ("HEAD", "OPTIONS", "TRACE"):
+                response = requests.request(method, url, headers=request_headers, params=params,
+                                            auth=auth, timeout=self.timeout)
             else:
                 self.log_result(test_name, 'FAIL', f"Unsupported method: {method}")
                 return None
@@ -415,7 +418,8 @@ class OpenAITestGenerator:
 
         return tc
     
-    def _generate_fallback_tests(self, api_url: str, sample_data: Dict, num: int, has_auth: bool = False) -> List[Dict]:
+    def _generate_fallback_tests(self, api_url: str, sample_data: Dict, num: int, has_auth: bool = False,
+                                 test_types: List[str] = None) -> List[Dict]:
         """Generate comprehensive fallback test cases with PROPORTIONAL distribution"""
         
         # Calculate proportional distribution
@@ -441,6 +445,16 @@ class OpenAITestGenerator:
             counts['happy_path'] += (num - total)
         elif total > num:
             counts['happy_path'] -= (total - num)
+
+        # Only the categories that were asked for, sharing `num` between them.
+        # The names arrive in several spellings ("edge_cases", "fuzz_tests", ...).
+        wanted = sorted({cat for t in (test_types or []) for cat in counts
+                         if cat.split('_')[0] in str(t).lower()})
+        if wanted:
+            share, extra = divmod(num, len(wanted))
+            counts = {cat: 0 for cat in counts}
+            for position, cat in enumerate(wanted):
+                counts[cat] = share + (1 if position < extra else 0)
         
         all_tests = []
         

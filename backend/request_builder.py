@@ -301,7 +301,10 @@ def _build_httpx_kwargs(d: RequestDefinition) -> Dict[str, Any]:
     elif b.mode == "urlencoded":
         kwargs["data"] = {kv.key: kv.value for kv in b.urlencoded if kv.enabled and kv.key}
     elif b.mode == "formdata":
-        kwargs["data"] = {kv.key: kv.value for kv in b.formdata if kv.enabled and kv.key}
+        # (None, value) parts make httpx send multipart/form-data with plain text fields.
+        fields = [(kv.key, (None, kv.value or "")) for kv in b.formdata if kv.enabled and kv.key]
+        if fields:
+            kwargs["files"] = fields
     elif b.mode == "graphql":
         headers.setdefault("Content-Type", "application/json")
         variables = {}
@@ -810,8 +813,9 @@ async def import_curl(body: CurlImportBody):
     text = body.curl.strip()
     # Join line continuations
     text = re.sub(r"\\\s*\n", " ", text)
-    if text.lower().startswith("curl"):
-        text = text[4:].strip()
+    if not re.match(r"curl(\.exe)?\s", text, re.I):
+        raise HTTPException(status_code=400, detail="Paste a command that starts with curl.")
+    text = text.split(None, 1)[1].strip()
 
     try:
         tokens = shlex.split(text)

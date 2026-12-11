@@ -551,7 +551,7 @@ function RunRow({ run }) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs text-fq-link hover:underline"
             >
-              <ExternalLink size={11} /> View full report
+              <ExternalLink size={11} /> View in Test History
             </a>
           )}
         </div>

@@ -83,7 +83,10 @@ def _out(p: ApiProfileDB) -> Dict[str, Any]:
 
 
 def _apply_auth(p: ApiProfileDB, auth_config: Dict[str, Any]) -> None:
-    c = target_auth.normalize_auth(target_auth.open_auth(auth_config))
+    opened = target_auth.open_auth(auth_config)
+    if target_auth.auth_type(opened) not in target_auth.AUTH_TYPES + ("profile",):
+        raise HTTPException(status_code=400, detail="Unknown authentication type.")
+    c = target_auth.normalize_auth(opened)
     if c["type"] == "profile":
         raise HTTPException(status_code=400, detail="A saved API cannot point at another saved API.")
     if c["type"] not in target_auth.AUTH_TYPES:

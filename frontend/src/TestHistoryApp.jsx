@@ -82,7 +82,8 @@ export default function TestHistoryApp() {
   const [runs, setRuns]         = useState([]);
   const [total, setTotal]       = useState(0);
   const [page, setPage]         = useState(1);
-  const [module, setModule]     = useState('');
+  // /history?module=ci (the link a CI run returns) opens on that module.
+  const [module, setModule]     = useState(() => new URLSearchParams(window.location.search).get('module') || '');
   const [loading, setLoading]   = useState(true);
   const [runsLoading, setRunsLoading] = useState(false);
   const [dashSharing, setDashSharing] = useState(false);

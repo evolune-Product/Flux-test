@@ -50,6 +50,8 @@ from backend import Base, engine, get_db, security, verify_token, JSONB, TestRun
 
 _KEY_PREFIX  = "flq_live_"
 _BACKEND_URL = os.getenv("BACKEND_URL", "https://flasqo.com")
+# Where a finished run can be read: Test History, filtered to CI runs (sign-in required).
+_HISTORY_URL = os.getenv("FRONTEND_URL", _BACKEND_URL).rstrip("/") + "/history?module=ci"
 
 
 # ── SQLAlchemy Models ──────────────────────────────────────────────────────────
@@ -506,10 +508,7 @@ def _build_run_response(run: CIRunDB) -> RunStatusResponse:
         duration_ms  = run.duration_ms,
         triggered_at = run.created_at.isoformat(),
         completed_at = run.completed_at.isoformat() if run.completed_at else None,
-        report_url   = (
-            f"{_BACKEND_URL}/report/{run.run_id}"
-            if run.status in ("passed", "failed") else None
-        ),
+        report_url   = _HISTORY_URL if run.status in ("passed", "failed") else None,
         failures     = failures,
         error        = run.error,
     )
@@ -707,7 +706,7 @@ async def trigger_sync(
         duration_ms  = data["duration_ms"],
         triggered_at = started.isoformat(),
         completed_at = finished.isoformat(),
-        report_url   = f"{_BACKEND_URL}/report/{run_id}",
+        report_url   = _HISTORY_URL,
         failures     = failures,
     )
 

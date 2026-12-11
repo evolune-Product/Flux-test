@@ -829,7 +829,7 @@ async def synthesize_report(
             # Log the actual error securely (not shown to users)
             print(f"[FullSend AI Error] {type(e).__name__}: {str(e)[:100]}")
     else:
-        ai_insights = "AI synthesis disabled (no OpenAI key configured)."
+        ai_insights = "AI summary is off (no AI provider configured)."
         positive_findings = []
         priority_actions = []
 

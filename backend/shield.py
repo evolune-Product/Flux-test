@@ -543,9 +543,17 @@ async def run_scan(
             detail="You must confirm you are authorized to scan this target.",
         )
     try:
-        target = validate_target(payload.target)
+        target, host = validate_target_host(payload.target)
     except TargetRejected as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+    # Mandatory, live ownership verification — a client cannot assert this.
+    verified, _method = await verify_ownership(username, target, host)
+    if not verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Target ownership is not verified. Complete the ownership step (file or DNS) first.",
+        )
 
     scanner = MisconfigScanner(target)
     try:

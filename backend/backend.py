@@ -13,6 +13,7 @@ import json
 import io
 from io import BytesIO
 import os
+import re
 import secrets
 import uuid
 import time
@@ -1596,6 +1597,11 @@ class UpdateFlowRequest(BaseModel):
           dependencies=[Depends(rate_limited(AUTH_LIMIT, "signup"))])
 async def signup(request: SignupRequest, db: Session = Depends(get_db)):
     """User signup endpoint"""
+    request.username = (request.username or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._@-]{3,50}", request.username):
+        raise HTTPException(status_code=400, detail="Username must be 3 to 50 characters: letters, numbers, dot, dash or underscore.")
+    if len(request.password or "") < 8:
+        raise HTTPException(status_code=400, detail="The password must be at least 8 characters.")
     try:
         existing_user = db.query(UserDB).filter(UserDB.username == request.username).first()
         if existing_user:
@@ -1639,12 +1645,16 @@ async def signup(request: SignupRequest, db: Session = Depends(get_db)):
             email_verified=False,
         )
     
+    except HTTPException:
+        db.rollback()
+        raise
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=400, detail="Username or email already exists")
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"❌ Signup failed: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="The account could not be created. Please try again.")
 
 @app.post("/auth/login", response_model=UserResponse)
 @limiter.limit(AUTH_LIMIT)
@@ -2257,7 +2267,8 @@ async def generate_tests(request: Request, payload: GenerateTestsRequest, userna
                 api_url=payload.api_url,
                 sample_data=payload.sample_data,
                 num=payload.num_tests,
-                has_auth=payload.has_auth
+                has_auth=payload.has_auth,
+                test_types=payload.test_types,
             )
 
             return {
@@ -2295,7 +2306,8 @@ async def generate_tests(request: Request, payload: GenerateTestsRequest, userna
                 api_url=payload.api_url,
                 sample_data=payload.sample_data,
                 num=payload.num_tests,
-                has_auth=payload.has_auth
+                has_auth=payload.has_auth,
+                test_types=payload.test_types,
             )
 
             return {
@@ -2964,17 +2976,20 @@ async def save_test_execution(
 
         execution_id = secrets.token_urlsafe(16)
 
+        required = {}
+        for key in ('test_name', 'test_type', 'endpoint', 'method', 'status'):
+            value = execution_data.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise HTTPException(status_code=400, detail=f"'{key}' is required.")
+            required[key] = value.strip()
+
         execution = TestExecutionHistoryDB(
             execution_id=execution_id,
             user_id=user.user_id,
             suite_id=execution_data.get('suite_id'),
-            test_name=execution_data.get('test_name'),
-            test_type=execution_data.get('test_type'),
-            endpoint=execution_data.get('endpoint'),
-            method=execution_data.get('method'),
-            status=execution_data.get('status'),
-            status_code=execution_data.get('status_code'),
-            response_time_ms=execution_data.get('response_time_ms'),
+            **required,
+            status_code=_whole_number(execution_data, 'status_code', None),
+            response_time_ms=_whole_number(execution_data, 'response_time_ms', None),
             error_message=execution_data.get('error_message'),
             expected_status=execution_data.get('expected_status'),
             request_data=execution_data.get('request_data'),
@@ -2994,8 +3009,9 @@ async def save_test_execution(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"❌ Failed to save test execution: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        db.rollback()
+        print(f"❌ Failed to save test execution: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="The test execution could not be saved.")
 
 
 @app.get("/test-execution/history")
@@ -3217,6 +3233,11 @@ async def invite_member(
     invite_user = db.query(UserDB).filter(UserDB.email == request.email).first()
     if not invite_user:
         raise HTTPException(status_code=404, detail="User with this email not found")
+
+    # A team has one owner (its creator); an invite can only add a member or an admin.
+    role = (request.role or "member").strip().lower()
+    if role not in ("member", "admin"):
+        raise HTTPException(status_code=400, detail="Role must be 'member' or 'admin'.")
     
     # Check if already member
     existing = db.query(TeamMemberDB).filter(
@@ -3231,7 +3252,7 @@ async def invite_member(
     new_member = TeamMemberDB(
         team_id=team_id,
         user_id=invite_user.user_id,
-        role=request.role,
+        role=role,
         joined_at=datetime.utcnow()
     )
     
@@ -4254,8 +4275,8 @@ async def ai_generate_contract(
     try:
         if not ai.has_provider():
             raise HTTPException(
-                status_code=500,
-                detail="No AI provider configured. Set ANTHROPIC_API_KEY (or OPENAI_API_KEY)."
+                status_code=503,
+                detail="AI generation unavailable - no AI provider configured"
             )
 
         # Initialize AI client (contract generation → bulk/Sonnet)
@@ -4342,6 +4363,8 @@ Generate professional, production-ready contract specifications that follow indu
             "message": "Contract generated successfully by AI"
         }
 
+    except HTTPException:
+        raise
     except json.JSONDecodeError as e:
         raise HTTPException(
             status_code=500,
@@ -4465,7 +4488,8 @@ async def get_contract_details(
         raise HTTPException(status_code=404, detail="User not found")
 
     contract = db.query(ContractDB).filter(
-        ContractDB.contract_id == contract_id
+        ContractDB.contract_id == contract_id,
+        ContractDB.is_active == True
     ).first()
 
     if not contract:
@@ -4578,7 +4602,8 @@ async def verify_provider(
 
     # Get contract
     contract = db.query(ContractDB).filter(
-        ContractDB.contract_id == request.contract_id
+        ContractDB.contract_id == request.contract_id,
+        ContractDB.is_active == True
     ).first()
 
     if not contract:
@@ -5540,6 +5565,8 @@ async def download_graphql_report(
         body = await request.json()
         endpoint = body.get('endpoint')
         results = body.get('results', {})
+        if not isinstance(results, dict):
+            raise HTTPException(status_code=400, detail="'results' must be an object with 'summary' and 'tests'.")
 
         if format == 'json':
             report_data = {
@@ -6046,6 +6073,19 @@ def find_json_differences(baseline, current, path=""):
 # TEST HISTORY / RUN SESSION ENDPOINTS
 # ============================================
 
+def _whole_number(data: dict, key: str, default):
+    """A whole-number field of a loosely typed request body; 400 when it is not a number."""
+    value = data.get(key)
+    if value is None or value == "":
+        return default
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise HTTPException(status_code=400, detail=f"'{key}' must be a number.")
+    try:
+        return int(round(float(value)))
+    except (TypeError, ValueError, OverflowError):
+        raise HTTPException(status_code=400, detail=f"'{key}' must be a number.")
+
+
 @app.post("/history/runs/save")
 async def save_history_run(
     data: dict,
@@ -6065,13 +6105,13 @@ async def save_history_run(
         session = TestRunSessionDB(
             session_id=session_id,
             user_id=user.user_id,
-            module=data.get('module', 'unknown'),
-            api_url=data.get('api_url', ''),
-            total_tests=data.get('total_tests', 0),
-            passed=data.get('passed', 0),
-            failed=data.get('failed', 0),
-            duration_ms=data.get('duration_ms'),
-            overall_status=data.get('overall_status', 'PASS'),
+            module=str(data.get('module') or 'unknown')[:60],
+            api_url=str(data.get('api_url') or ''),
+            total_tests=_whole_number(data, 'total_tests', 0),
+            passed=_whole_number(data, 'passed', 0),
+            failed=_whole_number(data, 'failed', 0),
+            duration_ms=_whole_number(data, 'duration_ms', None),
+            overall_status=str(data.get('overall_status') or 'PASS')[:20],
             result_json=data.get('result_json'),
             executed_at=datetime.utcnow()
         )
@@ -6081,7 +6121,9 @@ async def save_history_run(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        db.rollback()
+        print(f"❌ Failed to save history run: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="The run could not be saved.")
 
 
 @app.get("/history/runs")
@@ -7571,7 +7613,7 @@ async def save_prod_gate_session(data: dict, username: str = Depends(verify_toke
     s = ProdGateSessionDB(
         session_id=secrets.token_urlsafe(12), user_id=user.user_id,
         profile_name=data.get("profileName", ""), base_url=data.get("baseUrl", ""),
-        score=int(data.get("score", 0)), gate_decision=data.get("gateDecision", "UNKNOWN"),
+        score=_whole_number(data, "score", 0), gate_decision=data.get("gateDecision", "UNKNOWN"),
         suites_run=data.get("suitesRun", []), result_json=data.get("resultJson", {}),
         executed_at=datetime.utcnow(),
     )
