@@ -147,7 +147,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-modalBackdrop">
+    <div className="fixed inset-0 bg-fq-scrim flex items-center justify-center z-50 p-4 animate-modalBackdrop">
       {forgotOpen && (
         <ForgotPasswordDialog initialValue={formData.username} onClose={() => setForgotOpen(false)} />
       )}
@@ -162,25 +162,26 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
           busy={loading}
         />
       )}
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto animate-modalSlide">
+      <div className="bg-fq-panel border border-fq-line rounded-md font-fq w-full max-w-md max-h-[90vh] overflow-y-auto animate-modalSlide">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-cyan-600 p-6 relative">
+        <div className="px-6 pt-6 pb-2 relative">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/20 transition-all text-white"
+            aria-label="Close"
+            className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded hover:bg-fq-raised transition-colors text-fq-muted hover:text-fq-text"
           >
-            <X size={24} />
+            <X size={18} />
           </button>
 
-          <div className="flex justify-center mb-4">
-            <img src="/flasqo-logo.png" alt="Flasqo" style={{ height: '72px', width: 'auto', objectFit: 'contain', mixBlendMode: 'screen' }} />
+          <div className="flex justify-center mb-2">
+            <img src="/flasqo-logo.png" alt="Flasqo" className="fq-logo" style={{ height: '56px', width: 'auto', objectFit: 'contain' }} />
           </div>
 
           <div className="smooth-transition">
-            <h2 className="text-3xl font-bold text-white text-center smooth-transition">
+            <h2 className="text-xl font-semibold text-fq-text text-center smooth-transition">
               {isLogin ? 'Welcome Back!' : 'Get Started Free'}
             </h2>
-            <p className="text-blue-100 text-center mt-2 smooth-transition">
+            <p className="text-[13px] text-fq-muted text-center mt-1 smooth-transition">
               {isLogin
                 ? 'Sign in to continue testing your APIs'
                 : 'Create your account and start testing in minutes'}
@@ -189,18 +190,18 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
         </div>
 
         {/* Body */}
-        <div className="p-8">
+        <div className="px-6 pb-6 pt-4">
           {error && (
-            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3 message-enter">
-              <AlertCircle className="text-red-500 flex-shrink-0 mt-0.5" size={20} />
-              <p className="text-sm text-red-700">{error}</p>
+            <div className="mb-4 p-3 bg-fq-fail-bg border border-fq-fail-line rounded flex items-start gap-3 message-enter">
+              <AlertCircle className="text-fq-fail flex-shrink-0 mt-0.5" size={16} />
+              <p className="text-[13px] text-fq-fail">{error}</p>
             </div>
           )}
 
           {success && (
-            <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-start gap-3 message-enter">
-              <div className="text-green-500 flex-shrink-0 mt-0.5">✓</div>
-              <p className="text-sm text-green-700">{success}</p>
+            <div className="mb-4 p-3 bg-fq-pass-bg border border-fq-pass rounded flex items-start gap-3 message-enter">
+              <div className="text-fq-pass flex-shrink-0 mt-0.5">✓</div>
+              <p className="text-[13px] text-fq-pass">{success}</p>
             </div>
           )}
 
@@ -209,25 +210,23 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
             <button
               onClick={handleGoogleLogin}
               disabled={loading || oauthLoading}
-              className={`relative w-full flex items-center justify-center gap-3 px-4 py-3 border-2 rounded-xl font-medium transition-all duration-300 overflow-hidden ${
+              className={`relative w-full flex items-center justify-center gap-3 px-4 py-2.5 border rounded text-[13px] font-medium transition-colors overflow-hidden ${
                 oauthLoading === 'google'
-                  ? 'border-blue-400 bg-gradient-to-r from-blue-50 to-cyan-50 text-blue-600'
-                  : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700'
+                  ? 'border-fq-focus bg-fq-raised text-fq-text'
+                  : 'border-fq-line hover:border-fq-line-strong hover:bg-fq-raised text-fq-text'
               } disabled:cursor-not-allowed`}
             >
               {oauthLoading === 'google' ? (
                 <>
-                  {/* Animated background */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-100/50 via-cyan-100/50 to-blue-50/50" style={{ backgroundSize: '200% 100%', animation: 'shimmer 1s linear infinite' }} />
 
                   {/* Spinning loader */}
                   <div className="relative flex items-center gap-3">
-                    <div className="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+                    <div className="w-5 h-5 border-2 border-fq-focus border-t-transparent rounded-full animate-spin" />
                     <span className="relative">Connecting to Google...</span>
                   </div>
 
                   {/* Progress bar */}
-                  <div className="absolute bottom-0 left-0 h-0.5 bg-gradient-to-r from-blue-400 via-cyan-400 to-blue-500" style={{ animation: 'progressBar 0.8s ease-out forwards' }} />
+                  <div className="absolute bottom-0 left-0 h-0.5 bg-fq-action" style={{ animation: 'progressBar 0.8s ease-out forwards' }} />
                 </>
               ) : (
                 <>
@@ -244,29 +243,27 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
             <button
               onClick={handleGithubLogin}
               disabled={loading || oauthLoading}
-              className={`relative w-full flex items-center justify-center gap-3 px-4 py-3 border-2 rounded-xl font-medium transition-all duration-300 overflow-hidden ${
+              className={`relative w-full flex items-center justify-center gap-3 px-4 py-2.5 border rounded text-[13px] font-medium transition-colors overflow-hidden ${
                 oauthLoading === 'github'
-                  ? 'border-gray-600 bg-gradient-to-r from-gray-100 to-gray-200 text-gray-800'
-                  : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700'
+                  ? 'border-fq-focus bg-fq-raised text-fq-text'
+                  : 'border-fq-line hover:border-fq-line-strong hover:bg-fq-raised text-fq-text'
               } disabled:cursor-not-allowed`}
             >
               {oauthLoading === 'github' ? (
                 <>
-                  {/* Animated background */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-gray-100/50 via-gray-200/50 to-gray-100/50" style={{ backgroundSize: '200% 100%', animation: 'shimmer 1s linear infinite' }} />
 
                   {/* Spinning loader */}
                   <div className="relative flex items-center gap-3">
-                    <div className="w-5 h-5 border-2 border-gray-600 border-t-transparent rounded-full animate-spin" />
+                    <div className="w-5 h-5 border-2 border-fq-focus border-t-transparent rounded-full animate-spin" />
                     <span className="relative">Connecting to GitHub...</span>
                   </div>
 
                   {/* Progress bar */}
-                  <div className="absolute bottom-0 left-0 h-0.5 bg-gradient-to-r from-gray-500 to-gray-700" style={{ animation: 'progressBar 0.8s ease-out forwards' }} />
+                  <div className="absolute bottom-0 left-0 h-0.5 bg-fq-action" style={{ animation: 'progressBar 0.8s ease-out forwards' }} />
                 </>
               ) : (
                 <>
-                  <Github size={20} />
+                  <Github size={18} />
                   Continue with GitHub
                 </>
               )}
@@ -275,10 +272,6 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
 
           {/* OAuth Loading Animations */}
           <style>{`
-            @keyframes shimmer {
-              0% { background-position: -200% 0; }
-              100% { background-position: 200% 0; }
-            }
             @keyframes progressBar {
               0% { width: 0%; }
               100% { width: 100%; }
@@ -287,17 +280,17 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
 
           <div className="relative mb-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-200"></div>
+              <div className="w-full border-t border-fq-line"></div>
             </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-4 bg-white text-gray-500">Or continue with email</span>
+            <div className="relative flex justify-center text-[13px]">
+              <span className="px-4 bg-fq-panel text-fq-muted">Or continue with email</span>
             </div>
           </div>
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4" key={isLogin ? 'login' : 'signup'}>
             <div className="smooth-transition">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-[12px] font-medium text-fq-soft mb-1.5">
                 Username
               </label>
               <input
@@ -305,7 +298,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
                 name="username"
                 value={formData.username}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-gray-900"
+                className="w-full px-3 py-2 bg-fq-app border border-fq-line rounded text-[13px] text-fq-text placeholder:text-fq-disabled outline-none transition-colors focus:border-fq-focus"
                 placeholder="johndoe"
                 disabled={loading}
                 required
@@ -314,7 +307,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
 
             {!isLogin && (
               <div className="form-field-enter smooth-transition">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-[12px] font-medium text-fq-soft mb-1.5">
                   Email Address
                 </label>
                 <input
@@ -322,7 +315,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
                   name="email"
                   value={formData.email}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-gray-900"
+                  className="w-full px-3 py-2 bg-fq-app border border-fq-line rounded text-[13px] text-fq-text placeholder:text-fq-disabled outline-none transition-colors focus:border-fq-focus"
                   placeholder="you@example.com"
                   disabled={loading}
                   required
@@ -331,7 +324,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
             )}
 
             <div className="smooth-transition">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-[12px] font-medium text-fq-soft mb-1.5">
                 Password
               </label>
               <input
@@ -339,7 +332,7 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
                 name="password"
                 value={formData.password}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-gray-900"
+                className="w-full px-3 py-2 bg-fq-app border border-fq-line rounded text-[13px] text-fq-text placeholder:text-fq-disabled outline-none transition-colors focus:border-fq-focus"
                 placeholder="••••••••"
                 disabled={loading}
                 required
@@ -347,12 +340,12 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
             </div>
 
             {isLogin && (
-              <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center justify-between text-[13px]">
                 <label className="flex items-center gap-2">
-                  <input type="checkbox" className="w-4 h-4 text-blue-600 rounded" />
-                  <span className="text-gray-600">Remember me</span>
+                  <input type="checkbox" className="w-4 h-4 rounded accent-[var(--fq-action)]" />
+                  <span className="text-fq-muted">Remember me</span>
                 </label>
-                <button type="button" onClick={() => setForgotOpen(true)} className="text-blue-600 hover:text-blue-700 font-medium">
+                <button type="button" onClick={() => setForgotOpen(true)} className="text-fq-link hover:text-fq-link font-medium">
                   Forgot password?
                 </button>
               </div>
@@ -361,39 +354,39 @@ function AuthModal({ mode: initialMode, onClose, onLoginSuccess, onSwitchMode })
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white px-4 py-3 rounded-lg font-semibold hover:shadow-lg transform hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+              className="w-full bg-fq-action text-fq-on-action px-4 py-2.5 rounded text-[13px] font-semibold hover:bg-fq-action-hover transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
-                  <Loader className="animate-spin" size={20} />
+                  <Loader className="animate-spin" size={16} />
                   {isLogin ? 'Signing In...' : 'Creating Account...'}
                 </>
               ) : (
                 <>
                   {isLogin ? 'Sign In' : 'Create Account'}
-                  <ArrowRight size={20} />
+                  <ArrowRight size={16} />
                 </>
               )}
             </button>
           </form>
 
-          <div className="mt-6 text-center text-sm text-gray-600">
+          <div className="mt-6 text-center text-[13px] text-fq-muted">
             {isLogin ? "Don't have an account? " : "Already have an account? "}
             <button
               onClick={switchMode}
               disabled={loading}
-              className="text-blue-600 hover:text-blue-700 font-semibold disabled:opacity-50"
+              className="text-fq-link hover:text-fq-link font-semibold disabled:opacity-50"
             >
               {isLogin ? 'Sign up for free' : 'Sign in'}
             </button>
           </div>
 
           {!isLogin && (
-            <p className="mt-6 text-xs text-center text-gray-500">
+            <p className="mt-6 text-xs text-center text-fq-muted">
               By creating an account, you agree to our{' '}
-              <button className="text-blue-600 hover:underline">Terms of Service</button>
+              <button className="text-fq-link hover:underline">Terms of Service</button>
               {' '}and{' '}
-              <button className="text-blue-600 hover:underline">Privacy Policy</button>
+              <button className="text-fq-link hover:underline">Privacy Policy</button>
             </p>
           )}
         </div>

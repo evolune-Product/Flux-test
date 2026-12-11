@@ -24,17 +24,17 @@ async function post(path, body) {
   return data;
 }
 
-const inputClass = 'w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-blue-500';
-const primaryClass = 'flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50';
+const inputClass = 'w-full rounded border border-fq-line-strong bg-fq-raised px-3 py-2.5 text-[13px] text-fq-text placeholder:text-fq-disabled outline-none focus:border-fq-focus';
+const primaryClass = 'flex w-full items-center justify-center gap-2 rounded bg-fq-action px-5 py-2.5 text-[13px] font-semibold text-fq-on-action hover:bg-fq-action-hover disabled:opacity-50';
 
 function Shell({ label, testId, onClose, children }) {
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-fq-scrim p-4 font-fq">
       <div role="dialog" aria-modal="true" aria-label={label} data-testid={testId}
-           className="relative w-full max-w-md rounded-2xl border border-slate-700/70 bg-slate-900 p-6 text-left shadow-2xl">
+           className="relative w-full max-w-md rounded-md border border-fq-line bg-fq-panel p-6 text-left">
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Close"
-                  className="absolute right-4 top-4 text-slate-400 hover:text-white"><X size={18} /></button>
+                  className="absolute right-4 top-4 text-fq-muted hover:text-fq-text"><X size={18} /></button>
         )}
         {children}
       </div>
@@ -61,20 +61,20 @@ export function ForgotPasswordDialog({ initialValue = '', onClose }) {
     <Shell label="Forgot password" testId="forgot-password-dialog" onClose={onClose}>
       {sent ? (
         <div className="text-center">
-          <CheckCircle2 size={36} className="mx-auto text-emerald-400" />
-          <h2 className="mt-3 text-lg font-bold text-white">Check your email</h2>
-          <p className="mt-2 text-sm text-slate-300">{sent}</p>
-          <p className="mt-2 text-xs text-slate-400">Nothing after a few minutes? Look in spam, or check the address is the one you signed up with.</p>
+          <CheckCircle2 size={36} className="mx-auto text-fq-pass" />
+          <h2 className="mt-3 text-[15px] font-semibold text-fq-text">Check your email</h2>
+          <p className="mt-2 text-[13px] text-fq-soft">{sent}</p>
+          <p className="mt-2 text-xs text-fq-muted">Nothing after a few minutes? Look in spam, or check the address is the one you signed up with.</p>
           <button type="button" onClick={onClose} className={`${primaryClass} mt-5`}>OK</button>
         </div>
       ) : (
         <form onSubmit={submit}>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-white"><KeyRound size={18} className="text-blue-400" />Forgot your password?</h2>
-          <p className="mt-2 text-sm text-slate-300">Enter your email address or username and we will email you a link to choose a new one.</p>
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-fq-text"><KeyRound size={18} className="text-fq-link" />Forgot your password?</h2>
+          <p className="mt-2 text-[13px] text-fq-soft">Enter your email address or username and we will email you a link to choose a new one.</p>
           <input type="text" autoFocus value={identifier} onChange={(e) => { setIdentifier(e.target.value); setError(''); }}
                  placeholder="you@example.com or username" aria-label="Email address or username"
                  disabled={busy} className={`${inputClass} mt-4`} />
-          {error && <p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
+          {error && <p role="alert" className="mt-2 text-[13px] text-fq-fail">{error}</p>}
           <button type="submit" disabled={busy} className={`${primaryClass} mt-4`}>
             {busy && <Loader size={16} className="animate-spin" />}{busy ? 'Sending…' : 'Email me a reset link'}
           </button>
@@ -128,25 +128,25 @@ export function ResetPasswordLanding() {
     <Shell label="Choose a new password" testId="reset-password-dialog" onClose={done ? null : close}>
       {done ? (
         <div className="text-center">
-          <CheckCircle2 size={36} className="mx-auto text-emerald-400" />
-          <h2 className="mt-3 text-lg font-bold text-white">Password changed</h2>
-          <p className="mt-2 text-sm text-slate-300">
-            Sign in as <span className="font-semibold text-white">{done.username}</span> with your new password.
+          <CheckCircle2 size={36} className="mx-auto text-fq-pass" />
+          <h2 className="mt-3 text-[15px] font-semibold text-fq-text">Password changed</h2>
+          <p className="mt-2 text-[13px] text-fq-soft">
+            Sign in as <span className="font-semibold text-fq-text">{done.username}</span> with your new password.
             Any other device that was signed in has been signed out.
           </p>
           <button type="button" onClick={close} className={`${primaryClass} mt-5`}>OK</button>
         </div>
       ) : (
         <form onSubmit={submit}>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-white"><KeyRound size={18} className="text-blue-400" />Choose a new password</h2>
-          <p className="mt-2 text-sm text-slate-300">At least 8 characters.</p>
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-fq-text"><KeyRound size={18} className="text-fq-link" />Choose a new password</h2>
+          <p className="mt-2 text-[13px] text-fq-soft">At least 8 characters.</p>
           <input type="password" autoFocus autoComplete="new-password" value={password}
                  onChange={(e) => { setPassword(e.target.value); setError(''); }}
                  placeholder="New password" aria-label="New password" disabled={busy} className={`${inputClass} mt-4`} />
           <input type="password" autoComplete="new-password" value={confirm}
                  onChange={(e) => { setConfirm(e.target.value); setError(''); }}
                  placeholder="Type it again" aria-label="Confirm new password" disabled={busy} className={`${inputClass} mt-3`} />
-          {error && <p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
+          {error && <p role="alert" className="mt-2 text-[13px] text-fq-fail">{error}</p>}
           <button type="submit" disabled={busy} className={`${primaryClass} mt-4`}>
             {busy && <Loader size={16} className="animate-spin" />}{busy ? 'Saving…' : 'Save new password'}
           </button>

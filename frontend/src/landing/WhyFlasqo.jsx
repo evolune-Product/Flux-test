@@ -8,10 +8,10 @@ import { DIFFERENTIATORS } from "./content";
 const Panel = ({ label, meta, children }) => (
   <div
     aria-hidden="true"
-    className="w-full rounded-xl border border-white/[0.06] bg-black/30 font-mono text-[12px] leading-relaxed overflow-hidden"
+    className="w-full rounded border border-fq-line bg-fq-raised font-mono text-[12px] leading-relaxed overflow-hidden"
   >
     {label && (
-      <div className="flex items-center justify-between gap-3 px-3.5 py-2 border-b border-white/[0.06] text-[11px] text-slate-500">
+      <div className="flex items-center justify-between gap-3 px-3.5 py-2 border-b border-fq-line text-[11px] text-fq-muted">
         <span className="truncate">{label}</span>
         {meta && <span className="flex-shrink-0">{meta}</span>}
       </div>
@@ -23,10 +23,10 @@ const Panel = ({ label, meta, children }) => (
 const DiscoveryPreview = () => (
   <Panel>
     <div className="flex items-center gap-2 mb-3">
-      <div className="flex-1 min-w-0 truncate rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-slate-300">
+      <div className="flex-1 min-w-0 truncate rounded-md border border-fq-line bg-fq-raised px-2.5 py-1.5 text-fq-soft">
         https://api.yourapp.com
       </div>
-      <div className="flex-shrink-0 rounded-md bg-blue-500 px-3 py-1.5 font-sans text-[12px] font-semibold text-white">
+      <div className="flex-shrink-0 rounded-md bg-fq-action px-3 py-1.5 font-sans text-[12px] font-semibold text-fq-on-action">
         Scan
       </div>
     </div>
@@ -39,21 +39,21 @@ const DiscoveryPreview = () => (
         ["POST", "/auth/login"],
       ].map(([method, path]) => (
         <li key={method + path} className="flex gap-3">
-          <span className="w-12 flex-shrink-0 text-slate-500">{method}</span>
-          <span className="text-slate-300 truncate">{path}</span>
+          <span className="w-12 flex-shrink-0 text-fq-muted">{method}</span>
+          <span className="text-fq-soft truncate">{path}</span>
         </li>
       ))}
     </ul>
-    <div className="mt-3 pt-2.5 border-t border-white/[0.06] text-[11px] text-blue-300">
+    <div className="mt-3 pt-2.5 border-t border-fq-line text-[11px] text-fq-link">
       12 endpoints found · Bearer auth detected · 48 tests generated
     </div>
   </Panel>
 );
 
 const VERDICT = {
-  confirmed: "text-red-400",
-  flagged: "text-amber-400",
-  passed: "text-emerald-400",
+  confirmed: "text-fq-fail",
+  flagged: "text-fq-warn",
+  passed: "text-fq-pass",
 };
 
 const ShieldPreview = () => (
@@ -67,13 +67,13 @@ const ShieldPreview = () => (
         ["API7", "No outbound callback received", "passed"],
       ].map(([code, text, verdict]) => (
         <li key={code} className="flex items-baseline gap-3">
-          <span className="w-10 flex-shrink-0 text-slate-500">{code}</span>
-          <span className="flex-1 min-w-0 truncate text-slate-300">{text}</span>
+          <span className="w-10 flex-shrink-0 text-fq-muted">{code}</span>
+          <span className="flex-1 min-w-0 truncate text-fq-soft">{text}</span>
           <span className={`flex-shrink-0 ${VERDICT[verdict]}`}>{verdict}</span>
         </li>
       ))}
     </ul>
-    <div className="mt-3 pt-2.5 border-t border-white/[0.06] text-[11px] text-blue-300">
+    <div className="mt-3 pt-2.5 border-t border-fq-line text-[11px] text-fq-link">
       2 confirmed with proof · 1 flagged · 7 passed
     </div>
   </Panel>
@@ -81,7 +81,7 @@ const ShieldPreview = () => (
 
 const AiPreview = () => (
   <Panel label="POST /users" meta="generated">
-    <ul className="space-y-1 text-slate-300">
+    <ul className="space-y-1 text-fq-soft">
       <li className="truncate">valid body → 201</li>
       <li className="truncate">missing email → 422</li>
       <li className="truncate">duplicate email → 409</li>
@@ -99,16 +99,16 @@ const LivePreview = () => (
         ["GET /orders/991", "500", "61ms", false],
       ].map(([req, status, ms, ok]) => (
         <li key={req} className="flex gap-2">
-          <span className="flex-1 min-w-0 truncate text-slate-300">{req}</span>
-          <span className={ok ? "text-emerald-400" : "text-red-400"}>
+          <span className="flex-1 min-w-0 truncate text-fq-soft">{req}</span>
+          <span className={ok ? "text-fq-pass" : "text-fq-fail"}>
             {status}
           </span>
-          <span className="w-12 text-right text-slate-500">{ms}</span>
+          <span className="w-12 text-right text-fq-muted">{ms}</span>
         </li>
       ))}
-      <li className="flex items-center gap-2 text-slate-500">
+      <li className="flex items-center gap-2 text-fq-muted">
         <span className="truncate">DELETE /orders/991</span>
-        <span className="inline-block w-1.5 h-3 bg-blue-400 animate-pulse" />
+        <span className="inline-block w-1.5 h-3 bg-fq-action animate-pulse" />
       </li>
     </ul>
   </Panel>
@@ -123,37 +123,37 @@ const TeamsPreview = () => (
         ["MT", "Member"],
       ].map(([initials, role]) => (
         <li key={initials} className="flex items-center gap-2.5">
-          <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-white/10 text-[9px] font-semibold text-slate-200">
+          <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-fq-raised text-[9px] font-semibold text-fq-soft">
             {initials}
           </span>
-          <span className="flex-1 text-slate-300">{role}</span>
+          <span className="flex-1 text-fq-soft">{role}</span>
         </li>
       ))}
-      <li className="text-blue-300">+ Invite member</li>
+      <li className="text-fq-link">+ Invite member</li>
     </ul>
   </Panel>
 );
 
 const ReportsPreview = () => (
   <Panel label="test-report.pdf" meta="48 tests">
-    <div className="flex h-2 overflow-hidden rounded-full bg-white/5">
-      <div className="bg-emerald-400" style={{ width: "90%" }} />
-      <div className="bg-red-400" style={{ width: "10%" }} />
+    <div className="flex h-2 overflow-hidden rounded-full bg-fq-raised">
+      <div className="bg-fq-pass" style={{ width: "90%" }} />
+      <div className="bg-fq-fail" style={{ width: "10%" }} />
     </div>
     <div className="mt-2 flex justify-between text-[11px]">
-      <span className="text-emerald-400">43 passed</span>
-      <span className="text-red-400">5 failed</span>
+      <span className="text-fq-pass">43 passed</span>
+      <span className="text-fq-fail">5 failed</span>
     </div>
     <div className="mt-3 flex items-end gap-1 h-8">
       {[35, 50, 30, 70, 45, 100, 40, 55, 30, 60, 38, 48].map((h, i) => (
         <div
           key={i}
-          className="flex-1 rounded-sm bg-blue-400/50"
+          className="flex-1 rounded-sm bg-fq-info-bg"
           style={{ height: `${h}%` }}
         />
       ))}
     </div>
-    <div className="mt-1.5 text-[11px] text-slate-500">
+    <div className="mt-1.5 text-[11px] text-fq-muted">
       response time per endpoint
     </div>
   </Panel>
@@ -169,15 +169,15 @@ const PREVIEWS = {
 };
 
 export const WhyFlasqo = () => (
-  <section id="why-us" className="relative z-10 max-w-6xl mx-auto px-6 py-10">
+  <section id="why-us" className="relative z-10 max-w-6xl mx-auto px-4 py-10">
     <div className="text-center mb-8">
-      <h2 className="text-4xl md:text-5xl font-bold mb-3">
-        <span className="text-white">Why Choose </span>
-        <span className="bg-gradient-to-r from-green-400 via-cyan-400 to-blue-400 bg-clip-text text-transparent">
+      <h2 className="text-4xl md:text-5xl font-semibold mb-3">
+        <span className="text-fq-text">Why Choose </span>
+        <span className="text-fq-text">
           Flasqo?
         </span>
       </h2>
-      <p className="text-gray-400 max-w-xl mx-auto text-sm">
+      <p className="text-fq-muted max-w-xl mx-auto text-[13px]">
         What you get that other API testing tools leave to you
       </p>
     </div>
@@ -189,8 +189,8 @@ export const WhyFlasqo = () => (
         return (
           <article
             key={item.id}
-            className={`flex flex-col rounded-2xl border border-white/10 bg-slate-900/60 transition-colors duration-200 hover:border-blue-400/40 ${
-              large ? "sm:col-span-2 lg:col-span-6 p-6" : "lg:col-span-3 p-5"
+            className={`flex flex-col rounded-md border border-fq-line bg-fq-panel transition-colors duration-200 hover:border-fq-focus ${
+              large ? "sm:col-span-2 lg:col-span-6 p-4" : "lg:col-span-3 p-4"
             }`}
           >
             {/* Fixed minimum height keeps the titles on one baseline per row */}
@@ -200,15 +200,15 @@ export const WhyFlasqo = () => (
               {Preview && <Preview />}
             </div>
             <h3
-              className={`mt-5 font-semibold text-white ${
-                large ? "text-xl" : "text-base"
+              className={`mt-5 font-semibold text-fq-text ${
+                large ? "text-[15px]" : "text-[13px]"
               }`}
             >
               {item.title}
             </h3>
             <p
-              className={`mt-1.5 leading-relaxed text-gray-400 ${
-                large ? "text-sm" : "text-[13px]"
+              className={`mt-1.5 leading-relaxed text-fq-muted ${
+                large ? "text-[13px]" : "text-[13px]"
               }`}
             >
               {item.description}

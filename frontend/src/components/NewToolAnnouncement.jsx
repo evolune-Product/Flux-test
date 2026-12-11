@@ -77,30 +77,30 @@ export default function NewToolAnnouncement({
         type="button"
         onClick={open}
         aria-label={`${title} — ${ctaLabel}`}
-        className="group block w-full rounded-2xl border border-white/10 bg-slate-900 text-left transition-colors duration-200 hover:border-blue-400/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70"
+        className="group block w-full rounded-md border border-fq-line bg-fq-panel text-left transition-colors duration-200 hover:border-fq-focus focus:outline-none"
       >
         <div className="flex flex-col items-start gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="rounded-md border border-blue-400/30 bg-blue-500/10 px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-blue-300">
+              <span className="rounded-md border border-fq-focus bg-fq-info-bg px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-fq-link">
                 {eyebrow}
               </span>
-              <h3 className="text-lg font-semibold leading-tight text-white">
+              <h3 className="text-[15px] font-semibold leading-tight text-fq-text">
                 {title}
               </h3>
             </div>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-gray-400">
+            <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-fq-muted">
               {tagline}
             </p>
             {meta && (
-              <p className="mt-1.5 font-mono text-[11px] text-slate-500">
+              <p className="mt-1.5 font-mono text-[11px] text-fq-muted">
                 {meta}
               </p>
             )}
           </div>
 
           {/* CTA — outlined, so it does not compete with the nav's primary button */}
-          <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 group-hover:border-blue-400/60 group-hover:text-blue-200">
+          <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded border border-fq-line-strong px-4 py-2 text-[13px] font-semibold text-fq-text transition-colors duration-200 group-hover:border-fq-focus group-hover:text-fq-link">
             {ctaLabel}
             <ArrowUpRight size={15} />
           </span>
