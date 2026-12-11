@@ -1046,7 +1046,7 @@ function AppWrapper() {
             element={
               <ErrorBoundary>
                 <AppPageShell>
-                  <ShieldApp user={user} onLogout={handleLogout} />
+                  <ShieldApp user={user} />
                 </AppPageShell>
               </ErrorBoundary>
             }
@@ -1057,7 +1057,7 @@ function AppWrapper() {
             element={
               <ErrorBoundary>
                 <AppPageShell>
-                  <ShieldReportApp user={user} onLogout={handleLogout} />
+                  <ShieldReportApp />
                 </AppPageShell>
               </ErrorBoundary>
             }

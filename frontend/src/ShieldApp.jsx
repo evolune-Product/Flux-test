@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   ShieldCheck, ShieldAlert, Lock, Globe, Users, FileSearch,
   PlayCircle, FileText, CheckCircle2, AlertTriangle,
@@ -7,7 +8,9 @@ import {
 // Every Shield backend call goes through apiFetch so the Bearer token is
 // attached automatically and never hardcoded.
 import { apiFetch } from "./lib/api.js";
-import ModuleLayout from "./components/ModuleLayout.jsx";
+import Page from "./shell/Page.jsx";
+import { useShellSidebar } from "./shell/ShellContext";
+import { Badge } from "./ui";
 import ShieldFullReportPanel from "./components/ShieldFullReportPanel.jsx";
 
 /*
@@ -62,11 +65,7 @@ function inspectTarget(raw) {
 function SectionCard({ children, className = "" }) {
   return (
     <div
-      className={`rounded-2xl p-5 sm:p-6 ${className}`}
-      style={{
-        background: "rgba(9,14,24,0.72)",
-        border: "1px solid rgba(255,255,255,0.07)",
-      }}
+      className={`rounded-md border border-fq-line bg-fq-panel p-4 ${className}`}
     >
       {children}
     </div>
@@ -76,27 +75,20 @@ function SectionCard({ children, className = "" }) {
 function Field({ label, hint, children }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-300">
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-fq-soft">
         {label}
       </span>
       {children}
-      {hint ? <span className="mt-1 block text-[11px] text-slate-500">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-[11px] text-fq-muted">{hint}</span> : null}
     </label>
   );
 }
-
-const inputStyle = {
-  background: "rgba(2,6,16,0.7)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: 10,
-};
 
 function TextInput(props) {
   return (
     <input
       {...props}
-      className={`w-full px-3 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-500/60 ${props.className || ""}`}
-      style={{ ...inputStyle, ...(props.style || {}) }}
+      className={`h-8 w-full rounded border border-fq-line-strong bg-fq-app px-2.5 text-[13px] text-fq-text placeholder:text-fq-disabled outline-none focus:border-fq-focus ${props.className || ""}`}
     />
   );
 }
@@ -116,13 +108,12 @@ function SecretInput({ value, onChange, placeholder, name }) {
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
-        className="w-full px-3 py-2.5 pr-10 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-500/60"
-        style={inputStyle}
+        className="h-8 w-full rounded border border-fq-line-strong bg-fq-app px-2.5 pr-9 text-[13px] text-fq-text placeholder:text-fq-disabled outline-none focus:border-fq-focus"
       />
       <button
         type="button"
         onClick={() => setShow((s) => !s)}
-        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300"
+        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-fq-muted hover:text-fq-soft"
         aria-label={show ? "Hide secret" : "Show secret"}
       >
         {show ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -145,47 +136,39 @@ const SHIELD_COVERAGE = [
   { code: "API10", name: "Unsafe third-party consumption", note: "Redirect-follow and reflection" },
 ];
 
-function EngineNotice() {
+/** The ten checks with what each has found so far. Lives in the shell sidebar. */
+function CoverageList({ status, target, verified }) {
   return (
-    <section
-      aria-label="Scan coverage"
-      className="rounded-xl p-4 sm:p-5"
-      style={{
-        background: "rgba(34,211,238,0.07)",
-        border: "1px solid rgba(34,211,238,0.22)",
-      }}
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-0.5 text-xs font-semibold text-cyan-200">
-          <Info size={13} />
-          Early access
-        </span>
-        <h2 className="text-sm font-semibold text-white">
-          Full OWASP API Security Top 10 coverage
-        </h2>
-        <span className="text-sm text-cyan-50/70">
-          10 live scans, every finding backed by proof.
-        </span>
+    <div className="flex h-full flex-col font-fq text-[13px] text-fq-text">
+      <div className="border-b border-fq-line px-3 py-2.5">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-fq-muted">Target</div>
+        <div className="mt-1 truncate font-fq-mono text-xs" title={target || undefined}>{target || "Not set"}</div>
+        <div className={`mt-1 flex items-center gap-1.5 text-xs ${verified ? "text-fq-pass" : "text-fq-muted"}`}>
+          {verified ? <CheckCircle2 size={12} /> : <Lock size={12} />}
+          {verified ? "Ownership verified" : "Ownership not verified"}
+        </div>
       </div>
-
-      <ul className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {SHIELD_COVERAGE.map((item) => (
-          <li key={item.code} className="flex items-start gap-2.5">
-            <span className="mt-0.5 w-12 flex-shrink-0 rounded-md border border-cyan-400/25 bg-cyan-400/10 py-0.5 text-center font-mono text-[11px] font-semibold text-cyan-200">
-              {item.code}
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-medium leading-snug text-white">
-                {item.name}
+      <div className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">OWASP API Top 10</div>
+      <ul className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2" data-testid="shield-coverage">
+        {SHIELD_COVERAGE.map((item) => {
+          const st = status[item.code];
+          return (
+            <li key={item.code} className="flex items-start gap-2 rounded px-1.5 py-1.5" title={item.note}>
+              <span className="mt-px w-10 flex-shrink-0 font-fq-mono text-[11px] text-fq-shield">{item.code}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs leading-snug">{item.name}</span>
+                <span className={`block text-[11px] leading-snug ${!st ? "text-fq-muted" : st.findings ? "text-fq-fail" : "text-fq-pass"}`}>
+                  {!st ? "Not run" : st.findings ? `${st.findings} finding${st.findings === 1 ? "" : "s"}` : "No findings"}
+                </span>
               </span>
-              <span className="block text-xs leading-snug text-cyan-50/60">
-                {item.note}
-              </span>
-            </span>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
-    </section>
+      <p className="border-t border-fq-line px-3 py-2 text-[11px] leading-relaxed text-fq-muted">
+        Every finding is backed by proof. No response bodies or credentials are stored.
+      </p>
+    </div>
   );
 }
 
@@ -202,52 +185,39 @@ const STEPS = [
 
 function StepRail({ steps, currentIndex, furthestIndex, onJump }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <nav aria-label="Scan steps" className="flex flex-wrap items-center border-b border-fq-line">
       {steps.map((s, i) => {
         const Icon = s.icon;
         const done = i < furthestIndex;
         const active = i === currentIndex;
         const reachable = i <= furthestIndex;
         return (
-          <React.Fragment key={s.id}>
-            <button
-              type="button"
-              disabled={!reachable}
-              onClick={() => reachable && onJump(i)}
-              className="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
-              style={{
-                background: active
-                  ? "rgba(34,211,238,0.14)"
-                  : done
-                  ? "rgba(16,185,129,0.1)"
-                  : "rgba(255,255,255,0.03)",
-                border: `1px solid ${
-                  active
-                    ? "rgba(34,211,238,0.5)"
-                    : done
-                    ? "rgba(16,185,129,0.35)"
-                    : "rgba(255,255,255,0.07)"
-                }`,
-                color: active ? "#67e8f9" : done ? "#6ee7b7" : "#64748b",
-                cursor: reachable ? "pointer" : "not-allowed",
-              }}
-            >
-              {done ? <CheckCircle2 size={13} /> : <Icon size={13} />}
-              <span className="hidden sm:inline">{s.label}</span>
-            </button>
-            {i < steps.length - 1 && (
-              <ArrowRight size={12} className="text-slate-700" />
-            )}
-          </React.Fragment>
+          <button
+            key={s.id}
+            type="button"
+            disabled={!reachable}
+            aria-current={active ? "step" : undefined}
+            onClick={() => reachable && onJump(i)}
+            className={`-mb-px flex h-9 items-center gap-1.5 border-b-2 px-3 text-[13px] transition-colors disabled:cursor-not-allowed ${
+              active ? "border-fq-action font-semibold text-fq-text"
+              : reachable ? "border-transparent text-fq-soft hover:text-fq-text"
+              : "border-transparent text-fq-disabled"
+            }`}
+          >
+            {done ? <CheckCircle2 size={13} className="text-fq-pass" /> : <Icon size={13} />}
+            <span className="text-fq-muted">{i + 1}</span>
+            <span className="hidden sm:inline">{s.label}</span>
+          </button>
         );
       })}
-    </div>
+    </nav>
   );
 }
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export default function ShieldApp({ user, onLogout }) {
+export default function ShieldApp({ user }) {
+  const sidebarElement = useShellSidebar();
   const [stepIndex, setStepIndex] = useState(0);
   const [furthest, setFurthest] = useState(0);
 
@@ -1202,9 +1172,9 @@ export default function ShieldApp({ user, onLogout }) {
   // Defensive auth guard (route is already gated upstream).
   if (!user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-400">
+      <div className="flex min-h-[var(--fq-page-h)] items-center justify-center bg-fq-app font-fq text-[13px] text-fq-muted">
         <div className="text-center">
-          <ShieldAlert size={28} className="mx-auto mb-3 text-slate-600" />
+          <ShieldAlert size={28} className="mx-auto mb-3 text-fq-muted" />
           Please sign in to use Flasqo Shield.
         </div>
       </div>
@@ -1307,26 +1277,28 @@ export default function ShieldApp({ user, onLogout }) {
   const updateConsumeOp = (idx, patch) =>
     setConsumeOps((o) => o.map((op, i) => (i === idx ? { ...op, ...patch } : op)));
 
-  return (
-    <ModuleLayout
-      title="Flasqo Shield"
-      subtitle="API security tester"
-      user={user}
-      onLogout={onLogout}
-      headerControls={
-        <>
-        <span className="hidden flex-shrink-0 rounded-md border border-blue-400/30 bg-blue-500/10 px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-blue-300 sm:inline">
-          Preview
-        </span>
-        </>
-      }
-      className="text-slate-200"
-    >
-      <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
-        <div className="mb-4">
-          <EngineNotice />
-        </div>
+  // What each of the ten checks has found so far, for the sidebar.
+  const tally = (...results) => {
+    const ran = results.filter(Boolean);
+    return ran.length ? { findings: ran.reduce((n, r) => n + (r.findings?.length || 0), 0) } : null;
+  };
+  const coverageStatus = {
+    API1: tally(bolaResult), API2: tally(authResult), API3: tally(massResult), API4: tally(resourceResult),
+    API5: tally(bflaResult), API6: tally(moneyResult, amountResult, idemResult), API7: tally(ssrfResult),
+    API8: tally(result), API9: tally(inventoryResult), API10: tally(consumeResult),
+  };
 
+  return (
+    <Page
+      title="Shield"
+      subtitle="API security tester · OWASP API Top 10"
+      width="max-w-6xl"
+      actions={<Badge tone="info">Preview</Badge>}
+    >
+      {sidebarElement && createPortal(
+        <CoverageList status={coverageStatus} target={targetInfo.ok ? target : ""} verified={ownershipConfirmed} />,
+        sidebarElement,
+      )}
         <div className="mb-4">
           <StepRail
             steps={STEPS}
@@ -1339,8 +1311,8 @@ export default function ShieldApp({ user, onLogout }) {
         {/* Step body */}
         {current.id === "target" && (
           <SectionCard>
-            <h2 className="mb-1 text-lg font-bold text-white">Target API</h2>
-            <p className="mb-5 text-sm text-slate-400">
+            <h2 className="mb-1 text-sm font-semibold text-fq-text">Target API</h2>
+            <p className="mb-5 text-[13px] text-fq-muted">
               Point Shield at the API you own. Staging is strongly recommended.
             </p>
             <div className="max-w-xl space-y-4">
@@ -1358,12 +1330,12 @@ export default function ShieldApp({ user, onLogout }) {
                 />
               </Field>
               {target && !targetInfo.ok && targetInfo.reason && (
-                <div className="flex items-center gap-2 text-xs text-red-400">
+                <div className="flex items-center gap-2 text-xs text-fq-fail">
                   <AlertTriangle size={13} /> {targetInfo.reason}
                 </div>
               )}
               {targetInfo.ok && targetInfo.isPrivate && (
-                <div className="flex items-center gap-2 text-xs text-yellow-400">
+                <div className="flex items-center gap-2 text-xs text-fq-warn">
                   <AlertTriangle size={13} /> This looks like a private/internal
                   host. A hosted runner cannot reach it — a self-hosted runner
                   will be required.
@@ -1375,10 +1347,9 @@ export default function ShieldApp({ user, onLogout }) {
               >
                 {!uploadedSpec ? (
                   <label
-                    className="flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2.5 text-sm text-slate-300 transition-colors hover:text-white"
-                    style={{ background: "rgba(2,6,16,0.6)", border: "1px dashed rgba(255,255,255,0.18)" }}
+                    className="bg-fq-app border border-dashed border-fq-line-strong flex cursor-pointer items-center gap-2 rounded px-4 py-2.5 text-[13px] text-fq-soft transition-colors hover:text-fq-text"
                   >
-                    <FileSearch size={15} className="text-cyan-300" />
+                    <FileSearch size={15} className="text-fq-link" />
                     Attach OpenAPI / Postman / HAR…
                     <input
                       type="file"
@@ -1388,16 +1359,14 @@ export default function ShieldApp({ user, onLogout }) {
                     />
                   </label>
                 ) : (
-                  <div className="flex items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-sm"
-                       style={{ background: "rgba(34,211,238,0.07)", border: "1px solid rgba(34,211,238,0.3)" }}>
-                    <span className="flex items-center gap-2 truncate text-cyan-100">
-                      <CheckCircle2 size={14} className="flex-shrink-0 text-emerald-400" />
+                  <div className="bg-fq-info-bg border border-fq-focus flex items-center justify-between gap-3 rounded px-4 py-2.5 text-[13px]">
+                    <span className="flex items-center gap-2 truncate text-fq-link">
+                      <CheckCircle2 size={14} className="flex-shrink-0 text-fq-pass" />
                       <span className="truncate">{uploadedSpec.name}</span>
-                      <span className="rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-cyan-300"
-                            style={{ background: "rgba(34,211,238,0.12)" }}>{uploadedSpec.kind}</span>
+                      <span className="bg-fq-info-bg rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-fq-link">{uploadedSpec.kind}</span>
                     </span>
                     <button type="button" onClick={() => setUploadedSpec(null)}
-                            className="flex-shrink-0 text-slate-500 hover:text-red-400" aria-label="Remove file">
+                            className="flex-shrink-0 text-fq-muted hover:text-fq-fail" aria-label="Remove file">
                       <Trash2 size={15} />
                     </button>
                   </div>
@@ -1409,10 +1378,10 @@ export default function ShieldApp({ user, onLogout }) {
 
         {current.id === "ownership" && (
           <SectionCard>
-            <h2 className="mb-1 text-lg font-bold text-white">
+            <h2 className="mb-1 text-sm font-semibold text-fq-text">
               Verify you own this target
             </h2>
-            <p className="mb-5 text-sm text-slate-400">
+            <p className="mb-5 text-[13px] text-fq-muted">
               Shield only scans targets you control. Scanning a system without
               authorization is an offence. The server will enforce this before
               any scan runs.
@@ -1426,40 +1395,27 @@ export default function ShieldApp({ user, onLogout }) {
                   key={m.id}
                   type="button"
                   onClick={() => setVerifyMethod(m.id)}
-                  className="rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-                  style={{
-                    background:
-                      verifyMethod === m.id
-                        ? "rgba(34,211,238,0.12)"
-                        : "rgba(255,255,255,0.03)",
-                    border: `1px solid ${
-                      verifyMethod === m.id
-                        ? "rgba(34,211,238,0.4)"
-                        : "rgba(255,255,255,0.08)"
-                    }`,
-                    color: verifyMethod === m.id ? "#67e8f9" : "#94a3b8",
-                  }}
+                  className={`rounded px-4 py-2 text-[13px] font-medium transition-colors border ${verifyMethod === m.id ? "border-fq-focus bg-fq-selected text-fq-text" : "border-fq-line text-fq-muted hover:bg-fq-raised"}`}
                 >
                   {m.label}
                 </button>
               ))}
             </div>
             <div
-              className="mb-5 space-y-1 rounded-xl p-4 font-mono text-xs text-slate-300"
-              style={{ background: "rgba(2,6,16,0.7)", border: "1px solid rgba(255,255,255,0.08)" }}
+              className="bg-fq-app border border-fq-line mb-5 space-y-1 rounded p-4 font-fq-mono text-xs text-fq-soft"
             >
               {!challenge ? (
-                <span className="text-slate-500">Issuing your verification token…</span>
+                <span className="text-fq-muted">Issuing your verification token…</span>
               ) : verifyMethod === "dns" ? (
                 <>
-                  <div className="text-slate-500">Add this DNS TXT record:</div>
-                  <div className="text-cyan-300 break-all">{challenge.dns.name}</div>
+                  <div className="text-fq-muted">Add this DNS TXT record:</div>
+                  <div className="text-fq-link break-all">{challenge.dns.name}</div>
                   <div className="break-all">{challenge.dns.record}</div>
                 </>
               ) : (
                 <>
-                  <div className="text-slate-500">Publish this file:</div>
-                  <div className="text-cyan-300 break-all">{challenge.file.example_url}</div>
+                  <div className="text-fq-muted">Publish this file:</div>
+                  <div className="text-fq-link break-all">{challenge.file.example_url}</div>
                   <div className="break-all">contents: {challenge.file.content}</div>
                 </>
               )}
@@ -1470,12 +1426,11 @@ export default function ShieldApp({ user, onLogout }) {
                 type="button"
                 onClick={verifyOwnership}
                 disabled={verifying || !challenge}
-                className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-slate-950 transition-opacity disabled:opacity-40"
-                style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+                className="bg-fq-action text-fq-on-action hover:bg-fq-action-hover inline-flex h-8 items-center gap-2 rounded px-3 text-[13px] font-semibold disabled:opacity-40"
               >
                 {verifying ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900" aria-hidden="true" />
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-fq-on-action/40 border-t-fq-on-action" aria-hidden="true" />
                     Verifying…
                   </>
                 ) : (
@@ -1483,7 +1438,7 @@ export default function ShieldApp({ user, onLogout }) {
                 )}
               </button>
               {ownershipConfirmed && (
-                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-400">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-fq-pass">
                   <CheckCircle2 size={15} /> Verified
                 </span>
               )}
@@ -1491,8 +1446,7 @@ export default function ShieldApp({ user, onLogout }) {
 
             {verifyError && (
               <div
-                className="mt-3 flex items-start gap-2 rounded-lg p-3 text-xs text-red-300"
-                style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}
+                className="bg-fq-fail-bg border border-fq-fail-line mt-3 flex items-start gap-2 rounded p-3 text-xs text-fq-fail"
               >
                 <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
                 <span>{verifyError}</span>
@@ -1503,17 +1457,16 @@ export default function ShieldApp({ user, onLogout }) {
 
         {current.id === "accounts" && (
           <SectionCard>
-            <h2 className="mb-1 text-lg font-bold text-white">Test accounts</h2>
-            <p className="mb-2 text-sm text-slate-400">
+            <h2 className="mb-1 text-sm font-semibold text-fq-text">Test accounts</h2>
+            <p className="mb-2 text-[13px] text-fq-muted">
               Authorization bugs can only be proven with more than one identity.
               Provide at least two accounts, ideally across roles.
             </p>
             <div
-              className="mb-5 flex items-start gap-2 rounded-lg p-3 text-[11px]"
-              style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.2)" }}
+              className="bg-fq-pass-bg border border-fq-pass mb-5 flex items-start gap-2 rounded p-3 text-[11px]"
             >
-              <Lock size={13} className="mt-0.5 flex-shrink-0 text-emerald-400" />
-              <span className="text-emerald-100/80">
+              <Lock size={13} className="mt-0.5 flex-shrink-0 text-fq-pass" />
+              <span className="text-fq-pass">
                 Secrets stay in this browser tab only. They are never saved to
                 local storage or logged. In the full build they are sent once to
                 an encrypted vault and cleared from memory.
@@ -1523,8 +1476,7 @@ export default function ShieldApp({ user, onLogout }) {
               {accounts.map((acc, i) => (
                 <div
                   key={i}
-                  className="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-[150px_120px_1fr_auto]"
-                  style={{ background: "rgba(2,6,16,0.5)", border: "1px solid rgba(255,255,255,0.06)" }}
+                  className="bg-fq-app border border-fq-line grid grid-cols-1 gap-3 rounded p-3 sm:grid-cols-[150px_120px_1fr_auto]"
                 >
                   <TextInput
                     value={acc.label}
@@ -1535,8 +1487,7 @@ export default function ShieldApp({ user, onLogout }) {
                   <select
                     value={acc.authType || "bearer"}
                     onChange={(e) => updateAccount(i, { authType: e.target.value })}
-                    className="rounded-lg px-2 py-2 text-sm text-slate-200"
-                    style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+                    className="bg-fq-app border border-fq-line-strong h-8 rounded px-2 text-[13px] text-fq-text"
                     aria-label="Auth type"
                   >
                     <option value="bearer">Bearer</option>
@@ -1553,7 +1504,7 @@ export default function ShieldApp({ user, onLogout }) {
                     type="button"
                     onClick={() => removeAccount(i)}
                     disabled={accounts.length <= 2}
-                    className="flex items-center justify-center rounded-lg px-3 text-slate-500 hover:text-red-400 disabled:opacity-30"
+                    className="flex items-center justify-center rounded px-3 text-fq-muted hover:text-fq-fail disabled:opacity-30"
                     aria-label="Remove account"
                     title={accounts.length <= 2 ? "At least two accounts required" : "Remove"}
                   >
@@ -1565,8 +1516,7 @@ export default function ShieldApp({ user, onLogout }) {
             <button
               type="button"
               onClick={addAccount}
-              className="mt-4 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-cyan-300 hover:text-cyan-200"
-              style={{ border: "1px solid rgba(34,211,238,0.3)" }}
+              className="border border-fq-focus mt-4 inline-flex items-center gap-2 rounded px-3 py-2 text-[13px] font-medium text-fq-link hover:text-fq-link"
             >
               <Plus size={15} /> Add another role
             </button>
@@ -1575,8 +1525,8 @@ export default function ShieldApp({ user, onLogout }) {
 
         {current.id === "scope" && (
           <SectionCard>
-            <h2 className="mb-1 text-lg font-bold text-white">Scope & consent</h2>
-            <p className="mb-5 text-sm text-slate-400">
+            <h2 className="mb-1 text-sm font-semibold text-fq-text">Scope & consent</h2>
+            <p className="mb-5 text-[13px] text-fq-muted">
               Confirm what Shield may do against this target.
             </p>
             <div className="mb-5 max-w-sm">
@@ -1593,19 +1543,7 @@ export default function ShieldApp({ user, onLogout }) {
                           setMoneyFlowConsent(false);
                         }
                       }}
-                      className="flex-1 rounded-lg px-4 py-2 text-sm font-medium capitalize transition-colors"
-                      style={{
-                        background:
-                          environment === env
-                            ? "rgba(34,211,238,0.12)"
-                            : "rgba(255,255,255,0.03)",
-                        border: `1px solid ${
-                          environment === env
-                            ? "rgba(34,211,238,0.4)"
-                            : "rgba(255,255,255,0.08)"
-                        }`,
-                        color: environment === env ? "#67e8f9" : "#94a3b8",
-                      }}
+                      className={`flex-1 rounded px-4 py-2 text-[13px] font-medium capitalize transition-colors border ${environment === env ? "border-fq-focus bg-fq-selected text-fq-text" : "border-fq-line text-fq-muted hover:bg-fq-raised"}`}
                     >
                       {env}
                     </button>
@@ -1615,23 +1553,18 @@ export default function ShieldApp({ user, onLogout }) {
             </div>
 
             <label
-              className="mb-4 flex cursor-pointer items-start gap-2.5 rounded-lg p-3 text-sm"
-              style={{
-                background: allowDestructive ? "rgba(239,68,68,0.07)" : "rgba(255,255,255,0.02)",
-                border: `1px solid ${allowDestructive ? "rgba(239,68,68,0.25)" : "rgba(255,255,255,0.06)"}`,
-                opacity: environment === "production" ? 0.5 : 1,
-              }}
+              className={`mb-4 flex cursor-pointer items-start gap-2.5 rounded p-3 text-[13px] border ${allowDestructive ? "border-fq-fail-line bg-fq-fail-bg" : "border-fq-line"} ${environment === "production" ? "opacity-50" : ""}`}
             >
               <input
                 type="checkbox"
                 checked={allowDestructive}
                 disabled={environment === "production"}
                 onChange={(e) => setAllowDestructive(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-red-500"
+                className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
               />
-              <span className="text-slate-300">
+              <span className="text-fq-soft">
                 Allow destructive tests (write/delete BOLA).
-                <span className="block text-[11px] text-slate-500">
+                <span className="block text-[11px] text-fq-muted">
                   Off by default. Disabled entirely on production targets. Write
                   tests create a throwaway object, try to mutate it as another
                   user, then delete it — only objects the scan creates are touched.
@@ -1641,7 +1574,7 @@ export default function ShieldApp({ user, onLogout }) {
 
             {allowDestructive && environment !== "production" && (
               <div className="mb-4">
-                <label className="mb-1 block text-xs font-medium text-slate-400">
+                <label className="mb-1 block text-xs font-medium text-fq-muted">
                   Create bodies for write tests (JSON, keyed by collection path)
                 </label>
                 <textarea
@@ -1650,22 +1583,20 @@ export default function ShieldApp({ user, onLogout }) {
                   rows={4}
                   spellCheck={false}
                   placeholder={'{\n  "/api/orders": { "item": "test", "amount": 1 },\n  "/accounts/{accountId}/cards": { "pan": "4111111111111111" }\n}'}
-                  className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
-                  style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+                  className="bg-fq-app border border-fq-line-strong w-full rounded px-2.5 py-2 font-fq-mono text-xs text-fq-text"
                 />
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-fq-muted">
                   Needed to run write/delete BOLA: the sample body used to create
                   the throwaway object. Without it, only read-side tests run. For a
                   nested resource, key the body by its templated collection path
-                  (e.g. <span className="font-mono">/accounts/{"{accountId}"}/cards</span>).
+                  (e.g. <span className="font-fq-mono">/accounts/{"{accountId}"}/cards</span>).
                 </p>
 
                 {/* Mass assignment (API3) — M7. Destructive (creates throwaway objects). */}
-                <div className="mt-4 rounded-lg p-3"
-                     style={{ background: "rgba(0,0,0,0.2)", border: "1px solid rgba(255,255,255,0.08)" }}>
+                <div className="bg-fq-app border border-fq-line mt-4 rounded p-3">
                   <div className="mb-2">
-                    <div className="text-[12px] font-bold text-slate-200">Mass assignment (API3)</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[12px] font-semibold text-fq-soft">Mass assignment (API3)</div>
+                    <div className="text-[11px] text-fq-muted">
                       Creates a throwaway object with sensitive fields injected
                       (isAdmin, role, balance…) and checks whether the server bound
                       them. Each object is deleted after.
@@ -1686,8 +1617,7 @@ export default function ShieldApp({ user, onLogout }) {
                   <button
                     type="button"
                     onClick={addMassOp}
-                    className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
-                    style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                    className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
                   >
                     <Plus size={13} /> Add create endpoint
                   </button>
@@ -1697,14 +1627,13 @@ export default function ShieldApp({ user, onLogout }) {
 
             {/* Broken authentication (API2) — M8. Read-only; safe in any environment. */}
             <div
-              className="mb-4 rounded-lg p-3"
-              style={{ background: "rgba(16,185,129,0.05)", border: "1px solid rgba(16,185,129,0.2)" }}
+              className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
             >
               <div className="mb-2 flex items-center gap-2">
-                <Lock size={14} className="text-emerald-300" />
+                <Lock size={14} className="text-fq-pass" />
                 <div>
-                  <div className="text-[12px] font-bold text-slate-200">Broken authentication (API2)</div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[12px] font-semibold text-fq-soft">Broken authentication (API2)</div>
+                  <div className="text-[11px] text-fq-muted">
                     Read-only. For each protected endpoint, establishes an authenticated
                     baseline, then checks whether the server accepts no credential, an
                     invalid token, or (for JWTs) an alg:none / stripped / tampered signature.
@@ -1727,8 +1656,7 @@ export default function ShieldApp({ user, onLogout }) {
               <button
                 type="button"
                 onClick={addAuthEp}
-                className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
-                style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
               >
                 <Plus size={13} /> Add protected endpoint
               </button>
@@ -1736,14 +1664,13 @@ export default function ShieldApp({ user, onLogout }) {
 
             {/* Broken function level authorization (API5) — M10. Read-only safe; write ops gated. */}
             <div
-              className="mb-4 rounded-lg p-3"
-              style={{ background: "rgba(99,102,241,0.05)", border: "1px solid rgba(99,102,241,0.22)" }}
+              className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
             >
               <div className="mb-2 flex items-center gap-2">
-                <UserCog size={14} className="text-indigo-300" />
+                <UserCog size={14} className="text-fq-soft" />
                 <div>
-                  <div className="text-[12px] font-bold text-slate-200">Function-level authz (API5)</div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[12px] font-semibold text-fq-soft">Function-level authz (API5)</div>
+                  <div className="text-[11px] text-fq-muted">
                     Checks whether a lesser identity (and, optionally, an anonymous caller)
                     can invoke admin-only functions. Pick which account is the admin
                     baseline; every other account with a secret is treated as a lesser
@@ -1755,12 +1682,11 @@ export default function ShieldApp({ user, onLogout }) {
 
               <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1 block text-[11px] text-slate-500">Admin baseline account (optional)</span>
+                  <span className="mb-1 block text-[11px] text-fq-muted">Admin baseline account (optional)</span>
                   <select
                     value={bflaAdminLabel}
                     onChange={(e) => setBflaAdminLabel(e.target.value)}
-                    className="w-full rounded-lg px-2 py-2 text-sm text-slate-200"
-                    style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+                    className="bg-fq-app border border-fq-line-strong w-full h-8 rounded px-2 text-[13px] text-fq-text"
                   >
                     <option value="">None</option>
                     {accounts.filter((a) => a.secret.trim()).map((a, i) => (
@@ -1768,12 +1694,12 @@ export default function ShieldApp({ user, onLogout }) {
                     ))}
                   </select>
                 </label>
-                <label className="flex items-end gap-2 pb-2 text-sm text-slate-300">
+                <label className="flex items-end gap-2 pb-2 text-[13px] text-fq-soft">
                   <input
                     type="checkbox"
                     checked={bflaIncludeUnauth}
                     onChange={(e) => setBflaIncludeUnauth(e.target.checked)}
-                    className="h-4 w-4 accent-indigo-500"
+                    className="h-4 w-4 accent-[var(--fq-action)]"
                   />
                   <span>Also probe unauthenticated</span>
                 </label>
@@ -1795,8 +1721,7 @@ export default function ShieldApp({ user, onLogout }) {
               <button
                 type="button"
                 onClick={addBflaOp}
-                className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
-                style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
               >
                 <Plus size={13} /> Add privileged operation
               </button>
@@ -1804,14 +1729,13 @@ export default function ShieldApp({ user, onLogout }) {
 
             {/* Improper inventory management (API9) — M12. Read-only; safe in any environment. */}
             <div
-              className="mb-4 rounded-lg p-3"
-              style={{ background: "rgba(45,212,191,0.05)", border: "1px solid rgba(45,212,191,0.22)" }}
+              className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
             >
               <div className="mb-2 flex items-center gap-2">
-                <Boxes size={14} className="text-teal-300" />
+                <Boxes size={14} className="text-fq-soft" />
                 <div>
-                  <div className="text-[12px] font-bold text-slate-200">API inventory (API9)</div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[12px] font-semibold text-fq-soft">API inventory (API9)</div>
+                  <div className="text-[11px] text-fq-muted">
                     Read-only. Finds deprecated or undocumented API versions still
                     reachable, and endpoints that answer but appear in no spec
                     (shadow/zombie routes). A control probe suppresses servers that
@@ -1820,7 +1744,7 @@ export default function ShieldApp({ user, onLogout }) {
                 </div>
               </div>
 
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
                 API versions
               </div>
               <div className="space-y-3">
@@ -1838,13 +1762,12 @@ export default function ShieldApp({ user, onLogout }) {
               <button
                 type="button"
                 onClick={addInvVersion}
-                className="mt-2 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
-                style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
               >
                 <Plus size={13} /> Add version inventory
               </button>
 
-              <div className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <div className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
                 Documented vs. reachable endpoints
               </div>
               <div className="space-y-3">
@@ -1862,8 +1785,7 @@ export default function ShieldApp({ user, onLogout }) {
               <button
                 type="button"
                 onClick={addInvEndpoint}
-                className="mt-2 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
-                style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
               >
                 <Plus size={13} /> Add endpoint inventory
               </button>
@@ -1872,14 +1794,13 @@ export default function ShieldApp({ user, onLogout }) {
             {/* Unrestricted resource consumption (API4) — M9. Staging only (bursts traffic). */}
             {environment !== "production" && (
               <div
-                className="mb-4 rounded-lg p-3"
-                style={{ background: "rgba(249,115,22,0.05)", border: "1px solid rgba(249,115,22,0.22)" }}
+                className="mb-4 rounded border border-fq-line bg-fq-raised p-3"
               >
                 <div className="mb-2 flex items-center gap-2">
-                  <Gauge size={14} className="text-orange-300" />
+                  <Gauge size={14} className="text-fq-warn" />
                   <div>
-                    <div className="text-[12px] font-bold text-slate-200">Resource consumption (API4)</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[12px] font-semibold text-fq-soft">Resource consumption (API4)</div>
+                    <div className="text-[11px] text-fq-muted">
                       Staging only. Fires a small, capped burst to check for missing rate
                       limiting, and requests a huge page size to check for a missing
                       pagination cap. Read-only; disabled on production.
@@ -1887,7 +1808,7 @@ export default function ShieldApp({ user, onLogout }) {
                   </div>
                 </div>
 
-                <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
                   Rate-limit endpoints
                 </div>
                 <div className="space-y-3">
@@ -1905,13 +1826,12 @@ export default function ShieldApp({ user, onLogout }) {
                 <button
                   type="button"
                   onClick={addRateOp}
-                  className="mt-2 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
-                  style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                  className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
                 >
                   <Plus size={13} /> Add rate-limit endpoint
                 </button>
 
-                <div className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <div className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
                   Pagination collections
                 </div>
                 <div className="space-y-3">
@@ -1929,8 +1849,7 @@ export default function ShieldApp({ user, onLogout }) {
                 <button
                   type="button"
                   onClick={addPageOp}
-                  className="mt-2 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
-                  style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                  className="border border-fq-line-strong mt-2 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
                 >
                   <Plus size={13} /> Add pagination collection
                 </button>
@@ -1940,22 +1859,18 @@ export default function ShieldApp({ user, onLogout }) {
             {/* Server-side request forgery (API7) — M11. Staging only; distinct consent. */}
             {environment !== "production" && (
               <div
-                className="mb-4 rounded-lg p-3"
-                style={{
-                  background: ssrfConsent ? "rgba(244,63,94,0.06)" : "rgba(255,255,255,0.02)",
-                  border: `1px solid ${ssrfConsent ? "rgba(244,63,94,0.3)" : "rgba(255,255,255,0.06)"}`,
-                }}
+                className={`mb-4 rounded p-3 border ${ssrfConsent ? "border-fq-warn bg-fq-warn-bg" : "border-fq-line"}`}
               >
-                <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
                   <input
                     type="checkbox"
                     checked={ssrfConsent}
                     onChange={(e) => setSsrfConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-rose-500"
+                    className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
                   />
-                  <span className="text-slate-300">
+                  <span className="text-fq-soft">
                     Enable SSRF tests (server-side request forgery).
-                    <span className="block text-[11px] text-slate-500">
+                    <span className="block text-[11px] text-fq-muted">
                       Injects a one-time, Flasqo-controlled callback URL into a
                       URL-accepting feature (webhook, import-from-URL, avatar
                       fetcher). A callback we receive proves the server made an
@@ -1968,15 +1883,15 @@ export default function ShieldApp({ user, onLogout }) {
                 {ssrfConsent && (
                   <div className="mt-3">
                     <div className="mb-1 flex items-center gap-2">
-                      <Radio size={14} className="text-rose-300" />
-                      <div className="text-[12px] font-bold text-slate-200">URL-accepting operations (API7)</div>
+                      <Radio size={14} className="text-fq-soft" />
+                      <div className="text-[12px] font-semibold text-fq-soft">URL-accepting operations (API7)</div>
                     </div>
-                    <label className="mb-3 flex items-center gap-2 text-xs text-slate-400">
+                    <label className="mb-3 flex items-center gap-2 text-xs text-fq-muted">
                       <input
                         type="checkbox"
                         checked={ssrfIncludeInband}
                         onChange={(e) => setSsrfIncludeInband(e.target.checked)}
-                        className="h-4 w-4 accent-rose-500"
+                        className="h-4 w-4 accent-[var(--fq-action)]"
                       />
                       <span>Also try the in-band internal-metadata differential (when no callback fires)</span>
                     </label>
@@ -1995,8 +1910,7 @@ export default function ShieldApp({ user, onLogout }) {
                     <button
                       type="button"
                       onClick={addSsrfOp}
-                      className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
-                      style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                      className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
                     >
                       <Plus size={13} /> Add URL-accepting operation
                     </button>
@@ -2008,22 +1922,18 @@ export default function ShieldApp({ user, onLogout }) {
             {/* Unsafe consumption of third-party APIs (API10) — M13. Staging only; distinct consent. */}
             {environment !== "production" && (
               <div
-                className="mb-4 rounded-lg p-3"
-                style={{
-                  background: consumeConsent ? "rgba(251,191,36,0.06)" : "rgba(255,255,255,0.02)",
-                  border: `1px solid ${consumeConsent ? "rgba(251,191,36,0.3)" : "rgba(255,255,255,0.06)"}`,
-                }}
+                className={`mb-4 rounded p-3 border ${consumeConsent ? "border-fq-warn bg-fq-warn-bg" : "border-fq-line"}`}
               >
-                <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
                   <input
                     type="checkbox"
                     checked={consumeConsent}
                     onChange={(e) => setConsumeConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-amber-500"
+                    className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
                   />
-                  <span className="text-slate-300">
+                  <span className="text-fq-soft">
                     Enable third-party consumption tests (API10).
-                    <span className="block text-[11px] text-slate-500">
+                    <span className="block text-[11px] text-fq-muted">
                       Flasqo plays a malicious upstream: for a feature that ingests
                       data from a URL (import-from-URL, webhook result, avatar/preview
                       fetcher), we serve a 302 and a canary and watch whether the
@@ -2037,20 +1947,20 @@ export default function ShieldApp({ user, onLogout }) {
                 {consumeConsent && (
                   <div className="mt-3">
                     <div className="mb-1 flex items-center gap-2">
-                      <Network size={14} className="text-amber-300" />
-                      <div className="text-[12px] font-bold text-slate-200">URL-ingesting operations (API10)</div>
+                      <Network size={14} className="text-fq-warn" />
+                      <div className="text-[12px] font-semibold text-fq-soft">URL-ingesting operations (API10)</div>
                     </div>
-                    <div className="mb-3 flex flex-wrap gap-4 text-xs text-slate-400">
+                    <div className="mb-3 flex flex-wrap gap-4 text-xs text-fq-muted">
                       <label className="flex items-center gap-2">
                         <input type="checkbox" checked={consumeRedirect}
                           onChange={(e) => setConsumeRedirect(e.target.checked)}
-                          className="h-4 w-4 accent-amber-500" />
+                          className="h-4 w-4 accent-[var(--fq-action)]" />
                         <span>Blind redirect-following</span>
                       </label>
                       <label className="flex items-center gap-2">
                         <input type="checkbox" checked={consumeReflection}
                           onChange={(e) => setConsumeReflection(e.target.checked)}
-                          className="h-4 w-4 accent-amber-500" />
+                          className="h-4 w-4 accent-[var(--fq-action)]" />
                         <span>Unvalidated reflection</span>
                       </label>
                     </div>
@@ -2069,8 +1979,7 @@ export default function ShieldApp({ user, onLogout }) {
                     <button
                       type="button"
                       onClick={addConsumeOp}
-                      className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
-                      style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                      className="border border-fq-line-strong mt-3 inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
                     >
                       <Plus size={13} /> Add URL-ingesting operation
                     </button>
@@ -2081,24 +1990,19 @@ export default function ShieldApp({ user, onLogout }) {
 
             {/* Money-flow (race / double-spend) — M4a. Staging only; a distinct consent. */}
             <div
-              className="mb-4 rounded-lg p-3"
-              style={{
-                background: moneyFlowConsent ? "rgba(234,179,8,0.06)" : "rgba(255,255,255,0.02)",
-                border: `1px solid ${moneyFlowConsent ? "rgba(234,179,8,0.3)" : "rgba(255,255,255,0.06)"}`,
-                opacity: environment === "production" ? 0.5 : 1,
-              }}
+              className={`mb-4 rounded p-3 border ${moneyFlowConsent ? "border-fq-warn bg-fq-warn-bg" : "border-fq-line"} ${environment === "production" ? "opacity-50" : ""}`}
             >
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
                 <input
                   type="checkbox"
                   checked={moneyFlowConsent}
                   disabled={environment === "production"}
                   onChange={(e) => setMoneyFlowConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-yellow-500"
+                  className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
                 />
-                <span className="text-slate-300">
+                <span className="text-fq-soft">
                   Enable money-flow tests (race / double-spend).
-                  <span className="block text-[11px] text-slate-500">
+                  <span className="block text-[11px] text-fq-muted">
                     Fires an operation many times at once to see if a
                     check-then-act flow (withdraw, redeem, transfer) can run more
                     times than allowed. These execute REAL, irreversible
@@ -2165,18 +2069,18 @@ export default function ShieldApp({ user, onLogout }) {
                 </div>
               )}
               {environment === "production" && (
-                <p className="mt-2 text-[11px] text-slate-500">
+                <p className="mt-2 text-[11px] text-fq-muted">
                   Money-flow tests are disabled on production targets.
                 </p>
               )}
             </div>
 
-            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-300">
+            <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-fq-soft">
               <input
                 type="checkbox"
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-cyan-500"
+                className="mt-0.5 h-4 w-4 accent-[var(--fq-action)]"
               />
               <span>
                 I authorize Flasqo Shield to run security tests against this
@@ -2188,24 +2092,14 @@ export default function ShieldApp({ user, onLogout }) {
         )}
 
         {current.id === "run" && (
-          <div className="space-y-6">
-          <SectionCard className="text-center">
-            <div
-              className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl"
-              style={{
-                background: "linear-gradient(135deg,#0e7490,#0f766e)",
-                border: "1px solid rgba(45,212,191,0.4)",
-              }}
-            >
-              <ShieldCheck size={30} className="text-cyan-200" />
-            </div>
-            <h2 className="mb-2 text-lg font-bold text-white">Ready to scan</h2>
-            <p className="mx-auto mb-5 max-w-md text-sm text-slate-400">
-              Run the read-only configuration scan (OWASP API8), or the
-              multi-identity authorization scan (BOLA/IDOR) that uses your test
-              accounts to find objects one user can reach that belong to another.
+          <div className="space-y-4">
+          <SectionCard>
+            <h2 className="text-sm font-semibold text-fq-text">Ready to scan</h2>
+            <p className="mb-4 mt-1 max-w-2xl text-xs leading-relaxed text-fq-muted">
+              Each scan runs on its own. A scan is unavailable until its requirements from the earlier
+              steps are met; hover it to see what is missing.
             </p>
-            <div className="mx-auto mb-6 max-w-md space-y-1.5 text-left text-xs text-slate-500">
+            <div className="mb-4 max-w-md space-y-1.5 text-xs text-fq-muted">
               <SummaryRow label="Target" value={target} />
               <SummaryRow label="Environment" value={environment} />
               <SummaryRow label="Accounts" value={`${accounts.length} roles`} />
@@ -2226,29 +2120,29 @@ export default function ShieldApp({ user, onLogout }) {
                 }
               />
             </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="shield-run-buttons">
             <button
               type="button"
               onClick={runScan}
               disabled={scanning || !consent || !targetInfo.ok}
-              className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-slate-950 transition-opacity disabled:opacity-40"
-              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+              className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-transparent bg-fq-action font-semibold text-fq-on-action hover:bg-fq-action-hover"
               title={!consent ? "Consent required (Scope & consent step)" : "Run configuration scan"}
             >
               {scanning && scanKind === "config" ? (
                 <>
                   <span
-                    className="h-4 w-4 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900"
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-fq-on-action/40 border-t-fq-on-action"
                     aria-hidden="true"
                   />
                   Scanning…
                 </>
               ) : (
                 <>
-                  <PlayCircle size={17} /> Run configuration scan
+                  <PlayCircle size={14} /> Run configuration scan
                 </>
               )}
             </button>
-            <div className="mt-3">
+            <div className="contents">
               <button
                 type="button"
                 onClick={runBolaScan}
@@ -2256,8 +2150,7 @@ export default function ShieldApp({ user, onLogout }) {
                   scanning || !consent || !targetInfo.ok || !ownershipConfirmed ||
                   accounts.filter((a) => a.secret.trim()).length < 2
                 }
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#67e8f9", background: "rgba(34,211,238,0.08)", border: "1px solid rgba(34,211,238,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title={
                   !ownershipConfirmed ? "Verify ownership first (Ownership step)"
                   : accounts.filter((a) => a.secret.trim()).length < 2 ? "Add at least two accounts with credentials"
@@ -2267,17 +2160,17 @@ export default function ShieldApp({ user, onLogout }) {
               >
                 {scanning && scanKind === "bola" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-300/40 border-t-cyan-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <Users size={17} /> Run authorization scan (BOLA)
+                    <Users size={14} /> Run authorization scan (BOLA)
                   </>
                 )}
               </button>
             </div>
-            <div className="mt-3">
+            <div className="contents">
               <button
                 type="button"
                 onClick={runRaceScan}
@@ -2287,8 +2180,7 @@ export default function ShieldApp({ user, onLogout }) {
                   accounts.filter((a) => a.secret.trim()).length < 1 ||
                   operations.filter((o) => o.path.trim()).length < 1
                 }
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#fde68a", background: "rgba(234,179,8,0.08)", border: "1px solid rgba(234,179,8,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title={
                   environment === "production" ? "Money-flow tests are not allowed on production"
                   : !moneyFlowConsent ? "Enable money-flow tests in Scope & consent"
@@ -2300,17 +2192,17 @@ export default function ShieldApp({ user, onLogout }) {
               >
                 {scanning && scanKind === "race" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-yellow-300/40 border-t-yellow-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <Zap size={17} /> Run money-flow scan (race)
+                    <Zap size={14} /> Run money-flow scan (race)
                   </>
                 )}
               </button>
             </div>
-            <div className="mt-3 flex flex-wrap justify-center gap-3">
+            <div className="contents">
               <button
                 type="button"
                 onClick={runAmountScan}
@@ -2320,18 +2212,17 @@ export default function ShieldApp({ user, onLogout }) {
                   accounts.filter((a) => a.secret.trim()).length < 1 ||
                   amountOps.filter((o) => o.path.trim()).length < 1
                 }
-                className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#fde68a", background: "rgba(234,179,8,0.08)", border: "1px solid rgba(234,179,8,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title="Run the negative / malformed amount validation scan"
               >
                 {scanning && scanKind === "amount" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-yellow-300/40 border-t-yellow-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <Coins size={16} /> Run amount scan
+                    <Coins size={14} /> Run amount scan
                   </>
                 )}
               </button>
@@ -2344,23 +2235,22 @@ export default function ShieldApp({ user, onLogout }) {
                   accounts.filter((a) => a.secret.trim()).length < 1 ||
                   idemOps.filter((o) => o.path.trim()).length < 1
                 }
-                className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#fde68a", background: "rgba(234,179,8,0.08)", border: "1px solid rgba(234,179,8,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title="Run the idempotency-key replay (double-charge) scan"
               >
                 {scanning && scanKind === "idempotency" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-yellow-300/40 border-t-yellow-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <FileText size={16} /> Run idempotency scan
+                    <FileText size={14} /> Run idempotency scan
                   </>
                 )}
               </button>
             </div>
-            <div className="mt-3">
+            <div className="contents">
               <button
                 type="button"
                 onClick={runMassAssignScan}
@@ -2370,8 +2260,7 @@ export default function ShieldApp({ user, onLogout }) {
                   accounts.filter((a) => a.secret.trim()).length < 1 ||
                   massOps.filter((o) => o.collectionPath.trim()).length < 1
                 }
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#c4b5fd", background: "rgba(139,92,246,0.1)", border: "1px solid rgba(139,92,246,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title={
                   environment === "production" ? "Mass-assignment tests are not allowed on production"
                   : !allowDestructive ? "Enable destructive tests in Scope & consent (this creates objects)"
@@ -2382,17 +2271,17 @@ export default function ShieldApp({ user, onLogout }) {
               >
                 {scanning && scanKind === "mass" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-violet-300/40 border-t-violet-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <KeyRound size={17} /> Run mass-assignment scan
+                    <KeyRound size={14} /> Run mass-assignment scan
                   </>
                 )}
               </button>
             </div>
-            <div className="mt-3">
+            <div className="contents">
               <button
                 type="button"
                 onClick={runAuthScan}
@@ -2401,8 +2290,7 @@ export default function ShieldApp({ user, onLogout }) {
                   accounts.filter((a) => a.secret.trim()).length < 1 ||
                   authEps.filter((e) => e.path.trim()).length < 1
                 }
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#6ee7b7", background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title={
                   !ownershipConfirmed ? "Verify ownership first (Ownership step)"
                   : accounts.filter((a) => a.secret.trim()).length < 1 ? "Add an account credential (Accounts step)"
@@ -2412,17 +2300,17 @@ export default function ShieldApp({ user, onLogout }) {
               >
                 {scanning && scanKind === "auth" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-300/40 border-t-emerald-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <Lock size={17} /> Run authentication scan
+                    <Lock size={14} /> Run authentication scan
                   </>
                 )}
               </button>
             </div>
-            <div className="mt-3">
+            <div className="contents">
               <button
                 type="button"
                 onClick={runResourceScan}
@@ -2433,8 +2321,7 @@ export default function ShieldApp({ user, onLogout }) {
                   (rateOps.filter((o) => o.path.trim()).length < 1 &&
                    pageOps.filter((o) => o.collectionPath.trim()).length < 1)
                 }
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#fdba74", background: "rgba(249,115,22,0.1)", border: "1px solid rgba(249,115,22,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title={
                   environment === "production" ? "Resource-consumption tests are not allowed on production"
                   : !ownershipConfirmed ? "Verify ownership first (Ownership step)"
@@ -2446,17 +2333,17 @@ export default function ShieldApp({ user, onLogout }) {
               >
                 {scanning && scanKind === "resource" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-orange-300/40 border-t-orange-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <Gauge size={17} /> Run resource-consumption scan
+                    <Gauge size={14} /> Run resource-consumption scan
                   </>
                 )}
               </button>
             </div>
-            <div className="mt-3">
+            <div className="contents">
               <button
                 type="button"
                 onClick={runBflaScan}
@@ -2466,8 +2353,7 @@ export default function ShieldApp({ user, onLogout }) {
                   (accounts.filter((a) => a.secret.trim() && (a.label || a.role) !== bflaAdminLabel).length < 1 &&
                    !bflaIncludeUnauth)
                 }
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#a5b4fc", background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title={
                   !ownershipConfirmed ? "Verify ownership first (Ownership step)"
                   : bflaOps.filter((o) => o.path.trim()).length < 1 ? "Add a privileged operation (Scope & consent)"
@@ -2478,17 +2364,17 @@ export default function ShieldApp({ user, onLogout }) {
               >
                 {scanning && scanKind === "bfla" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-300/40 border-t-indigo-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <UserCog size={17} /> Run function-level authz scan
+                    <UserCog size={14} /> Run function-level authz scan
                   </>
                 )}
               </button>
             </div>
-            <div className="mt-3">
+            <div className="contents">
               <button
                 type="button"
                 onClick={runSsrfScan}
@@ -2497,8 +2383,7 @@ export default function ShieldApp({ user, onLogout }) {
                   !ssrfConsent || environment === "production" ||
                   ssrfOps.filter((o) => o.path.trim()).length < 1
                 }
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#fda4af", background: "rgba(244,63,94,0.1)", border: "1px solid rgba(244,63,94,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title={
                   !ownershipConfirmed ? "Verify ownership first (Ownership step)"
                   : environment === "production" ? "SSRF tests are staging-only"
@@ -2509,17 +2394,17 @@ export default function ShieldApp({ user, onLogout }) {
               >
                 {scanning && scanKind === "ssrf" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-rose-300/40 border-t-rose-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <Radio size={17} /> Run SSRF scan
+                    <Radio size={14} /> Run SSRF scan
                   </>
                 )}
               </button>
             </div>
-            <div className="mt-3">
+            <div className="contents">
               <button
                 type="button"
                 onClick={runInventoryScan}
@@ -2528,8 +2413,7 @@ export default function ShieldApp({ user, onLogout }) {
                   (invVersions.filter((v) => v.pathTemplate.trim() && v.current.trim()).length < 1 &&
                    invEndpoints.filter((e) => e.documented.trim() || e.candidates.trim()).length < 1)
                 }
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#5eead4", background: "rgba(45,212,191,0.1)", border: "1px solid rgba(45,212,191,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title={
                   !ownershipConfirmed ? "Verify ownership first (Ownership step)"
                   : (invVersions.filter((v) => v.pathTemplate.trim() && v.current.trim()).length < 1 &&
@@ -2540,17 +2424,17 @@ export default function ShieldApp({ user, onLogout }) {
               >
                 {scanning && scanKind === "inventory" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-teal-300/40 border-t-teal-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <Boxes size={17} /> Run inventory scan
+                    <Boxes size={14} /> Run inventory scan
                   </>
                 )}
               </button>
             </div>
-            <div className="mt-3">
+            <div className="contents">
               <button
                 type="button"
                 onClick={runConsumeScan}
@@ -2559,8 +2443,7 @@ export default function ShieldApp({ user, onLogout }) {
                   !consumeConsent || environment === "production" ||
                   consumeOps.filter((o) => o.path.trim()).length < 1
                 }
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
-                style={{ color: "#fcd34d", background: "rgba(251,191,36,0.1)", border: "1px solid rgba(251,191,36,0.4)" }}
+                className="inline-flex h-8 w-full items-center gap-2 rounded border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-fq-line-strong bg-fq-raised text-fq-text hover:bg-fq-selected"
                 title={
                   !ownershipConfirmed ? "Verify ownership first (Ownership step)"
                   : environment === "production" ? "Unsafe-consumption tests are staging-only"
@@ -2571,19 +2454,19 @@ export default function ShieldApp({ user, onLogout }) {
               >
                 {scanning && scanKind === "consume" ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-amber-300/40 border-t-amber-300" aria-hidden="true" />
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-line-strong border-t-fq-text" aria-hidden="true" />
                     Scanning…
                   </>
                 ) : (
                   <>
-                    <Network size={17} /> Run third-party consumption scan
+                    <Network size={14} /> Run third-party consumption scan
                   </>
                 )}
               </button>
             </div>
+            </div>
             {scanError && (
-              <div className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-lg p-3 text-left text-xs text-red-300"
-                   style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
+              <div role="alert" className="bg-fq-fail-bg border border-fq-fail-line mt-4 flex max-w-2xl items-start gap-2 rounded p-3 text-xs text-fq-fail">
                 <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
                 <span>{scanError}</span>
               </div>
@@ -2607,9 +2490,9 @@ export default function ShieldApp({ user, onLogout }) {
         {current.id === "report" && (
           !result && !bolaResult && !moneyResult && !amountResult && !idemResult && !massResult && !authResult && !resourceResult && !bflaResult && !ssrfResult && !inventoryResult && !consumeResult ? (
             <SectionCard className="text-center">
-              <FileSearch size={30} className="mx-auto mb-3 text-slate-600" />
-              <h2 className="mb-2 text-lg font-bold text-white">Findings & report</h2>
-              <p className="mx-auto max-w-md text-sm text-slate-400">
+              <FileSearch size={30} className="mx-auto mb-3 text-fq-muted" />
+              <h2 className="mb-1 text-sm font-semibold text-fq-text">Findings & report</h2>
+              <p className="mx-auto max-w-md text-[13px] text-fq-muted">
                 No scan yet. Run a scan from the Run step and the findings — each
                 with the exact request that proves it, a severity and fix guidance
                 — will appear here.
@@ -2675,12 +2558,12 @@ export default function ShieldApp({ user, onLogout }) {
         )}
 
         {/* Footer nav */}
-        <div className="mt-6 flex items-center justify-between">
+        <div className="mt-4 flex items-center justify-between">
           <button
             type="button"
             onClick={() => goTo(Math.max(stepIndex - 1, 0))}
             disabled={stepIndex === 0}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-slate-400 hover:text-white disabled:opacity-30"
+            className="h-8 rounded border border-fq-line-strong px-3 text-[13px] text-fq-text hover:bg-fq-raised disabled:cursor-not-allowed disabled:opacity-40"
           >
             Back
           </button>
@@ -2689,23 +2572,21 @@ export default function ShieldApp({ user, onLogout }) {
               type="button"
               onClick={advance}
               disabled={!canAdvance}
-              className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-slate-950 transition-opacity disabled:opacity-40"
-              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+              className="inline-flex h-8 items-center gap-2 rounded bg-fq-action px-3 text-[13px] font-semibold text-fq-on-action hover:bg-fq-action-hover disabled:cursor-not-allowed disabled:opacity-40"
             >
               Continue <ArrowRight size={15} />
             </button>
           )}
         </div>
-      </div>
-    </ModuleLayout>
+    </Page>
   );
 }
 
 function SummaryRow({ label, value }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-white/5 py-1">
-      <span className="text-slate-500">{label}</span>
-      <span className="truncate text-slate-300">{value || "—"}</span>
+    <div className="flex items-center justify-between gap-4 border-b border-fq-line py-1">
+      <span className="text-fq-muted">{label}</span>
+      <span className="truncate text-fq-soft">{value || "—"}</span>
     </div>
   );
 }
@@ -2713,19 +2594,18 @@ function SummaryRow({ label, value }) {
 // ── Report rendering ─────────────────────────────────────────────────────────
 
 const SEVERITY = {
-  critical: { label: "Critical", color: "#f87171", bg: "rgba(248,113,113,0.12)", border: "rgba(248,113,113,0.35)" },
-  high:     { label: "High",     color: "#fb923c", bg: "rgba(251,146,60,0.12)",  border: "rgba(251,146,60,0.35)" },
-  medium:   { label: "Medium",   color: "#fbbf24", bg: "rgba(251,191,36,0.12)",  border: "rgba(251,191,36,0.3)" },
-  low:      { label: "Low",      color: "#60a5fa", bg: "rgba(96,165,250,0.12)",  border: "rgba(96,165,250,0.3)" },
-  info:     { label: "Info",     color: "#94a3b8", bg: "rgba(148,163,184,0.1)",  border: "rgba(148,163,184,0.25)" },
+  critical: { label: "Critical", cls: "border-fq-fail-line bg-fq-fail-bg text-fq-fail" },
+  high:     { label: "High",     cls: "border-fq-fail-line bg-fq-fail-bg text-fq-fail" },
+  medium:   { label: "Medium",   cls: "border-fq-warn bg-fq-warn-bg text-fq-warn" },
+  low:      { label: "Low",      cls: "border-fq-line-strong bg-fq-info-bg text-fq-info" },
+  info:     { label: "Info",     cls: "border-fq-line-strong bg-fq-raised text-fq-muted" },
 };
 
 function SeverityPill({ severity }) {
   const s = SEVERITY[severity] || SEVERITY.info;
   return (
     <span
-      className="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide"
-      style={{ color: s.color, background: s.bg, border: `1px solid ${s.border}` }}
+      className={`rounded px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide border ${s.cls}`}
     >
       {s.label}
     </span>
@@ -2736,31 +2616,29 @@ function FindingCard({ finding }) {
   const ev = finding.evidence || {};
   return (
     <div
-      className="rounded-xl p-4"
-      style={{ background: "rgba(2,6,16,0.55)", border: "1px solid rgba(255,255,255,0.07)" }}
+      className="bg-fq-app border border-fq-line rounded p-4"
     >
       <div className="mb-2 flex items-start justify-between gap-3">
-        <h4 className="text-sm font-bold text-white">{finding.title}</h4>
+        <h4 className="text-[13px] font-semibold text-fq-text">{finding.title}</h4>
         <SeverityPill severity={finding.severity} />
       </div>
-      <p className="mb-3 text-xs leading-relaxed text-slate-400">{finding.description}</p>
+      <p className="mb-3 text-xs leading-relaxed text-fq-muted">{finding.description}</p>
 
       <div
-        className="mb-3 space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-        style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}
+        className="bg-fq-app border border-fq-line mb-3 space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft"
       >
-        <div className="break-all text-cyan-300/90">{ev.request}</div>
+        <div className="break-all text-fq-link">{ev.request}</div>
         {ev.response_status != null && (
-          <div className="text-slate-500">→ HTTP {ev.response_status}</div>
+          <div className="text-fq-muted">→ HTTP {ev.response_status}</div>
         )}
-        {ev.detail && <div className="break-all text-slate-400">{ev.detail}</div>}
+        {ev.detail && <div className="break-all text-fq-muted">{ev.detail}</div>}
       </div>
 
-      <div className="flex items-start gap-2 text-xs text-emerald-200/80">
-        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-emerald-400" />
-        <span><span className="font-semibold text-emerald-300">Fix: </span>{finding.remediation}</span>
+      <div className="flex items-start gap-2 text-xs text-fq-pass">
+        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-fq-pass" />
+        <span><span className="font-semibold text-fq-pass">Fix: </span>{finding.remediation}</span>
       </div>
-      <div className="mt-2 text-[10px] uppercase tracking-wider text-slate-600">{finding.owasp}</div>
+      <div className="mt-2 text-[10px] uppercase tracking-wider text-fq-muted">{finding.owasp}</div>
     </div>
   );
 }
@@ -2793,9 +2671,9 @@ function ScanReport({ result, onRescan }) {
       <SectionCard>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-white">Configuration scan report</h2>
-            <p className="mt-1 break-all text-xs text-slate-500">{result.target}</p>
-            <p className="mt-1 text-xs text-slate-500">
+            <h2 className="text-sm font-semibold text-fq-text">Configuration scan report</h2>
+            <p className="mt-1 break-all text-xs text-fq-muted">{result.target}</p>
+            <p className="mt-1 text-xs text-fq-muted">
               {result.checks_passed}/{result.checks_total} checks passed ·{" "}
               {findings.length} finding{findings.length === 1 ? "" : "s"}
             </p>
@@ -2804,16 +2682,14 @@ function ScanReport({ result, onRescan }) {
             <button
               type="button"
               onClick={downloadJson}
-              className="rounded-lg px-3 py-2 text-xs font-medium text-slate-300 hover:text-white"
-              style={{ border: "1px solid rgba(255,255,255,0.12)" }}
+              className="border border-fq-line-strong inline-flex h-[26px] items-center rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised"
             >
               Export JSON
             </button>
             <button
               type="button"
               onClick={onRescan}
-              className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-950"
-              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+              className="bg-fq-action text-fq-on-action hover:bg-fq-action-hover inline-flex h-[26px] items-center rounded px-2.5 text-xs font-semibold"
             >
               Run again
             </button>
@@ -2825,19 +2701,14 @@ function ScanReport({ result, onRescan }) {
             summary[sev] ? (
               <span
                 key={sev}
-                className="rounded-full px-3 py-1 text-xs font-semibold"
-                style={{
-                  color: SEVERITY[sev].color,
-                  background: SEVERITY[sev].bg,
-                  border: `1px solid ${SEVERITY[sev].border}`,
-                }}
+                className={`rounded px-3 py-1 text-xs font-semibold border ${SEVERITY[sev].cls}`}
               >
                 {summary[sev]} {SEVERITY[sev].label}
               </span>
             ) : null
           )}
           {findings.length === 0 && (
-            <span className="text-sm text-emerald-300">No misconfigurations found. Clean.</span>
+            <span className="text-[13px] text-fq-pass">No misconfigurations found. Clean.</span>
           )}
         </div>
       </SectionCard>
@@ -2859,41 +2730,38 @@ function BolaFindingCard({ finding }) {
   const ev = finding.evidence || {};
   return (
     <div
-      className="rounded-xl p-4"
-      style={{ background: "rgba(2,6,16,0.55)", border: "1px solid rgba(255,255,255,0.07)" }}
+      className="bg-fq-app border border-fq-line rounded p-4"
     >
       <div className="mb-2 flex items-start justify-between gap-3">
-        <h4 className="text-sm font-bold text-white">{finding.title}</h4>
+        <h4 className="text-[13px] font-semibold text-fq-text">{finding.title}</h4>
         <SeverityPill severity={finding.severity} />
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="rounded px-1.5 py-0.5 font-mono text-cyan-300/90"
-              style={{ background: "rgba(34,211,238,0.08)" }}>{finding.endpoint}</span>
-        <span className="text-slate-400">
-          <span className="text-slate-300">{finding.owner_label}</span>
-          <span className="mx-1 text-slate-600">→</span>
-          <span className="text-amber-300">{finding.actor_label}</span>
+        <span className="bg-fq-info-bg rounded px-1.5 py-0.5 font-fq-mono text-fq-link">{finding.endpoint}</span>
+        <span className="text-fq-muted">
+          <span className="text-fq-soft">{finding.owner_label}</span>
+          <span className="mx-1 text-fq-muted">→</span>
+          <span className="text-fq-warn">{finding.actor_label}</span>
         </span>
       </div>
-      <p className="mb-3 text-xs leading-relaxed text-slate-400">{finding.description}</p>
+      <p className="mb-3 text-xs leading-relaxed text-fq-muted">{finding.description}</p>
 
       <div
-        className="mb-3 space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-        style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}
+        className="bg-fq-app border border-fq-line mb-3 space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft"
       >
-        <div className="break-all text-cyan-300/90">{ev.request}</div>
-        <div className="text-slate-500">
+        <div className="break-all text-fq-link">{ev.request}</div>
+        <div className="text-fq-muted">
           owner HTTP {ev.owner_status} → actor HTTP {ev.actor_status}
           {ev.object_match ? "  · same object returned" : ""}
         </div>
-        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+        {ev.note && <div className="break-all text-fq-muted">{ev.note}</div>}
       </div>
 
-      <div className="flex items-start gap-2 text-xs text-emerald-200/80">
-        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-emerald-400" />
-        <span><span className="font-semibold text-emerald-300">Fix: </span>{finding.remediation}</span>
+      <div className="flex items-start gap-2 text-xs text-fq-pass">
+        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-fq-pass" />
+        <span><span className="font-semibold text-fq-pass">Fix: </span>{finding.remediation}</span>
       </div>
-      <div className="mt-2 text-[10px] uppercase tracking-wider text-slate-600">{finding.owasp}</div>
+      <div className="mt-2 text-[10px] uppercase tracking-wider text-fq-muted">{finding.owasp}</div>
     </div>
   );
 }
@@ -2926,10 +2794,10 @@ function BolaReport({ result, onRescan }) {
       <SectionCard>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-              <Users size={18} className="text-cyan-300" /> Authorization scan (BOLA / IDOR)
+            <h2 className="flex items-center gap-2 text-[13px] font-semibold text-fq-text">
+              <Users size={18} className="text-fq-link" /> Authorization scan (BOLA / IDOR)
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-fq-muted">
               {result.discovered} object endpoint{result.discovered === 1 ? "" : "s"} discovered ·{" "}
               {(result.tested_endpoints || []).length} tested ·{" "}
               {result.checks_passed}/{result.checks_total} checks passed ·{" "}
@@ -2938,13 +2806,11 @@ function BolaReport({ result, onRescan }) {
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={downloadJson}
-              className="rounded-lg px-3 py-2 text-xs font-medium text-slate-300 hover:text-white"
-              style={{ border: "1px solid rgba(255,255,255,0.12)" }}>
+              className="border border-fq-line-strong inline-flex h-[26px] items-center rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised">
               Export JSON
             </button>
             <button type="button" onClick={onRescan}
-              className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-950"
-              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}>
+              className="bg-fq-action text-fq-on-action hover:bg-fq-action-hover inline-flex h-[26px] items-center rounded px-2.5 text-xs font-semibold">
               Run again
             </button>
           </div>
@@ -2953,19 +2819,18 @@ function BolaReport({ result, onRescan }) {
         <div className="mt-4 flex flex-wrap gap-2">
           {order.map((sev) =>
             summary[sev] ? (
-              <span key={sev} className="rounded-full px-3 py-1 text-xs font-semibold"
-                style={{ color: SEVERITY[sev].color, background: SEVERITY[sev].bg, border: `1px solid ${SEVERITY[sev].border}` }}>
+              <span key={sev} className={`rounded px-3 py-1 text-xs font-semibold border ${SEVERITY[sev].cls}`}>
                 {summary[sev]} {SEVERITY[sev].label}
               </span>
             ) : null
           )}
           {findings.length === 0 && (
-            <span className="text-sm text-emerald-300">
+            <span className="text-[13px] text-fq-pass">
               No authorization breaks found across the tested objects.
             </span>
           )}
           {result.discovered === 0 && (
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-fq-muted">
               No object endpoints were auto-discovered — add endpoints manually to scan.
             </span>
           )}
@@ -2988,18 +2853,17 @@ function BolaReport({ result, onRescan }) {
 function OperationRow({ op, index, onChange, onRemove, canRemove }) {
   return (
     <div
-      className="rounded-lg p-3"
-      style={{ background: "rgba(2,6,16,0.5)", border: "1px solid rgba(255,255,255,0.06)" }}
+      className="bg-fq-app border border-fq-line rounded p-3"
     >
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-fq-muted">
           Operation {index + 1}
         </span>
         <button
           type="button"
           onClick={onRemove}
           disabled={!canRemove}
-          className="text-slate-500 hover:text-red-400 disabled:opacity-30"
+          className="text-fq-muted hover:text-fq-fail disabled:opacity-30"
           aria-label="Remove operation"
           title={canRemove ? "Remove operation" : "At least one operation is required"}
         >
@@ -3011,8 +2875,7 @@ function OperationRow({ op, index, onChange, onRemove, canRemove }) {
         <select
           value={op.method}
           onChange={(e) => onChange({ method: e.target.value })}
-          className="rounded-lg px-2 py-2 text-sm text-slate-200"
-          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          className="bg-fq-app border border-fq-line-strong h-8 rounded px-2 text-[13px] text-fq-text"
           aria-label="Method"
         >
           {["POST", "PUT", "PATCH", "DELETE"].map((m) => (
@@ -3030,7 +2893,7 @@ function OperationRow({ op, index, onChange, onRemove, canRemove }) {
 
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Concurrency</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Concurrency</span>
           <TextInput
             type="number" min="2" max="30"
             value={op.concurrency}
@@ -3038,7 +2901,7 @@ function OperationRow({ op, index, onChange, onRemove, canRemove }) {
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Max allowed successes</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Max allowed successes</span>
           <TextInput
             type="number" min="0"
             value={op.expectedMax}
@@ -3046,7 +2909,7 @@ function OperationRow({ op, index, onChange, onRemove, canRemove }) {
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Success marker (optional)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Success marker (optional)</span>
           <TextInput
             value={op.successContains}
             onChange={(e) => onChange({ successContains: e.target.value })}
@@ -3058,15 +2921,14 @@ function OperationRow({ op, index, onChange, onRemove, canRemove }) {
       </div>
 
       <div className="mt-2">
-        <span className="mb-1 block text-[11px] text-slate-500">Request body (JSON, optional)</span>
+        <span className="mb-1 block text-[11px] text-fq-muted">Request body (JSON, optional)</span>
         <textarea
           value={op.bodyText}
           onChange={(e) => onChange({ bodyText: e.target.value })}
           rows={2}
           spellCheck={false}
           placeholder={'{ "amount": 100 }'}
-          className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
-          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          className="bg-fq-app border border-fq-line-strong w-full rounded px-2.5 py-2 font-fq-mono text-xs text-fq-text"
         />
       </div>
     </div>
@@ -3078,48 +2940,44 @@ function MoneyFindingCard({ finding }) {
   const breakdown = ev.status_breakdown || {};
   return (
     <div
-      className="rounded-xl p-4"
-      style={{ background: "rgba(2,6,16,0.55)", border: "1px solid rgba(255,255,255,0.07)" }}
+      className="bg-fq-app border border-fq-line rounded p-4"
     >
       <div className="mb-2 flex items-start justify-between gap-3">
-        <h4 className="text-sm font-bold text-white">{finding.title}</h4>
+        <h4 className="text-[13px] font-semibold text-fq-text">{finding.title}</h4>
         <SeverityPill severity={finding.severity} />
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="rounded px-1.5 py-0.5 font-mono text-yellow-200/90"
-              style={{ background: "rgba(234,179,8,0.1)" }}>{finding.endpoint}</span>
+        <span className="bg-fq-warn-bg rounded px-1.5 py-0.5 font-fq-mono text-fq-warn">{finding.endpoint}</span>
         {ev.concurrency != null && (
-          <span className="text-slate-400">{ev.concurrency}× concurrent</span>
+          <span className="text-fq-muted">{ev.concurrency}× concurrent</span>
         )}
       </div>
-      <p className="mb-3 text-xs leading-relaxed text-slate-400">{finding.description}</p>
+      <p className="mb-3 text-xs leading-relaxed text-fq-muted">{finding.description}</p>
 
       <div
-        className="mb-3 space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-        style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}
+        className="bg-fq-app border border-fq-line mb-3 space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft"
       >
-        <div className="break-all text-yellow-200/90">{ev.request}</div>
-        <div className="text-slate-500">
+        <div className="break-all text-fq-warn">{ev.request}</div>
+        <div className="text-fq-muted">
           {ev.success_count} succeeded · at most {ev.expected_max_successes} should have
         </div>
         {Object.keys(breakdown).length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
             {Object.entries(breakdown).map(([code, n]) => (
-              <span key={code} className="rounded px-1.5 py-0.5 text-slate-300"
-                    style={{ background: "rgba(255,255,255,0.05)" }}>
+              <span key={code} className="bg-fq-raised rounded px-1.5 py-0.5 text-fq-soft">
                 {n}× {code}
               </span>
             ))}
           </div>
         )}
-        {ev.note && <div className="break-all pt-1 text-slate-400">{ev.note}</div>}
+        {ev.note && <div className="break-all pt-1 text-fq-muted">{ev.note}</div>}
       </div>
 
-      <div className="flex items-start gap-2 text-xs text-emerald-200/80">
-        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-emerald-400" />
-        <span><span className="font-semibold text-emerald-300">Fix: </span>{finding.remediation}</span>
+      <div className="flex items-start gap-2 text-xs text-fq-pass">
+        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-fq-pass" />
+        <span><span className="font-semibold text-fq-pass">Fix: </span>{finding.remediation}</span>
       </div>
-      <div className="mt-2 text-[10px] uppercase tracking-wider text-slate-600">{finding.owasp}</div>
+      <div className="mt-2 text-[10px] uppercase tracking-wider text-fq-muted">{finding.owasp}</div>
     </div>
   );
 }
@@ -3153,10 +3011,10 @@ function MoneyReport({ result, onRescan }) {
       <SectionCard>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-              <Coins size={18} className="text-yellow-300" /> Money-flow scan (race / double-spend)
+            <h2 className="flex items-center gap-2 text-[13px] font-semibold text-fq-text">
+              <Coins size={18} className="text-fq-warn" /> Money-flow scan (race / double-spend)
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-fq-muted">
               {opsTested} operation{opsTested === 1 ? "" : "s"} tested ·{" "}
               {result.checks_passed}/{result.checks_total} resisted the race ·{" "}
               {findings.length} finding{findings.length === 1 ? "" : "s"} ·{" "}
@@ -3165,13 +3023,11 @@ function MoneyReport({ result, onRescan }) {
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={downloadJson}
-              className="rounded-lg px-3 py-2 text-xs font-medium text-slate-300 hover:text-white"
-              style={{ border: "1px solid rgba(255,255,255,0.12)" }}>
+              className="border border-fq-line-strong inline-flex h-[26px] items-center rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised">
               Export JSON
             </button>
             <button type="button" onClick={onRescan}
-              className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-950"
-              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}>
+              className="bg-fq-action text-fq-on-action hover:bg-fq-action-hover inline-flex h-[26px] items-center rounded px-2.5 text-xs font-semibold">
               Run again
             </button>
           </div>
@@ -3180,14 +3036,13 @@ function MoneyReport({ result, onRescan }) {
         <div className="mt-4 flex flex-wrap gap-2">
           {order.map((sev) =>
             summary[sev] ? (
-              <span key={sev} className="rounded-full px-3 py-1 text-xs font-semibold"
-                style={{ color: SEVERITY[sev].color, background: SEVERITY[sev].bg, border: `1px solid ${SEVERITY[sev].border}` }}>
+              <span key={sev} className={`rounded px-3 py-1 text-xs font-semibold border ${SEVERITY[sev].cls}`}>
                 {summary[sev]} {SEVERITY[sev].label}
               </span>
             ) : null
           )}
           {findings.length === 0 && (
-            <span className="text-sm text-emerald-300">
+            <span className="text-[13px] text-fq-pass">
               No race conditions found — every operation was properly serialized.
             </span>
           )}
@@ -3209,17 +3064,16 @@ function MoneyReport({ result, onRescan }) {
 
 function MoneyFlowGroup({ title, hint, onAdd, addLabel, children }) {
   return (
-    <div className="rounded-lg p-3" style={{ background: "rgba(0,0,0,0.2)", border: "1px solid rgba(234,179,8,0.14)" }}>
+    <div className="bg-fq-app border border-fq-warn rounded p-3">
       <div className="mb-2">
-        <div className="text-[12px] font-bold text-yellow-200/90">{title}</div>
-        {hint ? <div className="text-[11px] text-slate-500">{hint}</div> : null}
+        <div className="text-[12px] font-semibold text-fq-warn">{title}</div>
+        {hint ? <div className="text-[11px] text-fq-muted">{hint}</div> : null}
       </div>
       <div className="space-y-3">{children}</div>
       <button
         type="button"
         onClick={onAdd}
-        className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-yellow-300 hover:text-yellow-200"
-        style={{ border: "1px solid rgba(234,179,8,0.3)" }}
+        className="border border-fq-warn mt-3 inline-flex items-center gap-2 rounded px-3 py-1.5 text-xs font-medium text-fq-warn hover:text-fq-warn"
       >
         <Plus size={13} /> {addLabel}
       </button>
@@ -3229,11 +3083,11 @@ function MoneyFlowGroup({ title, hint, onAdd, addLabel, children }) {
 
 function OpRowShell({ index, onRemove, canRemove, children }) {
   return (
-    <div className="rounded-lg p-3" style={{ background: "rgba(2,6,16,0.5)", border: "1px solid rgba(255,255,255,0.06)" }}>
+    <div className="bg-fq-app border border-fq-line rounded p-3">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Operation {index + 1}</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-fq-muted">Operation {index + 1}</span>
         <button type="button" onClick={onRemove} disabled={!canRemove}
-          className="text-slate-500 hover:text-red-400 disabled:opacity-30" aria-label="Remove operation">
+          className="text-fq-muted hover:text-fq-fail disabled:opacity-30" aria-label="Remove operation">
           <Trash2 size={14} />
         </button>
       </div>
@@ -3248,8 +3102,7 @@ function MethodPathRow({ method, path, onChange, pathPlaceholder }) {
       <select
         value={method}
         onChange={(e) => onChange({ method: e.target.value })}
-        className="rounded-lg px-2 py-2 text-sm text-slate-200"
-        style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+        className="bg-fq-app border border-fq-line-strong h-8 rounded px-2 text-[13px] text-fq-text"
         aria-label="Method"
       >
         {["POST", "PUT", "PATCH"].map((m) => <option key={m} value={m}>{m}</option>)}
@@ -3263,15 +3116,14 @@ function MethodPathRow({ method, path, onChange, pathPlaceholder }) {
 function BodyField({ value, onChange, label = "Valid request body (JSON)" }) {
   return (
     <div className="mt-2">
-      <span className="mb-1 block text-[11px] text-slate-500">{label}</span>
+      <span className="mb-1 block text-[11px] text-fq-muted">{label}</span>
       <textarea
         value={value}
         onChange={(e) => onChange({ bodyText: e.target.value })}
         rows={2}
         spellCheck={false}
         placeholder={'{ "amount": 100 }'}
-        className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
-        style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+        className="bg-fq-app border border-fq-line-strong w-full rounded px-2.5 py-2 font-fq-mono text-xs text-fq-text"
       />
     </div>
   );
@@ -3286,20 +3138,20 @@ function AmountOpRow({ op, index, onChange, onRemove, canRemove }) {
       <MethodPathRow method={op.method} path={op.path} onChange={onChange} pathPlaceholder="/payments/transfer" />
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Amount field (dot-path)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Amount field (dot-path)</span>
           <TextInput value={op.amountField} onChange={(e) => onChange({ amountField: e.target.value })}
             placeholder="amount" autoComplete="off" spellCheck={false} />
         </label>
         <div>
-          <span className="mb-1 block text-[11px] text-slate-500">Variants to try</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Variants to try</span>
           <div className="flex flex-wrap gap-2">
             {AMOUNT_VARIANTS.map((v) => (
-              <label key={v} className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+              <label key={v} className="inline-flex items-center gap-1.5 text-[11px] text-fq-soft">
                 <input
                   type="checkbox"
                   checked={variants[v] !== false}
                   onChange={(e) => onChange({ variants: { ...variants, [v]: e.target.checked } })}
-                  className="h-3.5 w-3.5 accent-yellow-500"
+                  className="h-3.5 w-3.5 accent-[var(--fq-action)]"
                 />
                 {v}
               </label>
@@ -3318,17 +3170,17 @@ function IdempotencyOpRow({ op, index, onChange, onRemove, canRemove }) {
       <MethodPathRow method={op.method} path={op.path} onChange={onChange} pathPlaceholder="/payments/charge" />
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Idempotency header (optional)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Idempotency header (optional)</span>
           <TextInput value={op.idempotencyHeader} onChange={(e) => onChange({ idempotencyHeader: e.target.value })}
             placeholder="Idempotency-Key" autoComplete="off" spellCheck={false} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Resource id field (optional)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Resource id field (optional)</span>
           <TextInput value={op.idField} onChange={(e) => onChange({ idField: e.target.value })}
             placeholder="id" autoComplete="off" spellCheck={false} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Replays</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Replays</span>
           <TextInput type="number" min="2" max="6" value={op.replays}
             onChange={(e) => onChange({ replays: e.target.value })} />
         </label>
@@ -3361,20 +3213,18 @@ function MoneyScanReport({ result, title, icon, filename, emptyText, meta, findi
       <SectionCard>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-              <Icon size={18} className="text-yellow-300" /> {title}
+            <h2 className="flex items-center gap-2 text-[13px] font-semibold text-fq-text">
+              <Icon size={18} className="text-fq-warn" /> {title}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">{meta}</p>
+            <p className="mt-1 text-xs text-fq-muted">{meta}</p>
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={downloadJson}
-              className="rounded-lg px-3 py-2 text-xs font-medium text-slate-300 hover:text-white"
-              style={{ border: "1px solid rgba(255,255,255,0.12)" }}>
+              className="border border-fq-line-strong inline-flex h-[26px] items-center rounded px-2.5 text-xs text-fq-text hover:bg-fq-raised">
               Export JSON
             </button>
             <button type="button" onClick={onRescan}
-              className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-950"
-              style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}>
+              className="bg-fq-action text-fq-on-action hover:bg-fq-action-hover inline-flex h-[26px] items-center rounded px-2.5 text-xs font-semibold">
               Run again
             </button>
           </div>
@@ -3382,13 +3232,12 @@ function MoneyScanReport({ result, title, icon, filename, emptyText, meta, findi
         <div className="mt-4 flex flex-wrap gap-2">
           {order.map((sev) =>
             summary[sev] ? (
-              <span key={sev} className="rounded-full px-3 py-1 text-xs font-semibold"
-                style={{ color: SEVERITY[sev].color, background: SEVERITY[sev].bg, border: `1px solid ${SEVERITY[sev].border}` }}>
+              <span key={sev} className={`rounded px-3 py-1 text-xs font-semibold border ${SEVERITY[sev].cls}`}>
                 {summary[sev]} {SEVERITY[sev].label}
               </span>
             ) : null
           )}
-          {findings.length === 0 && <span className="text-sm text-emerald-300">{emptyText}</span>}
+          {findings.length === 0 && <span className="text-[13px] text-fq-pass">{emptyText}</span>}
         </div>
       </SectionCard>
       {findings.length > 0 && (
@@ -3402,21 +3251,21 @@ function MoneyScanReport({ result, title, icon, filename, emptyText, meta, findi
 
 function MoneyCardShell({ finding, children }) {
   return (
-    <div className="rounded-xl p-4" style={{ background: "rgba(2,6,16,0.55)", border: "1px solid rgba(255,255,255,0.07)" }}>
+    <div className="bg-fq-app border border-fq-line rounded p-4">
       <div className="mb-2 flex items-start justify-between gap-3">
-        <h4 className="text-sm font-bold text-white">{finding.title}</h4>
+        <h4 className="text-[13px] font-semibold text-fq-text">{finding.title}</h4>
         <SeverityPill severity={finding.severity} />
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="rounded px-1.5 py-0.5 font-mono text-yellow-200/90" style={{ background: "rgba(234,179,8,0.1)" }}>{finding.endpoint}</span>
+        <span className="bg-fq-warn-bg rounded px-1.5 py-0.5 font-fq-mono text-fq-warn">{finding.endpoint}</span>
       </div>
-      <p className="mb-3 text-xs leading-relaxed text-slate-400">{finding.description}</p>
+      <p className="mb-3 text-xs leading-relaxed text-fq-muted">{finding.description}</p>
       {children}
-      <div className="mt-3 flex items-start gap-2 text-xs text-emerald-200/80">
-        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-emerald-400" />
-        <span><span className="font-semibold text-emerald-300">Fix: </span>{finding.remediation}</span>
+      <div className="mt-3 flex items-start gap-2 text-xs text-fq-pass">
+        <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-fq-pass" />
+        <span><span className="font-semibold text-fq-pass">Fix: </span>{finding.remediation}</span>
       </div>
-      <div className="mt-2 text-[10px] uppercase tracking-wider text-slate-600">{finding.owasp}</div>
+      <div className="mt-2 text-[10px] uppercase tracking-wider text-fq-muted">{finding.owasp}</div>
     </div>
   );
 }
@@ -3425,11 +3274,10 @@ function AmountFindingCard({ finding }) {
   const ev = finding.evidence || {};
   return (
     <MoneyCardShell finding={finding}>
-      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-        style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="break-all text-yellow-200/90">{ev.request}</div>
-        <div className="text-slate-500">sent value: {ev.sent_value} · baseline HTTP {ev.baseline_status} → variant HTTP {ev.variant_status}</div>
-        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+      <div className="bg-fq-app border border-fq-line space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft">
+        <div className="break-all text-fq-warn">{ev.request}</div>
+        <div className="text-fq-muted">sent value: {ev.sent_value} · baseline HTTP {ev.baseline_status} → variant HTTP {ev.variant_status}</div>
+        {ev.note && <div className="break-all text-fq-muted">{ev.note}</div>}
       </div>
     </MoneyCardShell>
   );
@@ -3440,23 +3288,22 @@ function IdempotencyFindingCard({ finding }) {
   const breakdown = ev.status_breakdown || {};
   return (
     <MoneyCardShell finding={finding}>
-      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-        style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="break-all text-yellow-200/90">{ev.request}</div>
-        <div className="text-slate-500">
+      <div className="bg-fq-app border border-fq-line space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft">
+        <div className="break-all text-fq-warn">{ev.request}</div>
+        <div className="text-fq-muted">
           {ev.success_count}/{ev.replays} replays succeeded · {ev.distinct_resources} distinct resource(s)
           {ev.idempotency_header ? ` · key: ${ev.idempotency_header}` : " · no idempotency key"}
         </div>
         {Object.keys(breakdown).length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
             {Object.entries(breakdown).map(([code, n]) => (
-              <span key={code} className="rounded px-1.5 py-0.5 text-slate-300" style={{ background: "rgba(255,255,255,0.05)" }}>
+              <span key={code} className="bg-fq-raised rounded px-1.5 py-0.5 text-fq-soft">
                 {n}× {code}
               </span>
             ))}
           </div>
         )}
-        {ev.note && <div className="break-all pt-1 text-slate-400">{ev.note}</div>}
+        {ev.note && <div className="break-all pt-1 text-fq-muted">{ev.note}</div>}
       </div>
     </MoneyCardShell>
   );
@@ -3496,28 +3343,27 @@ function MassAssignOpRow({ op, index, onChange, onRemove, canRemove }) {
   return (
     <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
       <label className="block">
-        <span className="mb-1 block text-[11px] text-slate-500">Create endpoint (POST collection path)</span>
+        <span className="mb-1 block text-[11px] text-fq-muted">Create endpoint (POST collection path)</span>
         <TextInput value={op.collectionPath} onChange={(e) => onChange({ collectionPath: e.target.value })}
           placeholder="/users" autoComplete="off" spellCheck={false} />
       </label>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Read-back template (optional)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Read-back template (optional)</span>
           <TextInput value={op.objectTemplate} onChange={(e) => onChange({ objectTemplate: e.target.value })}
             placeholder={"/users/{id}"} autoComplete="off" spellCheck={false} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Extra fields (optional, comma-separated)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Extra fields (optional, comma-separated)</span>
           <TextInput value={op.extraFieldsText} onChange={(e) => onChange({ extraFieldsText: e.target.value })}
             placeholder="internal_flag, tier" autoComplete="off" spellCheck={false} />
         </label>
       </div>
       <div className="mt-2">
-        <span className="mb-1 block text-[11px] text-slate-500">Valid create body (JSON) — sensitive fields are injected on top</span>
+        <span className="mb-1 block text-[11px] text-fq-muted">Valid create body (JSON) — sensitive fields are injected on top</span>
         <textarea value={op.createBodyText} onChange={(e) => onChange({ createBodyText: e.target.value })}
           rows={2} spellCheck={false} placeholder={'{ "name": "test", "email": "t@example.com" }'}
-          className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
-          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }} />
+          className="bg-fq-app border border-fq-line-strong w-full rounded px-2.5 py-2 font-fq-mono text-xs text-fq-text" />
       </div>
     </OpRowShell>
   );
@@ -3528,17 +3374,15 @@ function MassAssignFindingCard({ finding }) {
   return (
     <MoneyCardShell finding={finding}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="rounded px-1.5 py-0.5 font-mono text-violet-200/90"
-              style={{ background: "rgba(139,92,246,0.14)" }}>{ev.field}</span>
-        <span className="text-slate-400">
+        <span className="bg-fq-raised rounded px-1.5 py-0.5 font-fq-mono text-fq-soft">{ev.field}</span>
+        <span className="text-fq-muted">
           {ev.detection === "persisted" ? "persisted (read-back confirmed)" : "reflected in response"}
         </span>
       </div>
-      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="break-all text-violet-200/90">{ev.request}</div>
-        <div className="text-slate-500">sent {ev.field}={ev.sent_value} · create HTTP {ev.create_status}</div>
-        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+      <div className="bg-fq-app border border-fq-line space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft">
+        <div className="break-all text-fq-soft">{ev.request}</div>
+        <div className="text-fq-muted">sent {ev.field}={ev.sent_value} · create HTTP {ev.create_status}</div>
+        {ev.note && <div className="break-all text-fq-muted">{ev.note}</div>}
       </div>
     </MoneyCardShell>
   );
@@ -3567,8 +3411,7 @@ function AuthEpRow({ ep, index, onChange, onRemove, canRemove }) {
         <select
           value={ep.method || "GET"}
           onChange={(e) => onChange({ method: e.target.value })}
-          className="rounded-lg px-2 py-2 text-sm text-slate-200"
-          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          className="bg-fq-app border border-fq-line-strong h-8 rounded px-2 text-[13px] text-fq-text"
           aria-label="Method"
         >
           {["GET", "HEAD"].map((m) => (
@@ -3583,7 +3426,7 @@ function AuthEpRow({ ep, index, onChange, onRemove, canRemove }) {
           spellCheck={false}
         />
       </div>
-      <p className="mt-1 text-[11px] text-slate-500">
+      <p className="mt-1 text-[11px] text-fq-muted">
         A protected endpoint that should require authentication (read-only probe).
       </p>
     </OpRowShell>
@@ -3595,17 +3438,15 @@ function AuthFindingCard({ finding }) {
   return (
     <MoneyCardShell finding={finding}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="rounded px-1.5 py-0.5 font-mono text-emerald-200/90"
-              style={{ background: "rgba(16,185,129,0.14)" }}>{ev.variant}</span>
+        <span className="bg-fq-pass-bg rounded px-1.5 py-0.5 font-fq-mono text-fq-pass">{ev.variant}</span>
         {ev.object_match && (
-          <span className="text-slate-400">same object as the authenticated baseline</span>
+          <span className="text-fq-muted">same object as the authenticated baseline</span>
         )}
       </div>
-      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="break-all text-emerald-200/90">{ev.request}</div>
-        <div className="text-slate-500">authenticated HTTP {ev.baseline_status} → variant HTTP {ev.variant_status}</div>
-        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+      <div className="bg-fq-app border border-fq-line space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft">
+        <div className="break-all text-fq-pass">{ev.request}</div>
+        <div className="text-fq-muted">authenticated HTTP {ev.baseline_status} → variant HTTP {ev.variant_status}</div>
+        {ev.note && <div className="break-all text-fq-muted">{ev.note}</div>}
       </div>
     </MoneyCardShell>
   );
@@ -3632,12 +3473,12 @@ function RateOpRow({ op, index, onChange, onRemove, canRemove }) {
     <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Endpoint to burst (GET)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Endpoint to burst (GET)</span>
           <TextInput value={op.path} onChange={(e) => onChange({ path: e.target.value })}
             placeholder="/api/items" autoComplete="off" spellCheck={false} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Burst (max 50)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Burst (max 50)</span>
           <TextInput type="number" min={2} max={50} value={op.burst}
             onChange={(e) => onChange({ burst: e.target.value })}
             className="w-24" />
@@ -3651,18 +3492,18 @@ function PageOpRow({ op, index, onChange, onRemove, canRemove }) {
   return (
     <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
       <label className="block">
-        <span className="mb-1 block text-[11px] text-slate-500">Collection endpoint (GET list)</span>
+        <span className="mb-1 block text-[11px] text-fq-muted">Collection endpoint (GET list)</span>
         <TextInput value={op.collectionPath} onChange={(e) => onChange({ collectionPath: e.target.value })}
           placeholder="/api/items" autoComplete="off" spellCheck={false} />
       </label>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Page-size param</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Page-size param</span>
           <TextInput value={op.limitParam} onChange={(e) => onChange({ limitParam: e.target.value })}
             placeholder="limit" autoComplete="off" spellCheck={false} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Large value to request</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Large value to request</span>
           <TextInput type="number" min={1000} value={op.hugeValue}
             onChange={(e) => onChange({ hugeValue: e.target.value })} />
         </label>
@@ -3677,19 +3518,17 @@ function ResourceFindingCard({ finding }) {
   return (
     <MoneyCardShell finding={finding}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="rounded px-1.5 py-0.5 font-mono text-orange-200/90"
-              style={{ background: "rgba(249,115,22,0.14)" }}>
+        <span className="bg-fq-warn-bg rounded px-1.5 py-0.5 font-fq-mono text-fq-warn">
           {finding.check === "pagination" ? "pagination" : "rate limit"}
         </span>
       </div>
-      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="break-all text-orange-200/90">{ev.request}</div>
-        {ev.detail && <div className="break-all text-slate-400">{ev.detail}</div>}
+      <div className="bg-fq-app border border-fq-line space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft">
+        <div className="break-all text-fq-warn">{ev.request}</div>
+        {ev.detail && <div className="break-all text-fq-muted">{ev.detail}</div>}
         {Object.keys(breakdown).length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
             {Object.entries(breakdown).map(([code, n]) => (
-              <span key={code} className="rounded px-1.5 py-0.5 text-slate-300" style={{ background: "rgba(255,255,255,0.05)" }}>
+              <span key={code} className="bg-fq-raised rounded px-1.5 py-0.5 text-fq-soft">
                 {n}× {code}
               </span>
             ))}
@@ -3724,8 +3563,7 @@ function BflaOpRow({ op, index, allowDestructive, onChange, onRemove, canRemove 
         <select
           value={op.method || "GET"}
           onChange={(e) => onChange({ method: e.target.value })}
-          className="rounded-lg px-2 py-2 text-sm text-slate-200"
-          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          className="bg-fq-app border border-fq-line-strong h-8 rounded px-2 text-[13px] text-fq-text"
           aria-label="Method"
         >
           {["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].map((m) => (
@@ -3743,14 +3581,13 @@ function BflaOpRow({ op, index, allowDestructive, onChange, onRemove, canRemove 
       {isWrite && (
         <>
           <div className="mt-2">
-            <span className="mb-1 block text-[11px] text-slate-500">Body for the write op (JSON, optional)</span>
+            <span className="mb-1 block text-[11px] text-fq-muted">Body for the write op (JSON, optional)</span>
             <textarea value={op.bodyText} onChange={(e) => onChange({ bodyText: e.target.value })}
               rows={2} spellCheck={false} placeholder={'{ "user_id": 1, "role": "admin" }'}
-              className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
-              style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }} />
+              className="bg-fq-app border border-fq-line-strong w-full rounded px-2.5 py-2 font-fq-mono text-xs text-fq-text" />
           </div>
           {!allowDestructive && (
-            <p className="mt-1 text-[11px] text-amber-400/80">
+            <p className="mt-1 text-[11px] text-fq-warn">
               Write method — runs only with destructive tests enabled on a staging target;
               it executes a real admin action and is not undone.
             </p>
@@ -3766,17 +3603,15 @@ function BflaFindingCard({ finding }) {
   return (
     <MoneyCardShell finding={finding}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="rounded px-1.5 py-0.5 font-mono text-indigo-200/90"
-              style={{ background: "rgba(99,102,241,0.14)" }}>{ev.actor_label}</span>
-        {ev.object_match && <span className="text-slate-400">same data as the admin baseline</span>}
+        <span className="bg-fq-raised rounded px-1.5 py-0.5 font-fq-mono text-fq-soft">{ev.actor_label}</span>
+        {ev.object_match && <span className="text-fq-muted">same data as the admin baseline</span>}
       </div>
-      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="break-all text-indigo-200/90">{ev.request}</div>
-        <div className="text-slate-500">
+      <div className="bg-fq-app border border-fq-line space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft">
+        <div className="break-all text-fq-soft">{ev.request}</div>
+        <div className="text-fq-muted">
           {ev.admin_status ? `admin HTTP ${ev.admin_status} → ` : ""}actor ({ev.actor_label}) HTTP {ev.actor_status}
         </div>
-        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+        {ev.note && <div className="break-all text-fq-muted">{ev.note}</div>}
       </div>
     </MoneyCardShell>
   );
@@ -3808,8 +3643,7 @@ function SsrfOpRow({ op, index, onChange, onRemove, canRemove }) {
         <select
           value={op.method || "POST"}
           onChange={(e) => onChange({ method: e.target.value })}
-          className="rounded-lg px-2 py-2 text-sm text-slate-200"
-          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          className="bg-fq-app border border-fq-line-strong h-8 rounded px-2 text-[13px] text-fq-text"
           aria-label="Method"
         >
           {["POST", "PUT", "PATCH", "GET", "DELETE"].map((m) => (
@@ -3826,12 +3660,11 @@ function SsrfOpRow({ op, index, onChange, onRemove, canRemove }) {
       </div>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Where the URL goes</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Where the URL goes</span>
           <select
             value={loc}
             onChange={(e) => onChange({ urlLocation: e.target.value })}
-            className="w-full rounded-lg px-2 py-2 text-sm text-slate-200"
-            style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+            className="bg-fq-app border border-fq-line-strong w-full h-8 rounded px-2 text-[13px] text-fq-text"
           >
             <option value="body">Request body</option>
             <option value="query">Query string</option>
@@ -3839,7 +3672,7 @@ function SsrfOpRow({ op, index, onChange, onRemove, canRemove }) {
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">{fieldLabel}</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">{fieldLabel}</span>
           <TextInput
             value={op.urlField}
             onChange={(e) => onChange({ urlField: e.target.value })}
@@ -3851,11 +3684,10 @@ function SsrfOpRow({ op, index, onChange, onRemove, canRemove }) {
       </div>
       {loc === "body" && (
         <div className="mt-2">
-          <span className="mb-1 block text-[11px] text-slate-500">Base body (JSON, optional — the URL is injected into it)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Base body (JSON, optional — the URL is injected into it)</span>
           <textarea value={op.bodyText} onChange={(e) => onChange({ bodyText: e.target.value })}
             rows={2} spellCheck={false} placeholder={'{ "event": "ping" }'}
-            className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
-            style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }} />
+            className="bg-fq-app border border-fq-line-strong w-full rounded px-2.5 py-2 font-fq-mono text-xs text-fq-text" />
         </div>
       )}
     </OpRowShell>
@@ -3868,26 +3700,24 @@ function SsrfFindingCard({ finding }) {
   return (
     <MoneyCardShell finding={finding}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="rounded px-1.5 py-0.5 font-mono text-rose-200/90"
-              style={{ background: "rgba(244,63,94,0.14)" }}>
+        <span className="bg-fq-raised rounded px-1.5 py-0.5 font-fq-mono text-fq-soft">
           {oob ? "out-of-band confirmed" : "in-band suspected"}
         </span>
-        {ev.inject_location && <span className="font-mono text-slate-400">{ev.inject_location}</span>}
+        {ev.inject_location && <span className="font-fq-mono text-fq-muted">{ev.inject_location}</span>}
       </div>
-      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="break-all text-rose-200/90">{ev.request}</div>
+      <div className="bg-fq-app border border-fq-line space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft">
+        <div className="break-all text-fq-soft">{ev.request}</div>
         {oob ? (
-          <div className="text-slate-500">
+          <div className="text-fq-muted">
             callback received{ev.callback_source ? ` from ${ev.callback_source}` : ""}
             {ev.callback_latency_ms ? ` in ${ev.callback_latency_ms} ms` : ""}
           </div>
         ) : (
-          <div className="text-slate-500">
+          <div className="text-fq-muted">
             external probe HTTP {ev.external_status} → internal probe HTTP {ev.internal_status}
           </div>
         )}
-        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+        {ev.note && <div className="break-all text-fq-muted">{ev.note}</div>}
       </div>
     </MoneyCardShell>
   );
@@ -3921,12 +3751,12 @@ function InvVersionRow({ row, index, onChange, onRemove, canRemove }) {
       />
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Current version</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Current version</span>
           <TextInput value={row.current} onChange={(e) => onChange({ current: e.target.value })}
             placeholder="v3" autoComplete="off" spellCheck={false} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Known versions (comma-separated)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Known versions (comma-separated)</span>
           <TextInput value={row.known} onChange={(e) => onChange({ known: e.target.value })}
             placeholder="v1, v2, v3" autoComplete="off" spellCheck={false} />
         </label>
@@ -3940,18 +3770,16 @@ function InvEndpointRow({ row, index, onChange, onRemove, canRemove }) {
     <OpRowShell index={index} onRemove={onRemove} canRemove={canRemove}>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Documented paths (one per line)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Documented paths (one per line)</span>
           <textarea value={row.documented} onChange={(e) => onChange({ documented: e.target.value })}
             rows={3} spellCheck={false} placeholder={"/users\n/orders"}
-            className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
-            style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }} />
+            className="bg-fq-app border border-fq-line-strong w-full rounded px-2.5 py-2 font-fq-mono text-xs text-fq-text" />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-500">Candidate paths to probe (optional)</span>
+          <span className="mb-1 block text-[11px] text-fq-muted">Candidate paths to probe (optional)</span>
           <textarea value={row.candidates} onChange={(e) => onChange({ candidates: e.target.value })}
             rows={3} spellCheck={false} placeholder={"/internal\n/beta\n/legacy"}
-            className="w-full rounded-lg px-3 py-2 font-mono text-xs text-slate-200"
-            style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }} />
+            className="bg-fq-app border border-fq-line-strong w-full rounded px-2.5 py-2 font-fq-mono text-xs text-fq-text" />
         </label>
       </div>
     </OpRowShell>
@@ -3963,19 +3791,17 @@ function InventoryFindingCard({ finding }) {
   return (
     <MoneyCardShell finding={finding}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="rounded px-1.5 py-0.5 font-mono text-teal-200/90"
-              style={{ background: "rgba(45,212,191,0.14)" }}>
+        <span className="bg-fq-raised rounded px-1.5 py-0.5 font-fq-mono text-fq-soft">
           {finding.check === "version" ? "version" : "endpoint"}
         </span>
-        <span className="font-mono text-slate-400">{finding.verdict}</span>
+        <span className="font-fq-mono text-fq-muted">{finding.verdict}</span>
       </div>
-      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="break-all text-teal-200/90">{ev.request}</div>
-        <div className="text-slate-500">
+      <div className="bg-fq-app border border-fq-line space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft">
+        <div className="break-all text-fq-soft">{ev.request}</div>
+        <div className="text-fq-muted">
           HTTP {ev.status}{ev.control_status ? ` · control HTTP ${ev.control_status}` : ""}
         </div>
-        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+        {ev.note && <div className="break-all text-fq-muted">{ev.note}</div>}
       </div>
     </MoneyCardShell>
   );
@@ -4003,20 +3829,18 @@ function ConsumeFindingCard({ finding }) {
   return (
     <MoneyCardShell finding={finding}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="rounded px-1.5 py-0.5 font-mono text-amber-200/90"
-              style={{ background: "rgba(251,191,36,0.14)" }}>
+        <span className="bg-fq-warn-bg rounded px-1.5 py-0.5 font-fq-mono text-fq-warn">
           {redirect ? "redirect followed" : "upstream reflected"}
         </span>
-        {ev.inject_location && <span className="font-mono text-slate-400">{ev.inject_location}</span>}
+        {ev.inject_location && <span className="font-fq-mono text-fq-muted">{ev.inject_location}</span>}
       </div>
-      <div className="space-y-1 rounded-lg p-3 font-mono text-[11px] text-slate-300"
-           style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="break-all text-amber-200/90">{ev.request}</div>
-        <div className="text-slate-500">
+      <div className="bg-fq-app border border-fq-line space-y-1 rounded p-3 font-fq-mono text-[11px] text-fq-soft">
+        <div className="break-all text-fq-warn">{ev.request}</div>
+        <div className="text-fq-muted">
           target HTTP {ev.target_status}
           {redirect ? " · followed upstream 302" : " · echoed upstream marker"}
         </div>
-        {ev.note && <div className="break-all text-slate-400">{ev.note}</div>}
+        {ev.note && <div className="break-all text-fq-muted">{ev.note}</div>}
       </div>
     </MoneyCardShell>
   );
@@ -4042,10 +3866,10 @@ function VaultPanel({ entries, loading, error, name, setName, onSave, canSave, o
   return (
     <SectionCard>
       <div className="mb-1 flex items-center gap-2">
-        <Lock size={16} className="text-cyan-300" />
-        <h3 className="text-sm font-bold text-white">Saved scans</h3>
+        <Lock size={16} className="text-fq-link" />
+        <h3 className="text-[13px] font-semibold text-fq-text">Saved scans</h3>
       </div>
-      <p className="mb-4 text-xs text-slate-400">
+      <p className="mb-4 text-xs text-fq-muted">
         Save this configuration — target and identities, with secrets encrypted on
         the server — and re-run it later without re-entering credentials. Saved
         re-runs are read-only (no destructive tests).
@@ -4056,15 +3880,13 @@ function VaultPanel({ entries, loading, error, name, setName, onSave, canSave, o
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Name this config (e.g. Staging orders API)"
-          className="flex-1 rounded-lg px-3 py-2 text-sm text-slate-200"
-          style={{ background: "rgba(2,6,16,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
+          className="bg-fq-app border border-fq-line-strong h-8 flex-1 rounded px-2.5 text-[13px] text-fq-text"
         />
         <button
           type="button"
           onClick={onSave}
           disabled={!canSave}
-          className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
-          style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+          className="bg-fq-action text-fq-on-action hover:bg-fq-action-hover inline-flex h-8 items-center rounded px-3 text-[13px] font-semibold disabled:opacity-40"
           title={!canSave ? "Enter a name, a valid target, and at least two accounts with credentials" : "Save this config (encrypted)"}
         >
           Save
@@ -4072,28 +3894,26 @@ function VaultPanel({ entries, loading, error, name, setName, onSave, canSave, o
       </div>
 
       {error && (
-        <div className="mb-3 flex items-start gap-2 rounded-lg p-3 text-xs text-red-300"
-             style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
+        <div className="bg-fq-fail-bg border border-fq-fail-line mb-3 flex items-start gap-2 rounded p-3 text-xs text-fq-fail">
           <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {loading ? (
-        <p className="text-xs text-slate-500">Loading saved scans…</p>
+        <p className="text-xs text-fq-muted">Loading saved scans…</p>
       ) : entries.length === 0 ? (
-        <p className="text-xs text-slate-500">No saved scans yet.</p>
+        <p className="text-xs text-fq-muted">No saved scans yet.</p>
       ) : (
         <div className="space-y-2">
           {entries.map((e) => (
             <div
               key={e.entry_id}
-              className="flex items-center justify-between gap-3 rounded-lg p-3"
-              style={{ background: "rgba(2,6,16,0.5)", border: "1px solid rgba(255,255,255,0.06)" }}
+              className="bg-fq-app border border-fq-line flex items-center justify-between gap-3 rounded p-3"
             >
               <div className="min-w-0">
-                <div className="truncate text-sm font-medium text-white">{e.name}</div>
-                <div className="truncate text-[11px] text-slate-500">
+                <div className="truncate text-[13px] font-medium text-fq-text">{e.name}</div>
+                <div className="truncate text-[11px] text-fq-muted">
                   {e.target} · {(e.identity_labels || []).join(", ")}
                 </div>
               </div>
@@ -4102,12 +3922,11 @@ function VaultPanel({ entries, loading, error, name, setName, onSave, canSave, o
                   type="button"
                   onClick={() => onRun(e.entry_id)}
                   disabled={runningId === e.entry_id}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-950 disabled:opacity-50"
-                  style={{ background: "linear-gradient(90deg,#22d3ee,#2dd4bf)" }}
+                  className="bg-fq-action text-fq-on-action hover:bg-fq-action-hover inline-flex h-[26px] items-center gap-1.5 rounded px-2.5 text-xs font-semibold disabled:opacity-50"
                 >
                   {runningId === e.entry_id ? (
                     <>
-                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900" />
+                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-fq-on-action/40 border-t-fq-on-action" />
                       Running…
                     </>
                   ) : (
@@ -4117,7 +3936,7 @@ function VaultPanel({ entries, loading, error, name, setName, onSave, canSave, o
                   )}
                 </button>
                 <button type="button" onClick={() => onDelete(e.entry_id)}
-                        className="text-slate-500 hover:text-red-400" aria-label="Delete saved scan">
+                        className="text-fq-muted hover:text-fq-fail" aria-label="Delete saved scan">
                   <Trash2 size={15} />
                 </button>
               </div>
