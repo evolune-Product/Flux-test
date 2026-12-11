@@ -113,7 +113,7 @@ export default function ReleaseApp() {
           <label htmlFor="release-target" className="text-xs font-medium text-fq-muted">API</label>
           <Select
             id="release-target"
-            className="!h-[26px] max-w-80 text-xs"
+            className="!h-[26px] min-w-0 max-w-80 text-xs"
             value={data?.selected || ''}
             onChange={(e) => load(e.target.value)}
             disabled={loading || !data?.targets?.length}

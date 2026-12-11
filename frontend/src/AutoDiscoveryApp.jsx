@@ -125,8 +125,7 @@ function AutoDiscoveryApp() {
       savedAt: new Date().toISOString()
     };
     localStorage.setItem('autoDiscoveryState', JSON.stringify(stateToSave));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- deps kept as they were so the save timing is unchanged; a savedApi change alone does not trigger a save
-  }, [targetUrl, discoveredEndpoints, securityScore, generatedTests, metadata, testResults, discoveryState, authType, authToken, apiKey, apiKeyHeader]);
+  }, [targetUrl, discoveredEndpoints, securityScore, generatedTests, metadata, testResults, discoveryState, authType, savedApi, apiKeyHeader]);
 
   // Cleanup on unmount
   useEffect(() => {

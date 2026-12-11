@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   CheckCircle, XCircle, BarChart3, Activity,
   Clock, Zap, RefreshCw, Shield, ExternalLink, AlertTriangle
@@ -72,25 +72,26 @@ export default function SharedDashboardApp({ token }) {
   const [notFound, setNotFound] = useState(false);
   const [countdown, setCountdown] = useState(REFRESH_INTERVAL);
   const [refreshing, setRefreshing] = useState(false);
+  const loaded = useRef(false);   // a dashboard is on screen; a failed refresh must not replace it
 
   const fetchDashboard = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     else setRefreshing(true);
     try {
       const res = await fetch(`${API_BASE_URL}/dashboard/${token}`);
-      if (res.status === 404) { setNotFound(true); return; }
+      if (res.status === 404) { loaded.current = false; setNotFound(true); return; }
       const json = await res.json();
       if (json.success) {
+        loaded.current = true;
         setData(json);
         setCountdown(REFRESH_INTERVAL);
       }
     } catch {
-      if (!silent && !data) setNotFound(true);
+      if (!loaded.current) setNotFound(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- adding data would re-create fetchDashboard after every fetch and re-run the initial-fetch effect in a loop
   }, [token]);
 
   // Initial fetch

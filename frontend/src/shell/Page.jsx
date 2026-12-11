@@ -25,11 +25,11 @@ export default function Page({ title, subtitle, actions, width = 'max-w-6xl', cl
         'flex min-h-[var(--fq-pagebar-h)] flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-fq-line bg-fq-app px-4 py-1',
         !fill && 'sticky top-[calc(var(--fq-header-h)+var(--fq-tabs-h))] z-30',
       )}>
-        <div className="flex min-w-0 items-baseline gap-2.5">
+        <div className="flex min-w-0 flex-1 basis-40 items-baseline gap-2.5">
           <h1 className="shrink-0 text-sm font-semibold">{title}</h1>
           {subtitle && <span className="hidden truncate text-xs text-fq-muted md:inline">{subtitle}</span>}
         </div>
-        {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {own ? children : <main className={cx('mx-auto px-4 py-4', width, className)}>{children}</main>}
     </div>
