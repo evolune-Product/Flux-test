@@ -48,6 +48,9 @@ backend/accuracy_report.json
 backend/build.sh
 backend/flasqo-backend.spec
 
+# Test lab — our own target APIs for testing Flasqo. Local only, never pushed.
+testlab/
+
 # Debug / one-time scripts
 debug_oauth.sh
 fix_oauth_production.sh
