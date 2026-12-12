@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { LogOut, Moon, PanelLeft, Search, Settings, Sun, X } from 'lucide-react';
+import { LogOut, Moon, PanelLeft, Search, Settings, Sun, WifiOff, X } from 'lucide-react';
 import { openCommandBar } from '../lib/commands.js';
 import { IconButton, cx, useTheme } from '../ui';
 import { SECTIONS, sectionFor } from './nav';
@@ -186,8 +186,18 @@ function TabStrip({ tabs, activeTo, onClose, onHome }) {
   );
 }
 
+function subscribeOnline(notify) {
+  window.addEventListener('online', notify);
+  window.addEventListener('offline', notify);
+  return () => {
+    window.removeEventListener('online', notify);
+    window.removeEventListener('offline', notify);
+  };
+}
+
 function StatusBar({ canToggleSidebar, sidebarOpen, onToggleSidebar }) {
   const link = 'rounded px-1 hover:text-fq-text focus-visible:outline-2 focus-visible:outline-fq-focus';
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine);
   return (
     <footer className="fixed inset-x-0 bottom-0 z-[60] flex h-[var(--fq-status-h)] items-center justify-between gap-3 border-t border-fq-line bg-fq-app px-2 text-[11.5px] text-fq-muted">
       <div className="flex items-center gap-3">
@@ -199,6 +209,12 @@ function StatusBar({ canToggleSidebar, sidebarOpen, onToggleSidebar }) {
         )}
         <Link to="/history" className={link}>Recent runs</Link>
         <Link to="/schedules" className={link}>Schedules</Link>
+        {!online && (
+          <span role="status" className="inline-flex items-center gap-1.5 text-fq-warn">
+            <WifiOff size={13} aria-hidden="true" />
+            Offline — runs and saved data need a connection
+          </span>
+        )}
       </div>
       <div className="flex items-center gap-3">
         <Link to="/ci-trigger" className={link}>CI/CD</Link>
