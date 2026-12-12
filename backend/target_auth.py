@@ -162,6 +162,15 @@ def has_secret(cfg: Optional[Dict[str, Any]]) -> bool:
 
 # ── At rest ────────────────────────────────────────────────────────────────────
 
+def public_auth(cfg: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """What someone other than the owner may see of a credential: its kind, never its value."""
+    c = normalize_auth(cfg)
+    out: Dict[str, Any] = {"type": c["type"], "hidden": c["type"] != "none"}
+    if c["type"] == "api_key":
+        out["key_name"] = c["key_name"]
+    return out
+
+
 def seal_auth(cfg: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """The form an auth dict takes in the database.
 

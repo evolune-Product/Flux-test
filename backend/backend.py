@@ -3436,7 +3436,9 @@ async def get_test_suite(
         "description": suite.description,
         "api_url": suite.api_url,
         "sample_data": suite.sample_data,
-        "auth_config": target_auth.open_auth(suite.auth_config),
+        # The credential belongs to whoever saved the suite; a teammate sees only its kind.
+        "auth_config": (target_auth.open_auth(suite.auth_config) if suite.created_by == user.user_id
+                        else target_auth.public_auth(target_auth.open_auth(suite.auth_config))),
         "test_cases": suite.test_cases,
         "created_by": suite.created_by,
         "team_id": suite.team_id,
