@@ -397,6 +397,9 @@ function AppWrapper() {
     SESSION_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
     clearPostLoginRedirect();
     setUser(null);
+    // The landing page is shown at whatever address is in the bar: put it back
+    // on "/" so a signed-out visitor is not left looking at /settings.
+    window.history.replaceState({}, document.title, "/");
 
     // Show "See you soon" for 2 s, then let AppWrapper render landing
     setLoggingOut(true);
